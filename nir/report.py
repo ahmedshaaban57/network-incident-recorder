@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis
+from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis, summarize
 from .schema import PHASES
 
 
@@ -97,7 +97,10 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
           "## Where did the delay start?", ""]
     for t in a.requests:
         md.append(f"- **{t.request_id}**: {t.finding}")
-    md += ["", "## Observed phase durations", "",
+    sm = summarize(a)
+    md += ["", "Delay starts in: " + ", ".join(f"{PHASE_LABEL.get(k, k)} ({v})" for k, v in
+                                              sorted(sm["delay_starts"].items(), key=lambda kv: -kv[1])) + ".",
+           "", "## Observed phase durations", "",
            "| request | " + " | ".join(SHORT_LABEL[p] for p in PHASES) + " |",
            "|---|" + "---|" * len(PHASES)]
     for t in a.requests:
@@ -191,6 +194,7 @@ def render_json(a: Analysis) -> str:
                      for u in a.unjoined],
         "duplicates": a.duplicates,
         "rejects": a.rejects,
+        "summary": summarize(a),
         "out_of_order": a.out_of_order,
         "clock_offsets": a.clock_offsets,
         "claims": [{"ts": c.ts, "author": c.author, "text": c.text, "request_id": c.request_id,
@@ -198,3 +202,20 @@ def render_json(a: Analysis) -> str:
                     "assessment": c.assessment} for c in a.claims],
     }
     return json.dumps(doc, indent=2) + "\n"
+
+
+def render_summary(a: Analysis) -> str:
+    s = summarize(a)
+    out = [f"Scope: {_scope(a)}", f"Requests: {s['requests']}",
+           "Delay starts in: " + (", ".join(f"{PHASE_LABEL.get(k, k)} x{v}" for k, v in
+                                            sorted(s["delay_starts"].items(), key=lambda kv: -kv[1])) or "-"),
+           "", f"{'phase':<9} {'observed':>8} {'slow':>5} {'skipped':>8} {'unknown':>8} {'ambig':>6} "
+               f"{'median':>9} {'p95':>9} {'max':>9}  slowest request"]
+    for p, v in s["phases"].items():
+        f = lambda x: "-" if x is None else f"{x:.1f}"
+        out.append(f"{p:<9} {v['observed']:>8} {v['slow']:>5} {v['not performed']:>8} {v['unknown']:>8} "
+                   f"{v['ambiguous']:>6} {f(v['median_ms']):>9} {f(v['p95_ms']):>9} {f(v['max_ms']):>9}  "
+                   f"{v['max_request'] or '-'}")
+    out.append("(milliseconds; statistics use each request's headline value; unknown phases are counted, "
+               "never filled in)")
+    return "\n".join(out) + "\n"

@@ -430,3 +430,34 @@ def assess_claim(claim: Claim, by_id: dict) -> str:
 
 
 __all__ = ["analyse", "measure_phase", "assess_claim", "DEFAULT_THRESHOLDS_MS", "format_us"]
+
+
+def summarize(a: Analysis) -> dict:
+    """Per-phase statistics across the requests in scope (headline values only)."""
+    out = {"requests": len(a.requests), "delay_starts": {}, "phases": {}}
+    for t in a.requests:
+        key = t.delay_phase or "none observed"
+        out["delay_starts"][key] = out["delay_starts"].get(key, 0) + 1
+    names = list(PHASES) + list(COMPOSITES)
+    for p in names:
+        vals, counts = [], {"observed": 0, "slow": 0, "not performed": 0, "unknown": 0,
+                            "ambiguous": 0, "not recorded": 0}
+        for t in a.requests:
+            ph = t.phases.get(p) or t.composites.get(p)
+            if ph is None:
+                continue
+            counts[ph.status] += 1
+            if ph.status == "observed":
+                vals.append((ph.duration_ms, t.request_id))
+                counts["slow"] += int(ph.slow)
+        if not any(counts.values()):
+            continue
+        vals.sort()
+        def pct(q):
+            if not vals:
+                return None
+            return vals[min(len(vals) - 1, max(0, int(round(q * (len(vals) - 1)))))][0]
+        out["phases"][p] = dict(counts, median_ms=pct(0.5), p95_ms=pct(0.95),
+                                max_ms=vals[-1][0] if vals else None,
+                                max_request=vals[-1][1] if vals else None)
+    return out

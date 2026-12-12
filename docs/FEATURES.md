@@ -1,0 +1,29 @@
+# Features and where each one came from
+
+REA is an analysis tool. It wrote none of this code. Its role was to show how real upstream
+tools behave. Each row says which evidence shaped a feature and which test checks it. "Own
+design" means no upstream product showed the behaviour, so it was designed here and is tested
+on its own terms.
+
+| Feature | Origin | Evidence | Test(s) |
+|---|---|---|---|
+| Event schema with raw source line + `file:line` for every event | Own design (original brief) | - | `test_recorder.py::test_every_event_traces_to_source_line` |
+| Timeline ordered by timestamp; out-of-order arrivals counted | Own design | - | `test_timeline_sorted_and_out_of_order_flagged`, `OrderingTests` |
+| Duplicates set aside (event_id, else content); never inflate | Own design | - | `test_duplicate_ignored_and_does_not_inflate`, `test_content_duplicate_without_event_id`, `test_same_timestamp_different_format_is_duplicate` |
+| Missing evidence = `unknown`, never estimated | Own design (brief) | - | `test_missing_dns_start_is_unknown_not_estimated` |
+| Joins only on request_id or a uniquely bound conn_id; everything else listed as ambiguous | Own design (brief) | - | `test_shared_connection_is_ambiguous`, `test_identifierless_resolver_event_reported_not_joined` |
+| Observed delay vs claimed cause; claims checked for consistency only | Own design (brief) | - | `test_claims_kept_separate_from_observations` |
+| DNS phase starts at the **first** query; retransmissions are duplicates | **REA T1** (TShark 4.2.2) | `evidence/rea-7.1.0/05-*` | `test_pcap.py::test_dns_retransmission_measured_from_first_query_agrees_with_rea` |
+| `skipped` edge + "not performed" status for reused connections | **REA C1** (curl 8.5.0) | `06-*`, curl `num_connects=0` | `test_reused_connection_has_no_tcp_phase_agrees_with_rea`, `test_curl.py::test_reused_connection_tcp_not_performed` |
+| Several X-Request-ID values => no ID picked; request named by stream position + ambiguity note | **REA C2** (curl 8.5.0 `-H` behaviour) | `06-*` | `test_conflicting_request_id_headers_reported` |
+| `app` = time to first byte, separate `transfer` phase | **REA T2 vs C3** (TShark `http.time` vs curl `time_starttransfer`) | `06-*`, `07-*` | `test_app_is_time_to_first_byte_and_transfer_is_separate` |
+| pcap importer (TShark as a separate process) | Built on T1/C1/C2/T2 | - | `test_pcap.py` (7 tests) |
+| curl `--write-out '%{json}'` importer | Built on C1/C3 | - | `test_curl.py` |
+| HAR importer: mitmproxy `connect` => composite `dns+tcp`; app = wait - connect; `-1` => skipped | **REA M1** (mitmproxy 12.3.1) | `08-*` | `test_har.py` (5 tests) |
+| HAR importer: generic HAR 1.2 sequential layout | HAR 1.2 spec (non-REA, not verified against a browser) | - | `test_har.py::GenericHar` |
+| DNS joined to a request by name + ordering, marked `~` inferred | Own design. Needed because REA showed DNS has no request identifier on the wire (T1 capture) | - | `test_slow_dns_and_slow_app_located` (inferred flag) |
+| Per-source measurement; pcap preferred; disagreement flag; observed vs skipped => ambiguous | Own design, motivated by T2/C3 (two upstreams disagree) | - | `test_curl.py::MultiSource` (5 tests), `test_curl_and_pcap_agree_on_every_measured_phase` |
+| Clock offset between sources (median over shared edges) | Own design | - | shown in `examples/lab-report.md` |
+| Per-phase summary (counts, median, p95, slowest request) | Own design | - | `SummaryTests` |
+| Local web viewer with waterfalls (stdlib, 127.0.0.1, CSP, escaped) | Own design | - | `test_web.py` (4 tests) |
+| Isolated capture lab (namespace, lab DNS/HTTP, tcpdump, mitmproxy) | Own tooling to produce upstream evidence | - | used by `./demo.sh --record` |

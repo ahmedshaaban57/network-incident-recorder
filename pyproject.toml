@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nir"
+version = "0.2.0"
+description = "Offline network incident recorder: where did the delay start?"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+dependencies = []
+
+[project.scripts]
+nir = "nir.cli:main"
+
+[tool.setuptools]
+packages = ["nir", "nir.adapters"]

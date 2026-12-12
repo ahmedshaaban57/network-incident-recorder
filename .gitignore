@@ -3,3 +3,4 @@ demo.db
 __pycache__/
 build/
 lab/out/
+*.egg-info/

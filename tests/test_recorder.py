@@ -219,3 +219,16 @@ class CliTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SummaryTests(Base):
+    def test_summary_counts_unknown_and_slow(self):
+        from nir.timeline import summarize
+        for f in FILES:
+            importer.import_file(self.conn, f)
+        s = summarize(analyse(self.conn, **SCOPE))
+        self.assertEqual(s["requests"], 3)
+        self.assertEqual(s["phases"]["dns"]["unknown"], 1)
+        self.assertEqual(s["phases"]["dns"]["slow"], 1)
+        self.assertEqual(s["phases"]["dns"]["max_request"], "req-001")
+        self.assertEqual(s["delay_starts"], {"dns": 1, "app": 1, "none observed": 1})

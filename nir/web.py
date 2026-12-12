@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 from . import report, store
 from .schema import PHASES
-from .timeline import PHASE_LABEL, SHORT_LABEL, analyse
+from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
 
 COLORS = {"dns": "#4c78a8", "tcp": "#59a14f", "tls": "#b07aa1", "app": "#e15759", "transfer": "#f28e2b",
           "dns+tcp": "#3f8f8a"}
@@ -130,6 +130,18 @@ def _analysis_html(a, qs: str) -> str:
         h.append(f"<p class='finding'><b>{esc(t.request_id)}</b>: {esc(t.finding)}</p>")
     h.append(f"<p class='muted'>Observed durations only; no root cause is claimed. "
              f"<a href='/report.md?{qs}'>Markdown report</a> · <a href='/api/timeline?{qs}'>JSON</a></p></section>")
+    sm = summarize(a)
+    h.append("<section><h2>Across all requests</h2><p>Delay starts in: " + esc(", ".join(
+        f"{PHASE_LABEL.get(k, k)} ({v})" for k, v in sorted(sm["delay_starts"].items(), key=lambda kv: -kv[1])))
+        + "</p><table><tr><th>phase</th><th>observed</th><th>slow</th><th>skipped</th><th>unknown</th>"
+        "<th>ambiguous</th><th>median ms</th><th>p95 ms</th><th>max ms</th><th>slowest</th></tr>")
+    for p, v in sm["phases"].items():
+        f = lambda x: "-" if x is None else f"{x:.1f}"
+        h.append(f"<tr><td>{esc(p)}</td><td>{v['observed']}</td><td class='{'slow' if v['slow'] else ''}'>{v['slow']}</td>"
+                 f"<td>{v['not performed']}</td><td class='{'unknown' if v['unknown'] else ''}'>{v['unknown']}</td>"
+                 f"<td>{v['ambiguous']}</td><td>{f(v['median_ms'])}</td><td>{f(v['p95_ms'])}</td>"
+                 f"<td>{f(v['max_ms'])}</td><td>{esc(v['max_request'] or '-')}</td></tr>")
+    h.append("</table></section>")
     h.append("<section><h2>Phase durations</h2><table><tr><th>request</th>"
              + "".join(f"<th>{esc(SHORT_LABEL[p])}</th>" for p in PHASES) + "<th>delay starts in</th></tr>")
     for t in a.requests:

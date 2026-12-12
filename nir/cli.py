@@ -40,7 +40,7 @@ def main(argv=None) -> int:
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8765)
 
-    for name in ("timeline", "report"):
+    for name in ("timeline", "report", "summary"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
         p.add_argument("--branch", required=True, help="network branch (site/location)")
         p.add_argument("--service", required=True)
@@ -52,7 +52,7 @@ def main(argv=None) -> int:
                        help="seconds around a request to list unjoined events as candidates")
         if name == "timeline":
             p.add_argument("--format", choices=("text", "json"), default="text")
-        else:
+        elif name == "report":
             p.add_argument("--out", help="write Markdown here instead of stdout")
             p.add_argument("--title", default="Incident report")
 
@@ -77,7 +77,9 @@ def main(argv=None) -> int:
 
     a = analyse(conn, args.branch, args.service, args.since, args.until,
                 _thresholds(args.threshold), args.proximity)
-    if args.cmd == "timeline":
+    if args.cmd == "summary":
+        sys.stdout.write(report.render_summary(a))
+    elif args.cmd == "timeline":
         sys.stdout.write(report.render_json(a) if args.format == "json" else report.render_text(a))
     else:
         md = report.render_markdown(a, args.title)
