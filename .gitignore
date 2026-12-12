@@ -4,3 +4,23 @@ __pycache__/
 build/
 lab/out/
 *.egg-info/
+
+# Local-only: never upload
+.nir-sync/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+secrets/
+credentials*.json
+node_modules/
+.venv/
+venv/
+# New captures stay local unless deliberately added as lab fixtures (git add -f)
+*.pcapng
+captures/
+private/

@@ -1,9 +1,10 @@
 # PROGRESS
 
-Status: DONE (Zeek milestone finished 2026-12-12 ~09:50Z; see MORNING_REPORT.md)
-Heartbeat: 2026-12-12T09:50:00Z
+Status: DONE for development milestones; backup/handoff in progress (2026-12-12 ~14:45Z)
+Heartbeat: 2026-12-12T14:45:00Z
+Start here: CLOUD_HANDOFF.md, then PROJECT_STATUS.md and REMAINING_TASKS.md.
 Resume rule: the overnight one-time resume tasks (04:00Z) are past. Nothing is scheduled.
-Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Working copy during the night: /home/user/nir (synced after each milestone).
+Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Remote (once pushed): private GitHub ahmedshaaban57/network-incident-recorder, branches master + cloud-dev. Working copy during the night: /home/user/nir (synced after each milestone).
 
 ## Done
 1. Milestone 1 (first acceptance scenario): importer, SQLite store, timeline query, report, fixture, 20 unit tests. `./demo.sh` passes.
@@ -37,6 +38,13 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). W
    - Findings Z1-Z5 in docs/UPSTREAM_FINDINGS.md: Z1 same-id retransmission = extra "failed" dns.log row; Z2 Go new-id retry timed alone; Z3 empty NOERROR answer has rtt unset + rejected=T; Z4 default logs have SYN + request time but no handshake end or response time; Z5 conn.log duration includes keep-alive (2756 ms vs 2.37 ms).
    - nir/adapters/zeek.py, `nir convert zeek DIR`, tests/test_zeek.py (23 tests), tools/compare_zeek.py -> examples/zeek-comparison.md, demo.sh section 3b.
    - Final: `sh demo.sh` rc=0; tests 77 ran, 77 OK.
+
+7. (2026-12-12 14:30-14:50Z) Backup and handoff session:
+   - Checkpoint: c164f92 (working tree was clean). Tests re-run: 77 ran, 77 OK (TShark 4.2.2 installed in the cloud).
+   - Added CLOUD_HANDOFF.md, PROJECT_STATUS.md, REMAINING_TASKS.md, REA_RESEARCH.md; committed the audit thread's PROJECT_AUDIT.md, DEVELOPMENT_ROADMAP.md, COMPETITOR_COMPARISON.md, REA_ANALYSIS_REPORT.md, BEGINNER_GUIDE_EN/AR.md.
+   - Windows sync kit (SYNC_NOW.bat, CHECK_STATUS.bat, START_PROJECT.bat, scripts/windows/*.ps1, SYNC_README.md). Simulated on Linux PowerShell 7.7.1 (8 cases pass); NOT tested on Windows.
+   - .gitignore extended (secrets, keys, certs, .env, node_modules, .venv, *.pcapng, captures/, .nir-sync/); .gitattributes (CRLF for .bat/.ps1).
+   - GitHub push: pending (see PROJECT_STATUS.md).
 
 ## Possible next work (not started)
 - OpenTelemetry span importer.
