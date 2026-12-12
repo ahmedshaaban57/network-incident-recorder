@@ -14,12 +14,13 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass, field
 
-from .schema import CORE_PHASES, PHASES, format_us, parse_ts
+from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
 DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
-                         "transfer": 1000.0}
+                         "transfer": 1000.0, "dns+tcp": 200.0}
 PHASE_LABEL = {"dns": "DNS resolution", "tcp": "TCP connect", "tls": "TLS handshake",
-               "app": "Application response (to first byte)", "transfer": "Response transfer"}
+               "app": "Application response (to first byte)", "transfer": "Response transfer",
+               "dns+tcp": "DNS resolution or TCP connect (source cannot separate them)"}
 SHORT_LABEL = {"dns": "DNS", "tcp": "TCP", "tls": "TLS", "app": "App (TTFB)",
                "transfer": "Transfer"}
 # Two sources "agree" on a duration when they differ by at most this much.
@@ -88,6 +89,7 @@ class RequestTimeline:
     phases: dict
     finding: str = ""
     delay_phase: str | None = None
+    composites: dict = field(default_factory=dict)   # e.g. {"dns+tcp": PhaseResult}
 
     @property
     def first_us(self) -> int:
@@ -229,8 +231,16 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
 
 
 def _finding(tl: RequestTimeline) -> None:
-    slow = [p for p in tl.phases.values() if p.slow]
-    unmeasured = [p for p in tl.phases.values() if p.status in ("unknown", "ambiguous")]
+    # A composite (e.g. dns+tcp) stands in for its parts only when no part is observed.
+    usable = {}
+    for name, parts in COMPOSITES.items():
+        c = tl.composites.get(name)
+        if c and c.status == "observed" and not any(tl.phases[p].status == "observed" for p in parts):
+            usable[name] = c
+    covered = {p for name in usable for p in COMPOSITES[name]}
+    slow = [p for p in tl.phases.values() if p.slow] + [c for c in usable.values() if c.slow]
+    unmeasured = [p for p in tl.phases.values()
+                  if p.status in ("unknown", "ambiguous") and p.phase not in covered]
     if slow:
         first = min(slow, key=lambda p: p.start.ts_us)
         tl.delay_phase = first.phase
@@ -243,7 +253,8 @@ def _finding(tl: RequestTimeline) -> None:
                            + "; ".join(sorted({e.correlation for e in (first.start, first.end) if e.correlation})) + ".")
         if first.disagreement:
             tl.finding += f" Note: {first.disagreement}."
-        earlier_unknown = [p for p in unmeasured if p.phase in PHASES[:PHASES.index(first.phase)]]
+        first_idx = PHASES.index(COMPOSITES[first.phase][0] if first.phase in COMPOSITES else first.phase)
+        earlier_unknown = [p for p in unmeasured if p.phase in PHASES[:first_idx]]
         if earlier_unknown:
             tl.finding += (" An earlier phase is " + ", ".join(
                 f"{p.phase} {p.status}" for p in earlier_unknown) +
@@ -304,6 +315,18 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
         items.sort(key=lambda e: (e.ts_us, e.row_id))
         tl = RequestTimeline(request_id=rid, events=items, phases={
             p: measure_phase(p, items, thresholds[p]) for p in PHASES})
+        for name, parts in COMPOSITES.items():
+            if any(e.phase == name for e in items):
+                c = measure_phase(name, items, thresholds[name])
+                if c.status == "observed" and all(tl.phases[p].status == "observed" for p in parts):
+                    total = sum(tl.phases[p].duration_ms for p in parts)
+                    diff = abs(total - c.duration_ms)
+                    c.disagreement = "" if diff <= max(AGREE_ABS_MS, AGREE_REL * max(total, c.duration_ms)) else (
+                        f"{c.observer} {name} {c.duration_ms:.1f} ms vs {total:.1f} ms from separate phases")
+                    c.reason = (f"{c.observer} measured {name} together ({c.duration_ms:.1f} ms); "
+                                f"separate phases sum to {total:.1f} ms"
+                                + (" (agrees)" if not c.disagreement else " (DISAGREES)"))
+                tl.composites[name] = c
         _finding(tl)
         requests.append(tl)
     requests.sort(key=lambda t: t.first_us)

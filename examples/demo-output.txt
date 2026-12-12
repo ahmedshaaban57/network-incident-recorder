@@ -14,7 +14,7 @@ request           dns        tcp        tls        app   transfer  observed dela
 req-001      2140 ms*      32 ms          -     230 ms          -  DNS resolution
 req-002         18 ms      31 ms          -   3200 ms*          -  Application response (to first byte)
 req-003       unknown      32 ms          -     245 ms          -  (none observed)
-(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
 
 == req-001 ==
   +     0.0ms 2026-12-10T09:00:00.000Z  dns      start   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:4 [arrived out of order]
@@ -97,7 +97,7 @@ lab-002       ~0.4 ms     0.0 ms    skipped   1501 ms*     0.1 ms  Application r
 lab-003     ~1002 ms*     0.0 ms    skipped     0.9 ms     0.0 ms  DNS resolution
 lab-004       ~0.4 ms     0.0 ms    skipped     101 ms     0.0 ms  (none observed)
 lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observed)
-(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
 
 == lab-001 ==
   +     0.0ms 2026-12-12T01:39:57.676048Z  dns      start   via request_id               build/curl-lab-001.jsonl:3 [curl]
@@ -120,9 +120,9 @@ lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observe
   +   818.8ms 2026-12-12T01:39:58.494847Z  app      end     via request_id               build/lab-pcap.jsonl:8 [pcap:capture.pcap]
   +   818.8ms 2026-12-12T01:39:58.494847Z  transfer start   via request_id               build/lab-pcap.jsonl:9 [pcap:capture.pcap]
   +   818.8ms 2026-12-12T01:39:58.494897Z  transfer end     via request_id               build/lab-pcap.jsonl:10 [pcap:capture.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 0
   dns: also observed by curl: 801.5 ms (agrees)
   tcp: also observed by curl: 0.1 ms (agrees)
-  tls: not performed - cleartext HTTP on TCP stream 0
   app: also observed by curl: 2.1 ms (agrees)
   transfer: also observed by curl: 0.1 ms (agrees)
   Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:39:57.691570Z [build/lab-pcap.jsonl:11] to 2026-12-12T01:39:58.492303Z [build/lab-pcap.jsonl:12], source pcap:capture.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns.lab.test and SYN frame 3.
@@ -148,9 +148,9 @@ lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observe
   +  1506.5ms 2026-12-12T01:40:00.307376Z  app      end     via request_id               build/lab-pcap.jsonl:17 [pcap:capture.pcap]
   +  1506.5ms 2026-12-12T01:40:00.307376Z  transfer start   via request_id               build/lab-pcap.jsonl:18 [pcap:capture.pcap]
   +  1506.6ms 2026-12-12T01:40:00.307462Z  transfer end     via request_id               build/lab-pcap.jsonl:19 [pcap:capture.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 1
   dns: also observed by curl: 0.7 ms (agrees)
   tcp: also observed by curl: 0.1 ms (agrees)
-  tls: not performed - cleartext HTTP on TCP stream 1
   app: also observed by curl: 1501.1 ms (agrees)
   transfer: also observed by curl: 0.1 ms (agrees)
   Finding: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:39:58.806458Z [build/lab-pcap.jsonl:16] to 2026-12-12T01:40:00.307376Z [build/lab-pcap.jsonl:17], source pcap:capture.pcap.
@@ -176,9 +176,9 @@ lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observe
   +  1009.5ms 2026-12-12T01:40:01.621641Z  app      end     via request_id               build/lab-pcap.jsonl:26 [pcap:capture.pcap]
   +  1009.5ms 2026-12-12T01:40:01.621641Z  transfer start   via request_id               build/lab-pcap.jsonl:27 [pcap:capture.pcap]
   +  1009.5ms 2026-12-12T01:40:01.621688Z  transfer end     via request_id               build/lab-pcap.jsonl:28 [pcap:capture.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 2
   dns: also observed by curl: 1002.7 ms (agrees)
   tcp: also observed by curl: 0.1 ms (agrees)
-  tls: not performed - cleartext HTTP on TCP stream 2
   app: also observed by curl: 0.9 ms (agrees)
   transfer: also observed by curl: 0.1 ms (agrees)
   Finding: Observed delay starts in DNS resolution: 1002 ms (threshold 100 ms), from 2026-12-12T01:40:00.618293Z [build/lab-pcap.jsonl:29] to 2026-12-12T01:40:01.620311Z [build/lab-pcap.jsonl:31], source pcap:capture.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first.lab.test and SYN frame 32.
@@ -204,9 +204,9 @@ lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observe
   +   107.3ms 2026-12-12T01:40:02.034063Z  app      end     via request_id               build/lab-pcap.jsonl:36 [pcap:capture.pcap]
   +   107.3ms 2026-12-12T01:40:02.034063Z  transfer start   via request_id               build/lab-pcap.jsonl:37 [pcap:capture.pcap]
   +   107.4ms 2026-12-12T01:40:02.034112Z  transfer end     via request_id               build/lab-pcap.jsonl:38 [pcap:capture.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 3
   dns: also observed by curl: 0.9 ms (agrees)
   tcp: also observed by curl: 0.1 ms (agrees)
-  tls: not performed - cleartext HTTP on TCP stream 3
   app: also observed by curl: 100.9 ms (agrees)
   transfer: also observed by curl: 0.1 ms (agrees)
   Finding: No phase exceeded its threshold.
@@ -243,14 +243,99 @@ lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observe
   clock offset: curl is -5.7 ms vs pcap:capture.pcap (median of 36 shared edges, range -15.5..-4.6 ms); durations are measured within one source and are not affected
   rejected lines: 0
 
+=== 2b. Real HAR written by mitmproxy 12.3.1 (proxy view of similar requests) ===
+
+$ python3 -m nir convert har evidence/lab-har/mitmproxy.har --branch lab-proxy --service lab-web --out build/lab-har.jsonl.har
+wrote 28 events to build/lab-har.jsonl.har
+
+$ python3 -m nir --db demo.db import build/lab-har.jsonl.har
+build/lab-har.jsonl.har: 28 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+
+$ python3 -m nir --db demo.db timeline --branch lab-proxy --service lab-web
+Scope: branch=lab-proxy service=lab-web window=-inf .. +inf
+Thresholds: dns>100ms, tcp>100ms, tls>200ms, app>1000ms, transfer>1000ms
+
+request           dns        tcp        tls        app   transfer  observed delay starts in
+har-001      802 ms+*  (in dns+)    skipped     1.7 ms     0.6 ms  DNS resolution or TCP connect (source cannot separate them)
+har-002       1.6 ms+  (in dns+)    skipped   1502 ms*     0.6 ms  Application response (to first byte)
+har-003       1.4 ms+  (in dns+)    skipped     102 ms     0.5 ms  (none observed)
+har-004       skipped    skipped    skipped     101 ms      43 ms  (none observed)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
+
+== har-001 ==
+  +     0.0ms 2026-12-12T01:45:41.412837Z  dns+tcp  start   via request_id               build/lab-har.jsonl.har:3 [har:mitmproxy]
+  +   802.4ms 2026-12-12T01:45:42.215270Z  dns+tcp  end     via request_id               build/lab-har.jsonl.har:4 [har:mitmproxy]
+  +   802.4ms 2026-12-12T01:45:42.215270Z  tls      skipped via request_id               build/lab-har.jsonl.har:5 [har:mitmproxy]
+  +   802.4ms 2026-12-12T01:45:42.215270Z  app      start   via request_id               build/lab-har.jsonl.har:6 [har:mitmproxy]
+  +   804.1ms 2026-12-12T01:45:42.216973Z  app      end     via request_id               build/lab-har.jsonl.har:7 [har:mitmproxy]
+  +   804.1ms 2026-12-12T01:45:42.216973Z  transfer start   via request_id               build/lab-har.jsonl.har:8 [har:mitmproxy]
+  +   804.7ms 2026-12-12T01:45:42.217545Z  transfer end     via request_id               build/lab-har.jsonl.har:9 [har:mitmproxy]
+  tls: not performed - /log/entries/0: timings.ssl=-1 (no TLS to the server)
+  dns+tcp: 802 ms from har:mitmproxy
+  Finding: Observed delay starts in DNS resolution or TCP connect (source cannot separate them): 802 ms (threshold 200 ms), from 2026-12-12T01:45:41.412837Z [build/lab-har.jsonl.har:3] to 2026-12-12T01:45:42.215270Z [build/lab-har.jsonl.har:4], source har:mitmproxy.
+
+== har-002 ==
+  +     0.0ms 2026-12-12T01:45:42.530550Z  dns+tcp  start   via request_id               build/lab-har.jsonl.har:10 [har:mitmproxy]
+  +     1.6ms 2026-12-12T01:45:42.532118Z  dns+tcp  end     via request_id               build/lab-har.jsonl.har:11 [har:mitmproxy]
+  +     1.6ms 2026-12-12T01:45:42.532118Z  tls      skipped via request_id               build/lab-har.jsonl.har:12 [har:mitmproxy]
+  +     1.6ms 2026-12-12T01:45:42.532118Z  app      start   via request_id               build/lab-har.jsonl.har:13 [har:mitmproxy]
+  +  1503.9ms 2026-12-12T01:45:44.034424Z  app      end     via request_id               build/lab-har.jsonl.har:14 [har:mitmproxy]
+  +  1503.9ms 2026-12-12T01:45:44.034424Z  transfer start   via request_id               build/lab-har.jsonl.har:15 [har:mitmproxy]
+  +  1504.4ms 2026-12-12T01:45:44.034989Z  transfer end     via request_id               build/lab-har.jsonl.har:16 [har:mitmproxy]
+  tls: not performed - /log/entries/1: timings.ssl=-1 (no TLS to the server)
+  dns+tcp: 1.6 ms from har:mitmproxy
+  Finding: Observed delay starts in Application response (to first byte): 1502 ms (threshold 1000 ms), from 2026-12-12T01:45:42.532118Z [build/lab-har.jsonl.har:13] to 2026-12-12T01:45:44.034424Z [build/lab-har.jsonl.har:14], source har:mitmproxy.
+
+== har-003 ==
+  +     0.0ms 2026-12-12T01:45:44.346574Z  dns+tcp  start   via request_id               build/lab-har.jsonl.har:17 [har:mitmproxy]
+  +     1.4ms 2026-12-12T01:45:44.347943Z  dns+tcp  end     via request_id               build/lab-har.jsonl.har:18 [har:mitmproxy]
+  +     1.4ms 2026-12-12T01:45:44.347943Z  tls      skipped via request_id               build/lab-har.jsonl.har:19 [har:mitmproxy]
+  +     1.4ms 2026-12-12T01:45:44.347943Z  app      start   via request_id               build/lab-har.jsonl.har:20 [har:mitmproxy]
+  +   103.0ms 2026-12-12T01:45:44.449533Z  app      end     via request_id               build/lab-har.jsonl.har:21 [har:mitmproxy]
+  +   103.0ms 2026-12-12T01:45:44.449533Z  transfer start   via request_id               build/lab-har.jsonl.har:22 [har:mitmproxy]
+  +   103.5ms 2026-12-12T01:45:44.450030Z  transfer end     via request_id               build/lab-har.jsonl.har:23 [har:mitmproxy]
+  tls: not performed - /log/entries/2: timings.ssl=-1 (no TLS to the server)
+  dns+tcp: 1.4 ms from har:mitmproxy
+  Finding: No phase exceeded its threshold.
+
+== har-004 ==
+  +     0.0ms 2026-12-12T01:45:44.451930Z  dns      skipped via request_id               build/lab-har.jsonl.har:24 [har:mitmproxy]
+  +     0.0ms 2026-12-12T01:45:44.451930Z  tcp      skipped via request_id               build/lab-har.jsonl.har:25 [har:mitmproxy]
+  +     0.0ms 2026-12-12T01:45:44.451930Z  tls      skipped via request_id               build/lab-har.jsonl.har:26 [har:mitmproxy]
+  +     0.0ms 2026-12-12T01:45:44.451930Z  app      start   via request_id               build/lab-har.jsonl.har:27 [har:mitmproxy]
+  +   101.1ms 2026-12-12T01:45:44.552988Z  app      end     via request_id               build/lab-har.jsonl.har:28 [har:mitmproxy]
+  +   101.1ms 2026-12-12T01:45:44.552988Z  transfer start   via request_id               build/lab-har.jsonl.har:29 [har:mitmproxy]
+  +   143.9ms 2026-12-12T01:45:44.595874Z  transfer end     via request_id               build/lab-har.jsonl.har:30 [har:mitmproxy]
+  dns: not performed - /log/entries/3: timings.connect=-1: upstream connection reused
+  tcp: not performed - /log/entries/3: timings.connect=-1: upstream connection reused
+  tls: not performed - /log/entries/3: timings.connect=-1: upstream connection reused
+  Finding: No phase exceeded its threshold.
+
+== Not joined (ambiguous) ==
+  none
+
+== Data quality ==
+  duplicates ignored: 0
+  events that arrived out of order: 0
+  rejected lines: 0
+
 $ python3 -m nir --db demo.db report --branch lab --service lab-web --title Lab capture: curl + packet capture --out examples/lab-report.md
 wrote examples/lab-report.md
 
 === 3. Tests ===
 
 $ python3 -m unittest discover -s tests
-....................................
+........................................../usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549f6a0>
+  def _make_invoke_excepthook():
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549fa60>
+  def _make_invoke_excepthook():
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549fd30>
+  def _make_invoke_excepthook():
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+....
 ----------------------------------------------------------------------
-Ran 36 tests in 0.783s
+Ran 46 tests in 1.295s
 
 OK

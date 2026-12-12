@@ -38,6 +38,12 @@ for f in $LAB/curl-*.json; do
 done
 step $NIR import build/*.jsonl
 step $NIR timeline --branch lab --service lab-web
+
+echo
+echo "=== 2b. Real HAR written by mitmproxy 12.3.1 (proxy view of similar requests) ==="
+step python3 -m nir convert har evidence/lab-har/mitmproxy.har --branch lab-proxy --service lab-web --out build/lab-har.jsonl.har
+step $NIR import build/lab-har.jsonl.har
+step $NIR timeline --branch lab-proxy --service lab-web
 step $NIR report --branch lab --service lab-web --title "Lab capture: curl + packet capture" --out examples/lab-report.md
 
 echo

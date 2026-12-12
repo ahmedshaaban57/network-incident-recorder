@@ -13,7 +13,8 @@ from . import report, store
 from .schema import PHASES
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse
 
-COLORS = {"dns": "#4c78a8", "tcp": "#59a14f", "tls": "#b07aa1", "app": "#e15759", "transfer": "#f28e2b"}
+COLORS = {"dns": "#4c78a8", "tcp": "#59a14f", "tls": "#b07aa1", "app": "#e15759", "transfer": "#f28e2b",
+          "dns+tcp": "#3f8f8a"}
 
 CSS = """
 body{font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;color:#1d2330;background:#f6f7f9}
@@ -58,6 +59,8 @@ def _waterfall(t) -> str:
         ph = t.phases[p]
         for r in [ph] + list(ph.others):
             rows.append((p, r))
+    for name, c in t.composites.items():
+        rows.insert(0, (name, c))
     t0, t1 = t.first_us, max(t.last_us, t.first_us + 1)
     width, left, rowh = 760, 170, 18
     scale = (width - left - 60) / (t1 - t0)
@@ -66,7 +69,7 @@ def _waterfall(t) -> str:
     for i, (p, r) in enumerate(rows):
         y = 4 + i * rowh
         src = r.observer if r.observer and r.observer != "default" else ""
-        out.append(f'<text x="0" y="{y + 12}" fill="#333">{esc(SHORT_LABEL[p])}'
+        out.append(f'<text x="0" y="{y + 12}" fill="#333">{esc(SHORT_LABEL.get(p, p.upper()))}'
                    f'<tspan fill="#888"> {esc(src[:22])}</tspan></text>')
         if r.status == "observed":
             x = left + (r.start.ts_us - t0) * scale
@@ -131,11 +134,11 @@ def _analysis_html(a, qs: str) -> str:
              + "".join(f"<th>{esc(SHORT_LABEL[p])}</th>" for p in PHASES) + "<th>delay starts in</th></tr>")
     for t in a.requests:
         cells = []
-        for p in PHASES:
+        for p, txt in zip(PHASES, report._cells(t)):
             ph = t.phases[p]
-            cls = "slow" if ph.slow else ("unknown" if ph.status in ("unknown", "ambiguous") else "")
+            cls = "slow" if txt.endswith("*") else ("unknown" if txt in ("unknown", "ambiguous") else "")
             tip = ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
-            cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(ph.display())}</td>")
+            cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(txt)}</td>")
         h.append(f"<tr><td>{esc(t.request_id)}</td>{''.join(cells)}"
                  f"<td>{esc(PHASE_LABEL[t.delay_phase]) if t.delay_phase else '<span class=muted>none observed</span>'}</td></tr>")
     h.append("</table><p class='legend muted'>" + "".join(

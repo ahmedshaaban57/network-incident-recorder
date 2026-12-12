@@ -28,7 +28,7 @@ def main(argv=None) -> int:
     imp.add_argument("files", nargs="+")
 
     conv = sub.add_parser("convert", help="convert upstream output (pcap, curl) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl"))
+    conv.add_argument("kind", choices=("pcap", "curl", "har"))
     conv.add_argument("file")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
@@ -98,6 +98,11 @@ def _convert(args) -> int:
         header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}",
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
                   "frame numbers in 'detail' refer to the pcap above"]
+    elif args.kind == "har":
+        from .adapters import har
+        events, meta = har.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from HAR {meta['har']} produced by {meta['producer']}",
+                  f"{meta['entries']} entries; detail fields hold the entry's JSON pointer"]
     else:
         from .adapters import curl
         started = args.started_at

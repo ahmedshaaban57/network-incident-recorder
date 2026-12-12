@@ -12,17 +12,27 @@ def _scope(a: Analysis) -> str:
     return f"branch={a.branch} service={a.service} window={win}"
 
 
+def _cells(t) -> list:
+    """Summary-table cells; a composite dns+tcp fills the DNS column when parts are unmeasured."""
+    cells = [t.phases[p].display() + ("*" if t.phases[p].slow else "") for p in PHASES]
+    c = t.composites.get("dns+tcp")
+    if c and c.status == "observed" and not any(t.phases[p].status == "observed" for p in ("dns", "tcp")):
+        cells[PHASES.index("dns")] = c.display() + "+" + ("*" if c.slow else "")
+        cells[PHASES.index("tcp")] = "(in dns+)"
+    return cells
+
+
 def render_text(a: Analysis) -> str:
     out = [f"Scope: {_scope(a)}",
            "Thresholds: " + ", ".join(f"{p}>{a.thresholds[p]:.0f}ms" for p in PHASES), ""]
     w = max([10] + [len(t.request_id) for t in a.requests])
     out.append(f"{'request':<{w}} " + " ".join(f"{p:>10}" for p in PHASES) + "  observed delay starts in")
     for t in a.requests:
-        cols = [t.phases[p].display() + ("*" if t.phases[p].slow else "") for p in PHASES]
+        cols = _cells(t)
         out.append(f"{t.request_id:<{w}} " + " ".join(f"{c:>10}" for c in cols) + "  "
                    f"{PHASE_LABEL[t.delay_phase] if t.delay_phase else '(none observed)'}")
     out.append("(* exceeds threshold, ~ joined by inference, ! sources disagree, "
-               "skipped = phase not performed, - = not recorded)")
+               "skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)")
     for t in a.requests:
         out += ["", f"== {t.request_id} =="]
         for e in t.events:
@@ -33,12 +43,20 @@ def render_text(a: Analysis) -> str:
                        f"via {e.join_key:<24} {e.source}{obs}{flag}")
             if e.correlation:
                 out.append(f"             join note: {e.correlation}")
+        covered = {"dns", "tcp"} if "dns+tcp" in t.composites and \
+            t.composites["dns+tcp"].status == "observed" else set()
         for p in PHASES:
             ph = t.phases[p]
+            if p in covered and ph.status == "unknown":
+                continue
             if ph.status in ("unknown", "ambiguous", "not performed"):
                 out.append(f"  {p}: {ph.status} - {ph.reason}")
             if ph.disagreement:
                 out.append(f"  {p}: {ph.disagreement}")
+        for name, c in t.composites.items():
+            out.append(f"  {name}: {c.display()} from {c.observer}" + (f" - {c.reason}" if c.reason else ""))
+        for p in PHASES:
+            ph = t.phases[p]
             for o in ph.others:
                 if o.status == "observed" and not ph.disagreement:
                     out.append(f"  {p}: also observed by {o.observer}: {o.duration_ms:.1f} ms (agrees)")
@@ -83,17 +101,15 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
            "| request | " + " | ".join(SHORT_LABEL[p] for p in PHASES) + " |",
            "|---|" + "---|" * len(PHASES)]
     for t in a.requests:
-        cells = []
-        for p in PHASES:
-            ph = t.phases[p]
-            cells.append(f"**{ph.display()}** (slow)" if ph.slow else ph.display())
+        cells = [f"**{c}** (slow)" if c.endswith("*") else c for c in _cells(t)]
         md.append(f"| {t.request_id} | " + " | ".join(cells) + " |")
     md += ["", "Thresholds: " + ", ".join(f"{PHASE_LABEL[p]} > {a.thresholds[p]:.0f} ms"
                                           for p in PHASES) + ". "
            "`unknown` means the evidence needed to measure the phase is missing; "
            "no value is estimated or filled in. `skipped` means a source showed the phase did "
            "not happen (for example a reused connection). `-` means no source records that "
-           "optional phase. `~` marks evidence joined by inference, `!` sources that disagree.", ""]
+           "optional phase. `~` marks evidence joined by inference, `!` sources that disagree, "
+           "`+` a source that measured DNS and TCP together.", ""]
     md += ["## Observed delay vs. claimed root cause", "",
            "The durations above are **observations**: they say where time was spent, not why. "
            "No root cause is established by this report.", ""]
@@ -167,6 +183,9 @@ def render_json(a: Analysis) -> str:
                            "start": ph.start.source if ph.start else None,
                            "end": ph.end.source if ph.end else None}
                        for p, ph in t.phases.items()},
+            "composites": {n: {"status": c.status, "duration_ms": c.duration_ms, "slow": c.slow,
+                               "observer": c.observer, "reason": c.reason,
+                               "disagreement": c.disagreement} for n, c in t.composites.items()},
             "events": [ev(e) for e in t.events]} for t in a.requests],
         "unjoined": [{"event": ev(u.evidence), "reason": u.reason, "candidates": u.candidates}
                      for u in a.unjoined],

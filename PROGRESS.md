@@ -1,7 +1,7 @@
 # PROGRESS
 
 Status: IN PROGRESS
-Heartbeat: 2026-12-12T01:41:20Z
+Heartbeat: 2026-12-12T01:48:43Z
 Resume rule: two one-time resume tasks fire at 04:00Z (06:00 Cairo). If your resume prompt mentions "rea-agents@7.0.0", you are the superseded task: stop and change nothing. Only the "v2" task (prompt mentions tools/rea 7.1.0) may resume.
 Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Working copy during the night: /home/user/nir (synced after each milestone).
 
@@ -20,6 +20,8 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). W
 1. (done) Capture lab: lab/run_capture.sh, evidence/lab/capture.pcap.
 2. (done) REA questions on curl 8.5.0 and TShark 4.2.2.
 3. (done 01:55Z) Schema v1.1 (tls/transfer phases, skipped edge, observer, correlation), multi-source measurement, pcap converter (nir/adapters/pcap.py), curl converter (nir/adapters/curl.py), `nir convert`. Tests: 36 ran, 36 OK (`python3 -m unittest discover -s tests`), incl. 4 REA-agreement tests in tests/test_pcap.py.
-3b. NEXT: clock-offset note between sources; demo-lab.sh; HAR importer (spec-based, label non-REA).
+3b. (done 02:00Z) Clock-offset estimate between sources; web viewer `nir serve` (nir/web.py); demo.sh runs all datasets.
+3c. (done 02:10Z) Third upstream: mitmproxy 12.3.1 HAR (lab/run_har_capture.sh) -> REA inspect_web_network_capture (call 08) -> finding M1 -> HAR importer (nir/adapters/har.py) with composite dns+tcp. Tests: 46 ran, 46 OK.
+3d. NEXT: `nir summary` (per-phase stats across requests); MORNING_REPORT.md; final full run.
 4. Local web viewer.
 5. MORNING_REPORT.md.

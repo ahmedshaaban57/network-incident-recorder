@@ -25,6 +25,7 @@ opened in this folder.
 | 5 | `inspect_packet_capture` (DNS fields) | same | `05-inspect_packet_capture-dns.json` |
 | 6 | `inspect_packet_capture` (SYN + HTTP fields) | same | `06-inspect_packet_capture-tcp-http.json` |
 | 7 | `inspect_packet_capture` (TCP segments, stream 3) | same | `07-inspect_packet_capture-reuse-segments.json` |
+| 8 | `inspect_web_network_capture` (`format: har`) | `evidence/lab-har/mitmproxy.har` | `08-inspect_web_network_capture-mitmproxy-har.json` |
 
 The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 (`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
@@ -35,6 +36,7 @@ The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 |---|---|---|---|
 | curl (client) | 8.5.0 (Ubuntu 24.04 package `8.5.0-2ubuntu10.16`) | curl license (MIT-style) | Ubuntu archive; run as a client in the lab |
 | Wireshark TShark (dissector engine) | 4.2.2 (`4.2.2-1.1build3`) | GPL-2.0-or-later | Ubuntu archive; used by REA and, as a separate process, by our pcap importer |
+| mitmproxy (HAR producer) | 12.3.1 (PyPI, official) | MIT | private venv outside the project; `mitmdump --set hardump=...` in `lab/run_har_capture.sh` |
 
 No upstream source code is copied into this project. Our pcap importer runs `tshark` as an
 external program and parses its JSON output, so the GPL code stays in its own process.
@@ -111,3 +113,37 @@ ours; the client behaviour (curl) and the dissection (TShark) are upstream.
   byte) and `transfer` (first response byte to last response byte). Both importers emit the same
   edges, so curl and pcap evidence for one request can be compared.
 * **Test:** `tests/test_pcap.py::test_app_is_time_to_first_byte_and_transfer_is_separate`.
+
+## Finding M1 (mitmproxy): its HAR has no DNS timing, and `wait` overlaps `connect`
+
+* **Question:** how does mitmproxy's HAR export represent DNS, connect and reused connections,
+  and can its timings simply be added up?
+* **Artifact:** `evidence/lab-har/mitmproxy.har`, SHA-256
+  `486f561add63253ec3a6f7f1fd7e6c2962dfd8f02d931b52407105859cbe7381`. It was written by
+  mitmproxy 12.3.1 (`creator.version`) while curl 8.5.0 sent four requests through it to the lab
+  servers (`lab/run_har_capture.sh`, same namespace isolation).
+* **REA tool and input:** `inspect_web_network_capture`, `format: har`, `detail: complete` (call 8).
+* **Observed (direct, REA, lossless numeric literals):**
+  * No entry has a `timings.dns` key.
+  * Entry 0 (slow-dns host, 800 ms lab DNS delay) has `connect=802.4332523345947`,
+    `wait=804.1365146636963` and `time=1607.6092720031738`.
+  * Entry 3 (second transfer on a reused connection) has `connect=-1.0` and
+    `receive=42.88601875305176`. That is the same ~43 ms transfer stall seen in the pcap (T2).
+* **Independent check (non-REA):** curl's own `time_total` for entry 0's request is 0.808295 s
+  (`evidence/lab-har/curl-har-001.json`). The HAR `time` of 1607 ms is about twice the real
+  elapsed time.
+* **Explanation (non-REA, mitmproxy source `mitmproxy/addons/savehar.py` in 12.3.1):**
+  `connect = server_conn.timestamp_tcp_setup - server_conn.timestamp_start`, so it includes name
+  resolution. `wait = response.timestamp_start - request.timestamp_end`, where the request ends
+  when the proxy has *received* it, before the upstream connect. So `wait` contains `connect`.
+* **Limits:** HTTP only (no TLS interception exercised), one producer version, proxy-side view.
+  Browser HAR producers were not examined. They follow the spec's sequential layout, which our
+  generic path implements but which REA has not verified here.
+* **Decisions:**
+  1. For mitmproxy HARs, `connect` becomes the composite phase `dns+tcp`. The finding says
+     "DNS resolution or TCP connect (source cannot separate them)" and never blames TCP alone.
+  2. `app` = `wait - connect`, and the HAR `time` sum is never used, so phases don't overlap.
+  3. `connect=-1` becomes `skipped` for dns, tcp and tls (reused upstream connection).
+  4. Other producers use the HAR 1.2 sequential layout.
+* **Tests:** `tests/test_har.py`. Our timeline span for entry 0 agrees with curl's 808 ms. The
+  `time` field is shown to double count.

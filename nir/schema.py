@@ -14,6 +14,10 @@ PHASES = ("dns", "tcp", "tls", "app", "transfer")
 # Core phases must be evidenced for every request; missing evidence makes them "unknown".
 # Optional phases (tls, transfer) without any evidence are simply "not recorded".
 CORE_PHASES = ("dns", "tcp", "app")
+# A composite span for sources that cannot separate DNS from TCP (e.g. mitmproxy's HAR,
+# finding M1). Used only when the separate phases are not measured.
+COMPOSITES = {"dns+tcp": ("dns", "tcp")}
+ALL_PHASES = PHASES + tuple(COMPOSITES)
 EDGES = ("start", "end", "skipped")
 REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
@@ -64,8 +68,8 @@ def normalise_event(rec: dict) -> dict:
             _check_str(rec, key, True)
     for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation"):
         _check_str(rec, key, False)
-    if rec["phase"] not in PHASES:
-        raise SchemaError(f"phase must be one of {PHASES}, got {rec['phase']!r}")
+    if rec["phase"] not in ALL_PHASES:
+        raise SchemaError(f"phase must be one of {ALL_PHASES}, got {rec['phase']!r}")
     if rec["edge"] not in EDGES:
         raise SchemaError(f"edge must be one of {EDGES}, got {rec['edge']!r}")
     unknown = set(rec) - set(REQUIRED) - set(OPTIONAL) - {"kind", "schema"}
