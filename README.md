@@ -15,9 +15,9 @@ Requirements: Python 3.10+ (standard library only). TShark 4.x is needed only fo
 captures (`apt-get install tshark`). Node 22+ is needed only to re-run the REA analysis.
 
 ```sh
-./demo.sh            # fresh demo.db, both demo datasets, reports in examples/, 40 tests
-./demo.sh --serve    # same, then open http://127.0.0.1:8765/ for the web viewer
-./demo.sh --record   # records a NEW lab capture first (root + tcpdump + tshark)
+sh demo.sh           # fresh demo.db, both demo datasets, reports in examples/, 40 tests
+sh demo.sh --serve   # same, then open http://127.0.0.1:8765/ for the web viewer
+sh demo.sh --record  # records a NEW lab capture first (root + tcpdump + tshark)
 ```
 
 The captured output of `./demo.sh` is in [`examples/demo-output.txt`](examples/demo-output.txt).

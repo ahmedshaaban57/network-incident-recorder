@@ -13,7 +13,7 @@ rm -f "$DB"
 step() { echo; echo "\$ $*"; "$@"; }
 
 if [ "$1" = "--record" ]; then
-  step lab/run_capture.sh lab/out
+  step sh lab/run_capture.sh lab/out
   LAB=lab/out
 fi
 
