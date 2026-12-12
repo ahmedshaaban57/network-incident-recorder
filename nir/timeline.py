@@ -17,10 +17,11 @@ from dataclasses import dataclass, field
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
 DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
-                         "transfer": 1000.0, "dns+tcp": 200.0}
+                         "transfer": 1000.0, "dns+tcp": 200.0, "dns+wait": 100.0}
 PHASE_LABEL = {"dns": "DNS resolution", "tcp": "TCP connect", "tls": "TLS handshake",
                "app": "Application response (to first byte)", "transfer": "Response transfer",
-               "dns+tcp": "DNS resolution or TCP connect (source cannot separate them)"}
+               "dns+tcp": "DNS resolution or TCP connect (source cannot separate them)",
+               "dns+wait": "DNS resolution or waiting for a connection (k6 'blocked'; cannot separate them)"}
 SHORT_LABEL = {"dns": "DNS", "tcp": "TCP", "tls": "TLS", "app": "App (TTFB)",
                "transfer": "Transfer"}
 # Two sources "agree" on a duration when they differ by at most this much.

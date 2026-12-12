@@ -2,8 +2,8 @@
 """Tiny authoritative DNS server for the isolated capture lab (UDP, A/AAAA only).
 
 Behaviour is driven by the first label of the queried name:
-  slow-dns.*    A answer delayed by --slow-ms
-  drop-first.*  the first A query is silently dropped (forces a client retransmission)
+  slow-dns*.*    A answer delayed by --slow-ms   (e.g. slow-dns-k6.lab.test)
+  drop-first*.*  the first A query for each name is silently dropped (forces a retransmission)
   anything else answered immediately
 Every name resolves to 127.0.0.1 (A); AAAA gets an empty NOERROR answer.
 """
@@ -48,10 +48,10 @@ def main():
     def handle(data, addr):
         name, qtype, question = parse_question(data)
         first = name.split(".")[0]
-        if first == "drop-first" and qtype == 1 and name not in dropped:
+        if first.startswith("drop-first") and qtype == 1 and name not in dropped:
             dropped.add(name)
             return
-        if first == "slow-dns" and qtype == 1:
+        if first.startswith("slow-dns") and qtype == 1:
             time.sleep(a.slow_ms / 1000)
         sock.sendto(answer(data, name, qtype, question), addr)
 

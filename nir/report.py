@@ -14,11 +14,14 @@ def _scope(a: Analysis) -> str:
 
 def _cells(t) -> list:
     """Summary-table cells; a composite dns+tcp fills the DNS column when parts are unmeasured."""
+    from .schema import COMPOSITES
     cells = [t.phases[p].display() + ("*" if t.phases[p].slow else "") for p in PHASES]
-    c = t.composites.get("dns+tcp")
-    if c and c.status == "observed" and not any(t.phases[p].status == "observed" for p in ("dns", "tcp")):
-        cells[PHASES.index("dns")] = c.display() + "+" + ("*" if c.slow else "")
-        cells[PHASES.index("tcp")] = "(in dns+)"
+    for name, c in t.composites.items():
+        parts = COMPOSITES[name]
+        if c.status == "observed" and not any(t.phases[p].status == "observed" for p in parts):
+            cells[PHASES.index(parts[0])] = c.display() + "+" + ("*" if c.slow else "")
+            for p in parts[1:]:
+                cells[PHASES.index(p)] = f"(in {parts[0]}+)"
     return cells
 
 
@@ -32,7 +35,7 @@ def render_text(a: Analysis) -> str:
         out.append(f"{t.request_id:<{w}} " + " ".join(f"{c:>10}" for c in cols) + "  "
                    f"{PHASE_LABEL[t.delay_phase] if t.delay_phase else '(none observed)'}")
     out.append("(* exceeds threshold, ~ joined by inference, ! sources disagree, "
-               "skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)")
+               "skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)")
     for t in a.requests:
         out += ["", f"== {t.request_id} =="]
         for e in t.events:
@@ -43,8 +46,8 @@ def render_text(a: Analysis) -> str:
                        f"via {e.join_key:<24} {e.source}{obs}{flag}")
             if e.correlation:
                 out.append(f"             join note: {e.correlation}")
-        covered = {"dns", "tcp"} if "dns+tcp" in t.composites and \
-            t.composites["dns+tcp"].status == "observed" else set()
+        from .schema import COMPOSITES
+        covered = {p for n, c in t.composites.items() if c.status == "observed" for p in COMPOSITES[n]}
         for p in PHASES:
             ph = t.phases[p]
             if p in covered and ph.status == "unknown":
@@ -112,7 +115,7 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
            "no value is estimated or filled in. `skipped` means a source showed the phase did "
            "not happen (for example a reused connection). `-` means no source records that "
            "optional phase. `~` marks evidence joined by inference, `!` sources that disagree, "
-           "`+` a source that measured DNS and TCP together.", ""]
+           "`+` a combined span from a source that cannot separate phases (`dns+tcp`, `dns+wait`).", ""]
     md += ["## Observed delay vs. claimed root cause", "",
            "The durations above are **observations**: they say where time was spent, not why. "
            "No root cause is established by this report.", ""]

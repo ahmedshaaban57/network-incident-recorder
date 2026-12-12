@@ -1,0 +1,7 @@
+modules:
+  http_lab:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false

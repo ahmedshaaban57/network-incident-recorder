@@ -33,7 +33,7 @@ FIELDS = [
     "tcp.stream", "tcp.srcport", "tcp.dstport", "tcp.flags.syn", "tcp.flags.ack", "tcp.len",
     "udp.srcport", "udp.dstport",
     "dns.id", "dns.flags.response", "dns.qry.name", "dns.qry.type",
-    "dns.retransmission", "dns.retransmit_request_in", "dns.response_to",
+    "dns.retransmission", "dns.retransmit_request_in", "dns.response_to", "dns.time",
     "http.request", "http.response", "http.host", "http.request.method", "http.request.uri",
     "http.request.line", "http.response.code", "http.request_in",
     "tls.handshake.type",
@@ -113,6 +113,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None) -> 
                     "qts": q["frame.time_epoch"],
                     "aframe": int(a["frame.number"]) if a else None,
                     "ats": a["frame.time_epoch"] if a else None,
+                    "dnstime": a.get("dns.time") if a else None,
                     "retrans": [rn for rn, orig in retrans if orig == qn]})
     txs.sort(key=lambda t: t["qframe"])
 
@@ -214,7 +215,14 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None) -> 
             per_type: dict[str, list] = {}
             for t in cands:
                 per_type.setdefault(t["qtype"], []).append(t)
-            if cands and all(len(v) == 1 for v in per_type.values()):
+            # A lookup may span several transactions: glibc retries with the same id (TShark marks
+            # a retransmission), Go resolvers (k6, blackbox_exporter) retry with a NEW id, which
+            # TShark treats as an unrelated query and times on its own. Accept several
+            # transactions of one type only when every one but the last went unanswered.
+            def chain_ok(v):
+                v = sorted(v, key=lambda t: float(t["qts"]))
+                return all(t["ats"] is None for t in v[:-1])
+            if cands and all(chain_ok(v) for v in per_type.values()):
                 first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
                              and e["edge"] == "start"]
                 rid0 = first_ids[0]["request_id"]
@@ -230,16 +238,26 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None) -> 
                 types = "/".join(sorted({t["qtype"] for t in cands}))
                 events.append(ev(q0["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
                                  f"frame {q0['qframe']} query {host} (type {types})", **common))
-                for t in cands:
+                for t in sorted(cands, key=lambda t: float(t["qts"])):
+                    if t is not q0 and any(o["qtype"] == t["qtype"] and o["ats"] is None
+                                           and float(o["qts"]) < float(t["qts"]) for o in cands):
+                        events.append(ev(t["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
+                                         f"frame {t['qframe']} retry of unanswered query (new transaction "
+                                         f"id); clock not restarted; TShark dns.time for this transaction "
+                                         f"alone is {t['dnstime']} s", **common))
                     for rn in t["retrans"]:
                         events.append(ev(by_frame[rn]["frame.time_epoch"], "dns", "start",
                                          f"dns-q:{q0['qframe']}",
                                          f"frame {rn} retransmission of query frame {t['qframe']}; "
                                          "clock not restarted", **common))
-                if answered and len(answered) == len(cands):
+                if answered and all(any(o["qtype"] == t["qtype"] and o["ats"] is not None for o in cands)
+                                    for t in cands):
                     a_last = max(answered, key=lambda t: float(t["ats"]))
+                    unanswered = [t["qframe"] for t in cands if t["ats"] is None]
                     events.append(ev(a_last["ats"], "dns", "end", f"dns-r:{a_last['aframe']}",
-                                     f"frame {a_last['aframe']} answer {host} (last of {len(cands)} lookup(s))",
+                                     f"frame {a_last['aframe']} answer {host} (last of {len(cands)} "
+                                     f"transaction(s)" + (f"; unanswered attempts: frames {unanswered}" if unanswered else "")
+                                     + ")",
                                      **common))
                 used_tx.update(t["qframe"] for t in cands)
             last_conn_to_host[host] = syn_ts

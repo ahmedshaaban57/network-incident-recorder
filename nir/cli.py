@@ -28,7 +28,7 @@ def main(argv=None) -> int:
     imp.add_argument("files", nargs="+")
 
     conv = sub.add_parser("convert", help="convert upstream output (pcap, curl) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl", "har"))
+    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox"))
     conv.add_argument("file")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
@@ -100,6 +100,18 @@ def _convert(args) -> int:
         header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}",
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
                   "frame numbers in 'detail' refer to the pcap above"]
+    elif args.kind == "k6":
+        from .adapters import k6
+        events, meta = k6.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from k6 --out json output {meta['k6_output']}",
+                  f"{meta['requests']} request(s)"]
+    elif args.kind == "blackbox":
+        from .adapters import blackbox
+        started = args.started_at
+        rid = args.request_id[0] if args.request_id else None
+        events, meta = blackbox.convert(args.file, args.branch, args.service, started, rid)
+        header = [f"converted by nir from blackbox_exporter probe output {meta['probe']}",
+                  f"target {meta['target']} probe_success={meta['success']}"]
     elif args.kind == "har":
         from .adapters import har
         events, meta = har.convert(args.file, args.branch, args.service)
