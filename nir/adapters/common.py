@@ -1,0 +1,24 @@
+"""Helpers shared by the converters that turn upstream outputs into schema-v1 events."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from decimal import Decimal
+
+
+def iso_from_epoch(epoch: str | float | Decimal) -> str:
+    """Epoch seconds (string keeps full precision) -> ISO-8601 UTC with microseconds."""
+    d = Decimal(str(epoch))
+    secs = int(d)
+    micros = int(((d - secs) * 1_000_000).to_integral_value())
+    if micros == 1_000_000:
+        secs, micros = secs + 1, 0
+    dt = datetime.fromtimestamp(secs, tz=timezone.utc)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{micros:06d}Z"
+
+
+def write_jsonl(events: list, out, header: list[str] | None = None) -> None:
+    for line in header or []:
+        out.write("# " + line + "\n")
+    for ev in events:
+        out.write(json.dumps({k: v for k, v in ev.items() if v is not None}) + "\n")

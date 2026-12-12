@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from .timeline import PHASE_LABEL, Analysis
+from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis
 from .schema import PHASES
 
 
@@ -15,23 +15,33 @@ def _scope(a: Analysis) -> str:
 def render_text(a: Analysis) -> str:
     out = [f"Scope: {_scope(a)}",
            "Thresholds: " + ", ".join(f"{p}>{a.thresholds[p]:.0f}ms" for p in PHASES), ""]
-    out.append(f"{'request':<10} {'dns':>10} {'tcp':>10} {'app':>10}  observed delay starts in")
+    w = max([10] + [len(t.request_id) for t in a.requests])
+    out.append(f"{'request':<{w}} " + " ".join(f"{p:>10}" for p in PHASES) + "  observed delay starts in")
     for t in a.requests:
         cols = [t.phases[p].display() + ("*" if t.phases[p].slow else "") for p in PHASES]
-        out.append(f"{t.request_id:<10} {cols[0]:>10} {cols[1]:>10} {cols[2]:>10}  "
+        out.append(f"{t.request_id:<{w}} " + " ".join(f"{c:>10}" for c in cols) + "  "
                    f"{PHASE_LABEL[t.delay_phase] if t.delay_phase else '(none observed)'}")
-    out.append("(* = exceeds threshold)")
+    out.append("(* exceeds threshold, ~ joined by inference, ! sources disagree, "
+               "skipped = phase not performed, - = not recorded)")
     for t in a.requests:
         out += ["", f"== {t.request_id} =="]
         for e in t.events:
             off = (e.ts_us - t.first_us) / 1000.0
             flag = " [arrived out of order]" if e.out_of_order else ""
-            out.append(f"  +{off:>8.0f}ms {e.ts}  {e.phase:<3} {e.edge:<5} "
-                       f"via {e.join_key:<24} {e.source}{flag}")
+            obs = f" [{e.observer}]" if e.observer != "default" else ""
+            out.append(f"  +{off:>8.1f}ms {e.ts}  {e.phase:<8} {e.edge:<7} "
+                       f"via {e.join_key:<24} {e.source}{obs}{flag}")
+            if e.correlation:
+                out.append(f"             join note: {e.correlation}")
         for p in PHASES:
             ph = t.phases[p]
-            if ph.status != "observed":
+            if ph.status in ("unknown", "ambiguous", "not performed"):
                 out.append(f"  {p}: {ph.status} - {ph.reason}")
+            if ph.disagreement:
+                out.append(f"  {p}: {ph.disagreement}")
+            for o in ph.others:
+                if o.status == "observed" and not ph.disagreement:
+                    out.append(f"  {p}: also observed by {o.observer}: {o.duration_ms:.1f} ms (agrees)")
         out.append(f"  Finding: {t.finding}")
     out += ["", "== Not joined (ambiguous) =="]
     if not a.unjoined:
@@ -45,7 +55,8 @@ def render_text(a: Analysis) -> str:
     out.append(f"  duplicates ignored: {len(a.duplicates)}")
     for d in a.duplicates:
         out.append(f"    {d['source']} duplicates {d['kept']}"
-                   + (" (PAYLOAD DIFFERS)" if d["payload_differs"] else ""))
+                   + (" (payload differs)" if d["payload_differs"] else "")
+                   + (f": {d['detail']}" if d.get("detail") else ""))
     out.append(f"  events that arrived out of order: {a.out_of_order}")
     out.append(f"  rejected lines: {len(a.rejects)}")
     for r in a.rejects:
@@ -65,8 +76,8 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
     for t in a.requests:
         md.append(f"- **{t.request_id}**: {t.finding}")
     md += ["", "## Observed phase durations", "",
-           "| request | DNS resolution | TCP connect | Application response |",
-           "|---|---|---|---|"]
+           "| request | " + " | ".join(SHORT_LABEL[p] for p in PHASES) + " |",
+           "|---|" + "---|" * len(PHASES)]
     for t in a.requests:
         cells = []
         for p in PHASES:
@@ -76,7 +87,9 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
     md += ["", "Thresholds: " + ", ".join(f"{PHASE_LABEL[p]} > {a.thresholds[p]:.0f} ms"
                                           for p in PHASES) + ". "
            "`unknown` means the evidence needed to measure the phase is missing; "
-           "no value is estimated or filled in.", ""]
+           "no value is estimated or filled in. `skipped` means a source showed the phase did "
+           "not happen (for example a reused connection). `-` means no source records that "
+           "optional phase. `~` marks evidence joined by inference, `!` sources that disagree.", ""]
     md += ["## Observed delay vs. claimed root cause", "",
            "The durations above are **observations**: they say where time was spent, not why. "
            "No root cause is established by this report.", ""]
@@ -97,8 +110,13 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                   f"{', '.join(u.candidates) or 'none'}.")
     for t in a.requests:
         for ph in t.phases.values():
-            if ph.status != "observed":
+            if ph.status in ("unknown", "ambiguous"):
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}.")
+            if ph.disagreement:
+                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: {ph.disagreement}.")
+        notes = sorted({e.correlation for e in t.events if e.correlation})
+        for n in notes:
+            md.append(f"- {t.request_id}: joined by inference: {n}.")
     md += ["", "## Data quality", "",
            f"- Duplicates ignored: {len(a.duplicates)}"
            + "".join(f" (`{d['source']}` repeats `{d['kept']}`)" for d in a.duplicates),
@@ -107,13 +125,13 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
            f"- Rejected lines: {len(a.rejects)}", ""]
     md += ["## Evidence", ""]
     for t in a.requests:
-        md += [f"### {t.request_id}", "", "| offset | timestamp | event | joined via | source |",
-               "|---:|---|---|---|---|"]
+        md += [f"### {t.request_id}", "", "| offset | timestamp | event | joined via | source | observer |",
+               "|---:|---|---|---|---|---|"]
         for e in t.events:
             off = (e.ts_us - t.first_us) / 1000.0
             ooo = " (out of order)" if e.out_of_order else ""
-            md.append(f"| +{off:.0f} ms | {e.ts} | {e.phase} {e.edge} | {e.join_key} | "
-                      f"`{e.source}`{ooo} |")
+            md.append(f"| +{off:.1f} ms | {e.ts} | {e.phase} {e.edge} | {e.join_key} | "
+                      f"`{e.source}`{ooo} | {e.observer} |")
         md.append("")
     return "\n".join(md)
 
@@ -122,7 +140,8 @@ def render_json(a: Analysis) -> str:
     def ev(e):
         return {"ts": e.ts, "phase": e.phase, "edge": e.edge, "request_id": e.request_id,
                 "conn_id": e.conn_id, "host": e.host, "join_key": e.join_key,
-                "source": e.source, "out_of_order": e.out_of_order, "raw": e.raw}
+                "source": e.source, "out_of_order": e.out_of_order, "observer": e.observer,
+                "correlation": e.correlation, "raw": e.raw}
     doc = {
         "scope": {"branch": a.branch, "service": a.service, "since": a.since, "until": a.until},
         "thresholds_ms": a.thresholds,
@@ -131,7 +150,10 @@ def render_json(a: Analysis) -> str:
             "finding": t.finding,
             "delay_phase": t.delay_phase,
             "phases": {p: {"status": ph.status, "duration_ms": ph.duration_ms, "slow": ph.slow,
-                           "reason": ph.reason,
+                           "reason": ph.reason, "observer": ph.observer,
+                           "inferred": ph.inferred, "disagreement": ph.disagreement,
+                           "others": [{"observer": o.observer, "status": o.status,
+                                       "duration_ms": o.duration_ms} for o in ph.others],
                            "start": ph.start.source if ph.start else None,
                            "end": ph.end.source if ph.end else None}
                        for p, ph in t.phases.items()},

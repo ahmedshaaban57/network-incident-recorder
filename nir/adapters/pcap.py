@@ -1,0 +1,257 @@
+"""Convert a pcap/pcapng into schema-v1 events, using TShark (run as a separate program).
+
+What is measured, per HTTP/1.x request found in the capture:
+  dns       first query -> answer, for the lookup that preceded this request's connection
+            (retransmitted queries are emitted as duplicates of the start edge: finding T1)
+  tcp       client SYN -> server SYN-ACK; "skipped" when the request reused a connection (C1)
+  tls       "skipped" for cleartext HTTP streams (TLS streams are not decoded by this slice)
+  app       request frame -> first response payload byte (time to first byte, T2/C3)
+  transfer  first response payload byte -> frame that completes the response
+
+Correlation:
+  * request_id comes from a single, unambiguous X-Request-ID header. Several distinct values
+    (curl applies every -H to every URL: finding C2) do not pick one; the request is then
+    named by its position on its TCP stream and the ambiguity is recorded in `correlation`.
+  * TCP and HTTP evidence is joined exactly, by TCP stream.
+  * DNS has no identifier on the wire. A lookup is joined to a request only when its name
+    equals the Host header and it is the only lookup of that name between the previous
+    connection to that host and this connection's SYN. Such joins carry a `correlation` note
+    and are shown as inferred. Anything else is emitted without request_id (reported unjoined).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+
+from .common import iso_from_epoch
+
+FIELDS = [
+    "frame.number", "frame.time_epoch",
+    "tcp.stream", "tcp.srcport", "tcp.dstport", "tcp.flags.syn", "tcp.flags.ack", "tcp.len",
+    "udp.srcport", "udp.dstport",
+    "dns.id", "dns.flags.response", "dns.qry.name", "dns.qry.type",
+    "dns.retransmission", "dns.retransmit_request_in", "dns.response_to",
+    "http.request", "http.response", "http.host", "http.request.method", "http.request.uri",
+    "http.request.line", "http.response.code", "http.request_in",
+    "tls.handshake.type",
+]
+
+
+class PcapError(RuntimeError):
+    pass
+
+
+def _true(v) -> bool:
+    return v is not None and str(v).lower() in ("true", "1")
+
+
+def run_tshark(path: str, tshark: str | None = None) -> list[dict]:
+    tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    if not tshark:
+        raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
+    cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp", "-T", "json"]
+    for f in FIELDS:
+        cmd += ["-e", f]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise PcapError(f"tshark failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
+    rows = []
+    for pkt in json.loads(proc.stdout or "[]"):
+        layers = pkt["_source"]["layers"]
+        row = {}
+        for k, v in layers.items():
+            row[k] = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
+        rows.append(row)
+    rows.sort(key=lambda r: int(r["frame.number"]))
+    return rows
+
+
+def tshark_version(tshark: str | None = None) -> str:
+    tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    out = subprocess.run([tshark, "--version"], capture_output=True, text=True).stdout
+    return out.splitlines()[0] if out else "unknown"
+
+
+def convert(path: str, branch: str, service: str, tshark: str | None = None) -> tuple[list, dict]:
+    with open(path, "rb") as fh:
+        sha = hashlib.sha256(fh.read()).hexdigest()
+    cap = os.path.basename(path)
+    tag = sha[:12]
+    rows = run_tshark(path, tshark)
+    obs = f"pcap:{cap}"
+    base = {"branch": branch, "service": service, "observer": obs}
+    events: list[dict] = []
+
+    def ev(ts_epoch, phase, edge, event_id, detail, **kw):
+        e = dict(base, ts=iso_from_epoch(ts_epoch), phase=phase, edge=edge,
+                 event_id=f"pcap:{tag}:{event_id}", detail=detail)
+        e.update(kw)
+        return e
+
+    by_frame = {int(r["frame.number"]): r for r in rows}
+
+    # ---- DNS transactions -------------------------------------------------------------
+    queries, retrans, answers = {}, [], {}
+    for r in rows:
+        if "dns.id" not in r:
+            continue
+        n = int(r["frame.number"])
+        if not _true(r.get("dns.flags.response")):
+            if _true(r.get("dns.retransmission")) and r.get("dns.retransmit_request_in"):
+                retrans.append((n, int(r["dns.retransmit_request_in"])))
+            else:
+                queries[n] = r
+        elif r.get("dns.response_to"):
+            answers[int(r["dns.response_to"])] = r
+    txs = []
+    for qn, q in queries.items():
+        a = answers.get(qn)
+        txs.append({"qframe": qn, "name": q.get("dns.qry.name"), "qtype": q.get("dns.qry.type"),
+                    "qts": q["frame.time_epoch"],
+                    "aframe": int(a["frame.number"]) if a else None,
+                    "ats": a["frame.time_epoch"] if a else None,
+                    "retrans": [rn for rn, orig in retrans if orig == qn]})
+    txs.sort(key=lambda t: t["qframe"])
+
+    # ---- TCP streams and HTTP exchanges ----------------------------------------------
+    streams: dict[str, dict] = {}
+    for r in rows:
+        s = r.get("tcp.stream")
+        if s is None:
+            continue
+        st = streams.setdefault(s, {"syn": None, "synack": None, "client_port": None,
+                                    "server_port": None, "requests": [], "responses": {},
+                                    "server_data": [], "tls": False})
+        n = int(r["frame.number"])
+        syn, ack = _true(r.get("tcp.flags.syn")), _true(r.get("tcp.flags.ack"))
+        if syn and not ack and st["syn"] is None:
+            st["syn"] = n
+            st["client_port"], st["server_port"] = r.get("tcp.srcport"), r.get("tcp.dstport")
+        elif syn and ack and st["synack"] is None:
+            st["synack"] = n
+        if r.get("tls.handshake.type") is not None:
+            st["tls"] = True
+        if "http.request" in r or r.get("http.request.method"):
+            st["requests"].append(n)
+            if st["client_port"] is None:
+                st["client_port"], st["server_port"] = r.get("tcp.srcport"), r.get("tcp.dstport")
+        if r.get("http.request_in"):
+            st["responses"][int(r["http.request_in"])] = n
+        if st["server_port"] is not None and r.get("tcp.srcport") == st["server_port"] \
+                and int(r.get("tcp.len") or 0) > 0:
+            st["server_data"].append(n)
+
+    used_tx = set()
+    last_conn_to_host: dict[str, float] = {}
+    for sid in sorted(streams, key=lambda s: (streams[s]["syn"] or streams[s]["requests"][0]
+                                              if streams[s]["requests"] or streams[s]["syn"] else 0)):
+        st = streams[sid]
+        if not st["requests"]:
+            continue
+        conn = f"{cap}:tcp{sid}"
+        first_req = by_frame[st["requests"][0]]
+        host = (first_req.get("http.host") or "").rsplit(":", 1)[0] or None
+        for i, reqn in enumerate(st["requests"]):
+            req = by_frame[reqn]
+            lines = req.get("http.request.line") or []
+            ids = sorted({l.split(":", 1)[1].strip() for l in lines
+                          if l.lower().startswith("x-request-id:")})
+            corr = None
+            if len(ids) == 1:
+                rid = ids[0]
+            else:
+                rid = f"{cap}:tcp{sid}#{i + 1}"
+                corr = (f"request named by its position on TCP stream {sid} (exchange {i + 1}); "
+                        + (f"X-Request-ID is ambiguous ({', '.join(ids)})" if ids
+                           else "no X-Request-ID header"))
+            common = dict(request_id=rid, conn_id=conn, host=host, correlation=corr)
+            t_req = req["frame.time_epoch"]
+            uri = req.get("http.request.uri")
+            # TCP
+            if i == 0:
+                if st["syn"] is not None:
+                    events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start",
+                                     f"tcp{sid}:syn", f"frame {st['syn']} SYN", **common))
+                if st["synack"] is not None:
+                    events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end",
+                                     f"tcp{sid}:synack", f"frame {st['synack']} SYN-ACK", **common))
+            else:
+                events.append(ev(t_req, "tcp", "skipped", f"tcp{sid}:{reqn}:tcp-skip",
+                                 f"connection reused: TCP stream {sid} was opened"
+                                 + (f" at frame {st['syn']}" if st["syn"] else "")
+                                 + " for an earlier request", **common))
+                events.append(ev(t_req, "dns", "skipped", f"tcp{sid}:{reqn}:dns-skip",
+                                 "connection reused: no lookup needed for this request", **common))
+            if not st["tls"]:
+                events.append(ev(t_req, "tls", "skipped", f"tcp{sid}:{reqn}:tls-skip",
+                                 f"cleartext HTTP on TCP stream {sid}", **common))
+            # App / transfer
+            events.append(ev(t_req, "app", "start", f"tcp{sid}:{reqn}:req",
+                             f"frame {reqn} {req.get('http.request.method', '')} {uri}".strip(), **common))
+            resp_n = st["responses"].get(reqn)
+            first = next((n for n in st["server_data"] if n > reqn and (resp_n is None or n <= resp_n)), None)
+            if first is not None:
+                t_first = by_frame[first]["frame.time_epoch"]
+                events.append(ev(t_first, "app", "end", f"tcp{sid}:{reqn}:first-byte",
+                                 f"frame {first} first response payload byte", **common))
+                events.append(ev(t_first, "transfer", "start", f"tcp{sid}:{reqn}:xfer-start",
+                                 f"frame {first} first response payload byte", **common))
+            if resp_n is not None:
+                resp = by_frame[resp_n]
+                events.append(ev(resp["frame.time_epoch"], "transfer", "end",
+                                 f"tcp{sid}:{reqn}:resp", f"frame {resp_n} completes HTTP "
+                                 f"{resp.get('http.response.code', '')} response", **common))
+        # DNS for the first request on this connection
+        if host and st["syn"] is not None:
+            syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
+            after = last_conn_to_host.get(host, float("-inf"))
+            cands = [t for t in txs if t["name"] == host and t["qframe"] not in used_tx
+                     and after < float(t["qts"]) < syn_ts
+                     and (t["ats"] is None or float(t["ats"]) <= syn_ts)]
+            per_type: dict[str, list] = {}
+            for t in cands:
+                per_type.setdefault(t["qtype"], []).append(t)
+            if cands and all(len(v) == 1 for v in per_type.values()):
+                first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
+                             and e["edge"] == "start"]
+                rid0 = first_ids[0]["request_id"]
+                corr0 = first_ids[0].get("correlation")
+                note = (f"DNS {host} joined by name and order: it matches the Host header and is the only "
+                        f"lookup of that name between the previous connection to {host} and SYN frame "
+                        f"{st['syn']}")
+                if corr0:
+                    note = corr0 + "; " + note
+                q0 = min(cands, key=lambda t: float(t["qts"]))
+                answered = [t for t in cands if t["ats"] is not None]
+                common = dict(request_id=rid0, conn_id=None, host=host, correlation=note)
+                types = "/".join(sorted({t["qtype"] for t in cands}))
+                events.append(ev(q0["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
+                                 f"frame {q0['qframe']} query {host} (type {types})", **common))
+                for t in cands:
+                    for rn in t["retrans"]:
+                        events.append(ev(by_frame[rn]["frame.time_epoch"], "dns", "start",
+                                         f"dns-q:{q0['qframe']}",
+                                         f"frame {rn} retransmission of query frame {t['qframe']}; "
+                                         "clock not restarted", **common))
+                if answered and len(answered) == len(cands):
+                    a_last = max(answered, key=lambda t: float(t["ats"]))
+                    events.append(ev(a_last["ats"], "dns", "end", f"dns-r:{a_last['aframe']}",
+                                     f"frame {a_last['aframe']} answer {host} (last of {len(cands)} lookup(s))",
+                                     **common))
+                used_tx.update(t["qframe"] for t in cands)
+            last_conn_to_host[host] = syn_ts
+    # DNS lookups that could not be attributed to one request
+    for t in txs:
+        if t["qframe"] in used_tx:
+            continue
+        common = dict(host=t["name"])
+        events.append(ev(t["qts"], "dns", "start", f"dns-q:{t['qframe']}",
+                         f"frame {t['qframe']} query {t['name']} (not attributable to one request)", **common))
+        if t["ats"] is not None:
+            events.append(ev(t["ats"], "dns", "end", f"dns-r:{t['aframe']}",
+                             f"frame {t['aframe']} answer {t['name']}", **common))
+    meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows)}
+    return events, meta

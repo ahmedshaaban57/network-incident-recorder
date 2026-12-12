@@ -27,6 +27,19 @@ def main(argv=None) -> int:
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
     imp.add_argument("files", nargs="+")
 
+    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl) to schema-v1 JSONL")
+    conv.add_argument("kind", choices=("pcap", "curl"))
+    conv.add_argument("file")
+    conv.add_argument("--branch", required=True)
+    conv.add_argument("--service", required=True)
+    conv.add_argument("--out", help="output .jsonl (default: stdout)")
+    conv.add_argument("--started-at", help="curl only: epoch seconds or ISO time the run started")
+    conv.add_argument("--request-id", action="append", help="curl only: request id per transfer")
+
+    srv = sub.add_parser("serve", help="local web viewer for timelines")
+    srv.add_argument("--host", default="127.0.0.1")
+    srv.add_argument("--port", type=int, default=8765)
+
     for name in ("timeline", "report"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
         p.add_argument("--branch", required=True, help="network branch (site/location)")
@@ -44,6 +57,12 @@ def main(argv=None) -> int:
             p.add_argument("--title", default="Incident report")
 
     args = ap.parse_args(argv)
+    if args.cmd == "convert":
+        return _convert(args)
+    if args.cmd == "serve":
+        from .web import serve
+        serve(args.db, args.host, args.port)
+        return 0
     conn = store.connect(args.db)
 
     if args.cmd == "import":
@@ -68,4 +87,30 @@ def main(argv=None) -> int:
             print(f"wrote {args.out}")
         else:
             sys.stdout.write(md)
+    return 0
+
+
+def _convert(args) -> int:
+    from .adapters.common import write_jsonl
+    if args.kind == "pcap":
+        from .adapters import pcap
+        events, meta = pcap.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}",
+                  f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
+                  "frame numbers in 'detail' refer to the pcap above"]
+    else:
+        from .adapters import curl
+        started = args.started_at
+        if started and not started.replace(".", "").isdigit():
+            from .schema import parse_ts
+            started = str(parse_ts(started) / 1_000_000)
+        events, meta = curl.convert(args.file, args.branch, args.service, started, args.request_id)
+        header = [f"converted by nir from curl --write-out %{{json}} output {meta['curl_output']}",
+                  f"{meta['transfers']} transfer(s), run started at epoch {meta['started_at']}"]
+    if args.out:
+        with open(args.out, "w") as fh:
+            write_jsonl(events, fh, header)
+        print(f"wrote {len(events)} events to {args.out}")
+    else:
+        write_jsonl(events, sys.stdout, header)
     return 0

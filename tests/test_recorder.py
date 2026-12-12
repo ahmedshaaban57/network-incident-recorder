@@ -188,7 +188,7 @@ class JoinAndQualityTests(Base):
     def test_bad_lines_rejected_with_reason(self):
         res = self.load([
             ev("2026-01-01T00:00:00", "dns", "start"),          # no timezone
-            ev("2026-01-01T00:00:00Z", "tls", "start"),         # unknown phase
+            ev("2026-01-01T00:00:00Z", "quic", "start"),        # unknown phase
             "not json",
             {"ts": "2026-01-01T00:00:00Z", "branch": "b1", "phase": "dns", "edge": "start"},
         ])

@@ -14,10 +14,21 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import dataclass, field
 
-from .schema import PHASES, format_us, parse_ts
+from .schema import CORE_PHASES, PHASES, format_us, parse_ts
 
-DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "app": 1000.0}
-PHASE_LABEL = {"dns": "DNS resolution", "tcp": "TCP connect", "app": "Application response"}
+DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
+                         "transfer": 1000.0}
+PHASE_LABEL = {"dns": "DNS resolution", "tcp": "TCP connect", "tls": "TLS handshake",
+               "app": "Application response (to first byte)", "transfer": "Response transfer"}
+SHORT_LABEL = {"dns": "DNS", "tcp": "TCP", "tls": "TLS", "app": "App (TTFB)",
+               "transfer": "Transfer"}
+# Two sources "agree" on a duration when they differ by at most this much.
+AGREE_ABS_MS = 5.0
+AGREE_REL = 0.10
+# Preferred source when several observed the same phase: a packet capture is a direct
+# observation of the wire, so it wins over client-side self-reports.
+def _observer_rank(obs: str) -> tuple:
+    return (0 if obs.startswith("pcap") else 1, obs)
 
 
 @dataclass
@@ -34,6 +45,8 @@ class Evidence:
     source: str          # "path:line"
     raw: str
     out_of_order: bool
+    observer: str = "default"
+    correlation: str | None = None
     join_key: str | None = None   # how it was attached to the request
 
     @property
@@ -44,17 +57,27 @@ class Evidence:
 @dataclass
 class PhaseResult:
     phase: str
-    status: str                    # observed | unknown | ambiguous
+    status: str          # observed | unknown | ambiguous | not performed | not recorded
     duration_ms: float | None = None
     start: Evidence | None = None
     end: Evidence | None = None
     reason: str = ""
     slow: bool = False
     threshold_ms: float = 0.0
+    observer: str | None = None
+    inferred: bool = False         # some evidence was joined by inference, not an identifier
+    others: list = field(default_factory=list)   # other sources' results for this phase
+    disagreement: str = ""
 
     def display(self) -> str:
         if self.status == "observed":
-            return f"{self.duration_ms:.0f} ms"
+            ms = self.duration_ms
+            txt = f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms"
+            return ("~" if self.inferred else "") + txt + ("!" if self.disagreement else "")
+        if self.status == "not performed":
+            return "skipped"
+        if self.status == "not recorded":
+            return "-"
         return self.status
 
 
@@ -113,13 +136,26 @@ def _evidence(row) -> Evidence:
                     edge=row["edge"], request_id=row["request_id"], conn_id=row["conn_id"],
                     host=row["host"], detail=row["detail"],
                     source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
-                    out_of_order=bool(row["out_of_order"]))
+                    out_of_order=bool(row["out_of_order"]),
+                    observer=row["observer"] or "default", correlation=row["correlation"])
 
 
-def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
-    starts = [e for e in events if e.phase == phase and e.edge == "start"]
-    ends = [e for e in events if e.phase == phase and e.edge == "end"]
+def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
+    """Measure one phase from the events of a single observer."""
+    starts = [e for e in events if e.edge == "start"]
+    ends = [e for e in events if e.edge == "end"]
+    skips = [e for e in events if e.edge == "skipped"]
     res = PhaseResult(phase=phase, status="unknown", threshold_ms=threshold_ms)
+    if skips and (starts or ends):
+        res.status = "ambiguous"
+        res.reason = (f"marked skipped ({', '.join(e.ref for e in skips)}) but also has "
+                      f"edges ({', '.join(e.ref for e in starts + ends)})")
+        return res
+    if skips:
+        res.status = "not performed"
+        res.reason = "; ".join(sorted({e.detail or "source marked phase as skipped" for e in skips}))
+        res.start = skips[0]
+        return res
     if len(starts) > 1 or len(ends) > 1:
         res.status = "ambiguous"
         res.reason = (f"{len(starts)} distinct start and {len(ends)} distinct end events "
@@ -130,8 +166,6 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     missing = [edge for edge, ev in (("start", res.start), ("end", res.end)) if ev is None]
     if missing:
         res.reason = f"no {phase} {' or '.join(missing)} event"
-        if not starts and not ends:
-            res.reason = f"no {phase} events at all"
         return res
     if res.end.ts_us < res.start.ts_us:
         res.status = "ambiguous"
@@ -140,18 +174,74 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     res.status = "observed"
     res.duration_ms = (res.end.ts_us - res.start.ts_us) / 1000.0
     res.slow = res.duration_ms > threshold_ms
+    res.inferred = any(e.correlation for e in (res.start, res.end))
     return res
+
+
+_STATUS_RANK = {"observed": 0, "not performed": 1, "ambiguous": 2, "unknown": 3}
+
+
+def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
+    """Measure a phase, combining several observers (e.g. a packet capture and curl).
+
+    Each observer is measured on its own; edges are never mixed across observers because
+    their clocks may differ. Then:
+      * observed by one source, "not performed" by another -> ambiguous (they contradict);
+      * otherwise the best status wins (observed > not performed > ambiguous > unknown),
+        preferring a packet capture among observed sources;
+      * observed durations that differ by more than max(5 ms, 10 %) are flagged as a
+        disagreement, with every source's value kept.
+    """
+    mine = [e for e in events if e.phase == phase]
+    if not mine:
+        res = PhaseResult(phase=phase, status="unknown" if phase in CORE_PHASES else "not recorded",
+                          threshold_ms=threshold_ms)
+        res.reason = f"no {phase} events at all"
+        return res
+    by_obs: dict[str, list] = {}
+    for e in mine:
+        by_obs.setdefault(e.observer, []).append(e)
+    results = []
+    for obs in sorted(by_obs, key=_observer_rank):
+        r = _measure_one(phase, by_obs[obs], threshold_ms)
+        r.observer = obs
+        results.append(r)
+    if len(results) == 1:
+        return results[0]
+    statuses = {r.status for r in results}
+    if "observed" in statuses and "not performed" in statuses:
+        res = PhaseResult(phase=phase, status="ambiguous", threshold_ms=threshold_ms, others=results)
+        res.reason = "sources contradict: " + "; ".join(
+            f"{r.observer} says {r.status}" + (f" ({r.duration_ms:.1f} ms)" if r.duration_ms is not None else "")
+            for r in results)
+        return res
+    best = min(results, key=lambda r: _STATUS_RANK[r.status])
+    best.others = [r for r in results if r is not best]
+    observed = [r for r in results if r.status == "observed"]
+    if len(observed) > 1:
+        lo = min(r.duration_ms for r in observed)
+        hi = max(r.duration_ms for r in observed)
+        if hi - lo > max(AGREE_ABS_MS, AGREE_REL * hi):
+            best.disagreement = "sources disagree: " + ", ".join(
+                f"{r.observer} {r.duration_ms:.1f} ms" for r in observed)
+    return best
 
 
 def _finding(tl: RequestTimeline) -> None:
     slow = [p for p in tl.phases.values() if p.slow]
-    unmeasured = [p for p in tl.phases.values() if p.status != "observed"]
+    unmeasured = [p for p in tl.phases.values() if p.status in ("unknown", "ambiguous")]
     if slow:
         first = min(slow, key=lambda p: p.start.ts_us)
         tl.delay_phase = first.phase
         tl.finding = (f"Observed delay starts in {PHASE_LABEL[first.phase]}: "
                       f"{first.duration_ms:.0f} ms (threshold {first.threshold_ms:.0f} ms), "
-                      f"from {first.start.ts} [{first.start.ref}] to {first.end.ts} [{first.end.ref}].")
+                      f"from {first.start.ts} [{first.start.ref}] to {first.end.ts} [{first.end.ref}]"
+                      + (f", source {first.observer}" if first.observer != "default" else "") + ".")
+        if first.inferred:
+            tl.finding += (" Part of this evidence was joined by inference, not by an identifier: "
+                           + "; ".join(sorted({e.correlation for e in (first.start, first.end) if e.correlation})) + ".")
+        if first.disagreement:
+            tl.finding += f" Note: {first.disagreement}."
         earlier_unknown = [p for p in unmeasured if p.phase in PHASES[:PHASES.index(first.phase)]]
         if earlier_unknown:
             tl.finding += (" An earlier phase is " + ", ".join(
@@ -188,7 +278,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     pending_unjoined: list[tuple[Evidence, str, list]] = []
     for e in evs:
         if e.request_id:
-            e.join_key = "request_id"
+            e.join_key = "request_id" + (" (inferred)" if e.correlation else "")
             grouped.setdefault(e.request_id, []).append(e)
         elif e.conn_id and len(bindings.get(e.conn_id, ())) == 1:
             rid = next(iter(bindings[e.conn_id]))
@@ -237,7 +327,8 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
 
 def _load_audit(conn, analysis: Analysis, lo, hi) -> None:
     for d in conn.execute(
-            "SELECT d.*, s.path, e.ts_us, k.path AS kept_path, e.line_no AS kept_line "
+            "SELECT d.*, s.path, e.ts_us, k.path AS kept_path, e.line_no AS kept_line, "
+            "json_extract(d.raw, '$.detail') AS dup_detail "
             "FROM duplicates d JOIN sources s ON s.id = d.source_id "
             "JOIN events e ON e.id = d.kept_event JOIN sources k ON k.id = e.source_id "
             "WHERE e.branch = ? AND e.service = ? ORDER BY d.id",
@@ -246,7 +337,8 @@ def _load_audit(conn, analysis: Analysis, lo, hi) -> None:
             analysis.duplicates.append({
                 "source": f"{d['path']}:{d['line_no']}",
                 "kept": f"{d['kept_path']}:{d['kept_line']}",
-                "payload_differs": bool(d["payload_differs"])})
+                "payload_differs": bool(d["payload_differs"]),
+                "detail": d["dup_detail"] if d["payload_differs"] else None})
     for r in conn.execute("SELECT r.*, s.path FROM rejects r JOIN sources s ON s.id = r.source_id"):
         analysis.rejects.append({"source": f"{r['path']}:{r['line_no']}", "error": r["error"]})
     by_id = {t.request_id: t for t in analysis.requests}
