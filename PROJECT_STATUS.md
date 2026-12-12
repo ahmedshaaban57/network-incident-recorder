@@ -7,7 +7,7 @@ Updated: 2026-12-12 ~14:45Z (backup/handoff session).
 - Version 0.2.0 + Zeek importer. Audited checkpoint: `c164f92` on `master`.
 - Tests: `python3 -m unittest discover -s tests` -> **77 ran, 77 OK** with TShark 4.2.2 installed
   (re-run 2026-12-12 14:4xZ in the cloud). Without TShark, 12 of them skip.
-- Known bug: UnicodeEncodeError on non-ASCII text unless `PYTHONUTF8=1` (see `PROJECT_AUDIT.md`).
+- Fixed on `cloud-dev` 2026-12-12: UnicodeEncodeError on non-ASCII (Arabic) text (audit finding); now 79 tests.
 - Full audit: `PROJECT_AUDIT.md`; competitor table: `COMPETITOR_COMPARISON.md`; roadmap:
   `DEVELOPMENT_ROADMAP.md`; beginner guides: `BEGINNER_GUIDE_EN.md`, `BEGINNER_GUIDE_AR.md`.
 

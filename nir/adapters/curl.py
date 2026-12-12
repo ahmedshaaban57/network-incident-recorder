@@ -25,7 +25,7 @@ from .common import iso_from_epoch
 def load_meta(path: str) -> dict:
     side = os.path.splitext(path)[0] + ".meta.json"
     if os.path.exists(side):
-        with open(side) as fh:
+        with open(side, encoding="utf-8") as fh:
             return json.load(fh)
     return {}
 

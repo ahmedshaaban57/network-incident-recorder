@@ -14,7 +14,7 @@ Ordered. Take the first unchecked item. Mark it done in this file and in `PROGRE
 Stages, efforts and acceptance criteria: `DEVELOPMENT_ROADMAP.md` (written by the audit thread);
 audit findings: `PROJECT_AUDIT.md`. Stage 1 (v0.3) first:
 
-1. [ ] Fix the UnicodeEncodeError on non-ASCII (Arabic) text: `encoding="utf-8"` where reports
+1. [x] (done 2026-12-12, tests/test_unicode.py) Fix the UnicodeEncodeError on non-ASCII (Arabic) text: `encoding="utf-8"` where reports
        and outputs are written in `nir/cli.py`, and `sys.stdout.reconfigure(encoding="utf-8")`.
        Add a test with an Arabic claim. (START_PROJECT.bat sets `PYTHONUTF8=1` as a stopgap.)
 2. [ ] Fix the `ResourceWarning` the audit reports.

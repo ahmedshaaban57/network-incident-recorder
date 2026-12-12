@@ -46,6 +46,8 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - .gitignore extended (secrets, keys, certs, .env, node_modules, .venv, *.pcapng, captures/, .nir-sync/); .gitattributes (CRLF for .bat/.ps1).
    - GitHub push: pending (see PROJECT_STATUS.md).
 
+8. (2026-12-12 ~19:40Z) Fixed the audit's Unicode bug: nir/cli.py writes files and stdout/stderr as UTF-8 (surrogateescape for undecodable argv); curl/blackbox sidecar JSON read as UTF-8 (blackbox no longer leaks a file handle). Regression tests tests/test_unicode.py reproduce the crash under LC_ALL=C, PYTHONUTF8=0 (failed before, pass after). `sh demo.sh` rc=0; 79 ran, 79 OK. Not run on Windows.
+
 ## Possible next work (not started)
 - OpenTelemetry span importer.
 - REA check of a browser-generated HAR (Chrome/Firefox).

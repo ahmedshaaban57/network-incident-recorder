@@ -26,7 +26,10 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
         data = fh.read()
     tag = hashlib.sha256(data).hexdigest()[:12]
     side = os.path.splitext(path)[0] + ".meta.json"
-    meta = json.load(open(side)) if os.path.exists(side) else {}
+    meta = {}
+    if os.path.exists(side):
+        with open(side, encoding="utf-8") as fh:
+            meta = json.load(fh)
     started_at = started_at or meta.get("started_at")
     if not started_at:
         raise ValueError(f"{path}: blackbox probe output has no absolute start; pass --started-at "

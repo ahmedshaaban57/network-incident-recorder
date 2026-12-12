@@ -19,7 +19,20 @@ def _thresholds(values):
     return out
 
 
+def _utf8_stdio() -> None:
+    """Write UTF-8 whatever the locale or Windows code page (claims may be Arabic).
+
+    surrogateescape passes through argv bytes that a non-UTF-8 locale could not decode.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="surrogateescape")
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv=None) -> int:
+    _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nir", description="Offline network incident recorder")
     ap.add_argument("--db", default="incidents.db", help="SQLite database path")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -84,7 +97,7 @@ def main(argv=None) -> int:
     else:
         md = report.render_markdown(a, args.title)
         if args.out:
-            with open(args.out, "w") as fh:
+            with open(args.out, "w", encoding="utf-8", errors="surrogateescape") as fh:
                 fh.write(md)
             print(f"wrote {args.out}")
         else:
@@ -134,7 +147,7 @@ def _convert(args) -> int:
         header = [f"converted by nir from curl --write-out %{{json}} output {meta['curl_output']}",
                   f"{meta['transfers']} transfer(s), run started at epoch {meta['started_at']}"]
     if args.out:
-        with open(args.out, "w") as fh:
+        with open(args.out, "w", encoding="utf-8", errors="surrogateescape") as fh:
             write_jsonl(events, fh, header)
         print(f"wrote {len(events)} events to {args.out}")
     else:
