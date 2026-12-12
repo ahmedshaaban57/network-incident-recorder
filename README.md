@@ -37,6 +37,7 @@ python3 -m nir convert curl  probe.json        --branch branch-north --service p
 python3 -m nir convert har      mitmproxy.har  --branch ... --service ... --out har.jsonl   # mitmproxy/browser HAR
 python3 -m nir convert k6       k6-out.json    --branch ... --service ... --out k6.jsonl    # k6 --out json
 python3 -m nir convert blackbox probe.prom     --branch ... --service ... --out bbe.jsonl   # blackbox_exporter /probe
+python3 -m nir convert zeek     zeek-logs/     --branch ... --service ... --out zeek.jsonl  # dir with conn/dns/http.log (TSV or JSON)
 # 2. Import (idempotent; duplicates and bad lines are recorded, never silently dropped)
 python3 -m nir --db incidents.db import pcap.jsonl curl.jsonl app-events.jsonl claims.jsonl
 # 3. Ask the question
@@ -69,6 +70,11 @@ Run commands from the folder you imported from, so the stored `file:line` refere
   between sources is reported.
 * **Observation is not cause.** Reports say where time was spent. Claims made during an incident
   are stored separately and only checked for consistency with the timings.
+
+Zeek (9.0.2) logs are a passive source: default `conn.log`/`dns.log`/`http.log` give DNS
+lookups, the SYN and the request time; the optional site policy `lab/zeek/nir-request-id.zeek`
+adds X-Request-ID and response times. What Zeek's logs get wrong for this question, and how nir
+handles it: [`examples/zeek-comparison.md`](examples/zeek-comparison.md), findings Z1-Z5.
 
 Schema and rules: [`docs/SCHEMA.md`](docs/SCHEMA.md). Upstream behaviour that shaped these rules,
 verified with REA: [`docs/UPSTREAM_FINDINGS.md`](docs/UPSTREAM_FINDINGS.md).

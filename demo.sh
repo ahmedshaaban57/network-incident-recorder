@@ -4,6 +4,7 @@
 #                        reports in examples/, then the test suite
 #   ./demo.sh --record   same, but first records a NEW lab capture (needs root, tcpdump, tshark)
 #   ./demo.sh --serve    same, then starts the web viewer on http://127.0.0.1:8765/
+# Section 3 also imports Zeek 9.0.2 logs (evidence/zeek/, re-create with sh lab/run_zeek_all.sh).
 set -e
 cd "$(dirname "$0")"
 DB=demo.db
@@ -60,6 +61,7 @@ for f in evidence/compare/curl-*.json; do
   case "$f" in *.meta.json) continue ;; esac
   step python3 -m nir convert curl "$f" --branch cmp --service lab-web --out "build/cmp-$(basename "$f" .json).jsonl"
 done
+step python3 -m nir convert zeek evidence/zeek/compare-rid-json --branch cmp --service lab-web --out build/cmp-zeek.jsonl
 step $NIR import build/cmp-*.jsonl
 step $NIR timeline --branch cmp --service lab-web
 step $NIR summary --branch cmp --service lab-web
@@ -67,6 +69,15 @@ if command -v tshark >/dev/null 2>&1; then
   step python3 tools/compare_upstream.py examples/upstream-comparison.md
   step cat examples/upstream-comparison.md
 fi
+
+echo
+echo "=== 3b. Zeek 9.0.2 passive logs of the same capture (default policy; no TShark needed) ==="
+echo "    (Zeek ran under REA capture_process_scenario; findings Z1-Z5 in docs/UPSTREAM_FINDINGS.md)"
+step python3 -m nir convert zeek evidence/zeek/compare --branch cmp-zeek --service lab-web --out build/zeek-default.jsonl
+step $NIR import build/zeek-default.jsonl
+step $NIR timeline --branch cmp-zeek --service lab-web
+step python3 tools/compare_zeek.py examples/zeek-comparison.md
+step cat examples/zeek-comparison.md
 
 echo
 echo "=== 4. Tests ==="

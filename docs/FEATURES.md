@@ -28,6 +28,13 @@ on its own terms.
 | k6 `--out json` importer; `blocked` => composite `dns+wait`; `connecting=0` + no blocking => skipped | **Upstream comparison** (k6 v2.4.0 under REA call 09) | `09-*`, `evidence/compare/k6-out.json` | `test_compare.py::K6Shortcoming` (4 tests) |
 | DNS lookup chained across unanswered query + new-ID retry (Go resolvers) | **Upstream comparison** (TShark 4.2.2 `dns.time` vs k6/blackbox, REA call 10) | `10-*` | `test_compare.py::GoDnsRetry` (3 tests) |
 | blackbox_exporter probe importer (`tls=0` on http => skipped) | **Upstream comparison** (blackbox_exporter 0.30.0, call 09) | `evidence/compare/bbe-*.prom` | `test_nir_measures_from_first_attempt_and_agrees_with_tools` |
+| Zeek importer (conn/dns/http, TSV or JSON); tcp start = conn ts, app start = http ts; trans_depth>1 => skipped | **REA Z4** (Zeek 9.0.2 under REA call 13 vs TShark calls 15, 18) | `13-*`, `15-*`, `evidence/zeek/` | `test_zeek.py::Z4WireTimesAndReuse` (6 tests), `AgreementWithPcap` |
+| Zeek: same-uid/trans_id unanswered row = retransmission (duplicate start), not a failed lookup | **REA Z1** | `13-*`, `14-*`, `05-*` | `test_zeek.py::Z1SameIdRetransmission` (4 tests) |
+| Zeek: unanswered query + new-id retry chained (Go resolvers) | **REA Z2** | `13-*`, `14-*` | `test_zeek.py::Z2NewIdRetry` (4 tests) |
+| Zeek: empty NOERROR answer (rtt unset, rejected=T) timed from conn.log; unknown without it | **REA Z3** | `13-*`, `14-*` | `test_zeek.py::Z3EmptyAnswer` (3 tests) |
+| Zeek: conn.log duration never used as request time | **REA Z5** | `13-*`, `15-*` | `test_zeek.py::Z5ConnDurationIsNotRequestTime` |
+| Optional Zeek site policy (X-Request-ID, reply times) | Own design, checked against REA call 18 | `lab/zeek/nir-request-id.zeek`, `18-*` | `test_site_policy_reply_times_are_first_and_last_response_frames` |
+| Zeek comparison report generator | Own tooling | - | `tools/compare_zeek.py` -> `examples/zeek-comparison.md` |
 | Side-by-side comparison report generator | Own tooling | - | `tools/compare_upstream.py` -> `examples/upstream-comparison.md` |
 | Local web viewer with waterfalls (stdlib, 127.0.0.1, CSP, escaped) | Own design | - | `test_web.py` (4 tests) |
 | Isolated capture lab (namespace, lab DNS/HTTP, tcpdump, mitmproxy) | Own tooling to produce upstream evidence | - | used by `./demo.sh --record` |

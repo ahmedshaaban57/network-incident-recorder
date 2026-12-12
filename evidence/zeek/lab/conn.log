@@ -1,0 +1,17 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	conn
+#open	2026-12-12-09-43-18
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	service	duration	orig_bytes	resp_bytes	conn_state	local_orig	local_resp	missed_bytes	history	orig_pkts	orig_ip_bytes	resp_pkts	resp_ip_bytes	tunnel_parents	ip_proto
+#types	time	string	addr	port	addr	port	enum	string	interval	count	count	string	bool	bool	count	string	count	count	count	count	set[string]	count
+1797039073.170111	CgS7HV3AQSh3twyRt2	127.0.0.1	58556	127.0.0.1	53	udp	dns	0.801025	35	51	SF	T	T	0	Dd	1	63	1	79	-	17
+1797039074.285409	CpHuY74afwZGZiiYKj	127.0.0.1	34613	127.0.0.1	53	udp	dns	0.000484	30	46	SF	T	T	0	Dd	1	58	1	74	-	17
+1797039076.097478	C7ukre4psaVrahe0Eb	127.0.0.1	47300	127.0.0.1	53	udp	dns	1.001870	74	53	SF	T	T	0	Dd	2	130	1	81	-	17
+1797039077.408933	C3rkzC4ToOVXhkgYxk	127.0.0.1	43257	127.0.0.1	53	udp	dns	0.000542	32	48	SF	T	T	0	Dd	1	60	1	76	-	17
+1797039077.409655	CvPKRp3Gb9FnRNYDdi	127.0.0.1	50140	127.0.0.1	8080	tcp	http	0.246448	274	350	SF	T	T	0	ShADadFf	10	802	8	774	-	6
+1797039077.099661	CwaNc92SEveT5Vsxcl	127.0.0.1	50138	127.0.0.1	8080	tcp	http	0.001532	117	173	SF	T	T	0	ShADadFf	7	489	5	441	-	6
+1797039074.286216	CosEk73NKVbDhA2um2	127.0.0.1	50122	127.0.0.1	8080	tcp	http	1.501994	113	176	SF	T	T	0	ShADadFf	7	485	5	444	-	6
+1797039073.971613	CUq4lu34ZQkQhrq0p2	127.0.0.1	50112	127.0.0.1	8080	tcp	http	0.005179	115	173	SF	T	T	0	ShADadFf	7	487	5	441	-	6
+#close	2026-12-12-09-43-18

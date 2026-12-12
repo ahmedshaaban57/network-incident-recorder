@@ -1,0 +1,2 @@
+{"ts":1797040578.766769,"host":"127.0.0.1","port_num":8080,"port_proto":"tcp","service":["HTTP"]}
+{"ts":1797040588.258193,"host":"127.0.0.1","port_num":53,"port_proto":"udp","service":["DNS"]}

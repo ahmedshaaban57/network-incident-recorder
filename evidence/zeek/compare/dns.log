@@ -1,0 +1,27 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	dns
+#open	2026-12-12-09-43-18
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	trans_id	rtt	query	qclass	qclass_name	qtype	qtype_name	rcode	rcode_name	AA	TC	RD	RA	Z	answers	TTLs	rejected	opcode	opcode_name
+#types	time	string	addr	port	addr	port	enum	count	interval	string	count	string	count	string	count	string	bool	bool	bool	bool	count	vector[string]	vector[interval]	bool	count	string
+1797040577.965347	CTpPm341S0dOXWJjd8	127.0.0.1	60259	127.0.0.1	53	udp	61998	-	slow-dns-k6.lab.test	1	C_INTERNET	28	AAAA	0	NOERROR	F	F	T	F	0	-	-	T	0	query
+1797040577.965403	CQeb5q4ePvYHXBvhNe	127.0.0.1	51048	127.0.0.1	53	udp	42102	0.800853	slow-dns-k6.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040578.770206	C8Ijlg11I1rqv7DmV9	127.0.0.1	57889	127.0.0.1	53	udp	24340	-	app-k6.lab.test	1	C_INTERNET	28	AAAA	0	NOERROR	F	F	T	F	0	-	-	T	0	query
+1797040578.770223	C427Dv2UnOs0GyBza4	127.0.0.1	46204	127.0.0.1	53	udp	16963	0.000526	app-k6.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040580.272553	Ct6heXKelsA3sTosk	127.0.0.1	55308	127.0.0.1	53	udp	9105	-	drop-first-k6.lab.test	1	C_INTERNET	28	AAAA	0	NOERROR	F	F	T	F	0	-	-	T	0	query
+1797040581.272701	CpRz5E2qRm9T6XRGdf	127.0.0.1	39844	127.0.0.1	53	udp	38728	0.000396	drop-first-k6.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040581.274724	C2bFQf12BkuW43Ucmj	127.0.0.1	54875	127.0.0.1	53	udp	23212	-	reuse-k6.lab.test	1	C_INTERNET	28	AAAA	0	NOERROR	F	F	T	F	0	-	-	T	0	query
+1797040581.274810	CEK0U03K82M3SZF7Od	127.0.0.1	44187	127.0.0.1	53	udp	37691	0.000245	reuse-k6.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040581.541198	CjMPYk2RmJ5Xh6pWLa	127.0.0.1	42505	127.0.0.1	53	udp	15534	0.800585	slow-dns-bbe.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040582.358091	CTZaO82mXDQozi7tf5	127.0.0.1	58710	127.0.0.1	53	udp	2075	0.000372	app-bbe.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040584.871630	CAEipV295bCddbTbS	127.0.0.1	54790	127.0.0.1	53	udp	60241	0.000345	drop-first-bbe.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040584.886538	Cy6tSi46dqJZ3v4n2d	127.0.0.1	35755	127.0.0.1	53	udp	39856	0.800555	slow-dns-curl.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040585.722344	CnnPmh4XWeNYy0IgYl	127.0.0.1	54022	127.0.0.1	53	udp	11366	0.000335	app-curl.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040587.257049	CoovfQ2bCyqkpRy3y3	127.0.0.1	56164	127.0.0.1	53	udp	19868	1.001608	drop-first-curl.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040588.284360	CtswcRZEAy4pPJe6a	127.0.0.1	33251	127.0.0.1	53	udp	62801	0.000300	reuse-curl.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797040580.272581	CMYgkW105HkzOLL6l6	127.0.0.1	47283	127.0.0.1	53	udp	25018	-	drop-first-k6.lab.test	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F	0	query
+1797040583.871275	CSh4fE1GlT6kHY6O3g	127.0.0.1	46275	127.0.0.1	53	udp	58388	-	drop-first-bbe.lab.test	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F	0	query
+1797040588.258193	CoovfQ2bCyqkpRy3y3	127.0.0.1	56164	127.0.0.1	53	udp	19868	-	drop-first-curl.lab.test	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F	0	query
+#close	2026-12-12-09-43-18

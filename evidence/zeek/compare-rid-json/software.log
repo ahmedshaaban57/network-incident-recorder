@@ -1,0 +1,4 @@
+{"ts":1797040578.766769,"host":"127.0.0.1","software_type":"HTTP::BROWSER","name":"Grafana k6","version.major":2,"version.minor":4,"version.minor2":0,"unparsed_version":"Grafana k6/2.4.0"}
+{"ts":1797040578.769104,"host":"127.0.0.1","host_p":8080,"software_type":"HTTP::SERVER","name":"BaseHTTP","version.major":0,"version.minor":6,"version.addl":"Python/3","unparsed_version":"BaseHTTP/0.6 Python/3.13.18"}
+{"ts":1797040582.343766,"host":"127.0.0.1","software_type":"HTTP::BROWSER","name":"Blackbox-Exporter","version.major":0,"version.minor":30,"version.minor2":0,"unparsed_version":"Blackbox-Exporter/0.30.0"}
+{"ts":1797040585.687571,"host":"127.0.0.1","software_type":"HTTP::BROWSER","name":"curl","version.major":8,"version.minor":5,"version.minor2":0,"unparsed_version":"curl/8.5.0"}

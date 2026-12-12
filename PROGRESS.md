@@ -1,8 +1,8 @@
 # PROGRESS
 
-Status: DONE (resume tasks must change nothing; see MORNING_REPORT.md)
-Heartbeat: 2026-12-12T02:04:39Z
-Resume rule: two one-time resume tasks fire at 04:00Z (06:00 Cairo). If your resume prompt mentions "rea-agents@7.0.0", you are the superseded task: stop and change nothing. Only the "v2" task (prompt mentions tools/rea 7.1.0) may resume.
+Status: DONE (Zeek milestone finished 2026-12-12 ~09:50Z; see MORNING_REPORT.md)
+Heartbeat: 2026-12-12T09:50:00Z
+Resume rule: the overnight one-time resume tasks (04:00Z) are past. Nothing is scheduled.
 Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Working copy during the night: /home/user/nir (synced after each milestone).
 
 ## Done
@@ -30,7 +30,15 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). W
 4. (done) Local web viewer.
 5. (done) MORNING_REPORT.md.
 
+6. (done 2026-12-12 morning, after Ahmed said "continue") Zeek 9.0.2 importer:
+   - Zeek: official image zeek/zeek:9.0.2-amd64, manifest sha256:72ce114e..., fetched without a Docker daemon and digest-verified by tools/fetch_zeek.sh, unpacked outside the project (/home/user/upstream/zeek-9.0.2), run with chroot by lab/run_zeek.sh. Repeat all Zeek runs: `sh lab/run_zeek_all.sh`.
+   - Zeek read the two existing lab captures (no new traffic). Logs: evidence/zeek/{compare,lab} (default, TSV) and evidence/zeek/compare-rid-json (site policy lab/zeek/nir-request-id.zeek, JSON).
+   - REA calls 13-18 (evidence/rea-7.1.0/): 13 capture_process_scenario of lab/run_zeek_all.sh (exit 0, SHA-256 of every log), 14/15/18 inspect_packet_capture on compare.pcap (DNS rcode/answers, SYN/HTTP/FIN, server payload), 16 inspect_elf_dependencies on the zeek binary, 17 search_guidance "zeek" -> no_matches.
+   - Findings Z1-Z5 in docs/UPSTREAM_FINDINGS.md: Z1 same-id retransmission = extra "failed" dns.log row; Z2 Go new-id retry timed alone; Z3 empty NOERROR answer has rtt unset + rejected=T; Z4 default logs have SYN + request time but no handshake end or response time; Z5 conn.log duration includes keep-alive (2756 ms vs 2.37 ms).
+   - nir/adapters/zeek.py, `nir convert zeek DIR`, tests/test_zeek.py (23 tests), tools/compare_zeek.py -> examples/zeek-comparison.md, demo.sh section 3b.
+   - Final: `sh demo.sh` rc=0; tests 77 ran, 77 OK.
+
 ## Possible next work (not started)
-- Zeek conn/dns/http log importer, verified with REA on the same lab scenario.
 - OpenTelemetry span importer.
-- REA check of a browser-generated HAR.
+- REA check of a browser-generated HAR (Chrome/Firefox).
+- Zeek on a live interface during a fresh lab run (`--record`), and TLS (ssl.log) timing.

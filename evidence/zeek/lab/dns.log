@@ -1,0 +1,14 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	dns
+#open	2026-12-12-09-43-18
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	proto	trans_id	rtt	query	qclass	qclass_name	qtype	qtype_name	rcode	rcode_name	AA	TC	RD	RA	Z	answers	TTLs	rejected	opcode	opcode_name
+#types	time	string	addr	port	addr	port	enum	count	interval	string	count	string	count	string	count	string	bool	bool	bool	bool	count	vector[string]	vector[interval]	bool	count	string
+1797039073.170111	CgS7HV3AQSh3twyRt2	127.0.0.1	58556	127.0.0.1	53	udp	32998	0.801025	slow-dns.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797039074.285409	CpHuY74afwZGZiiYKj	127.0.0.1	34613	127.0.0.1	53	udp	30934	0.000484	app.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797039076.097478	C7ukre4psaVrahe0Eb	127.0.0.1	47300	127.0.0.1	53	udp	28782	1.001870	drop-first.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797039077.408933	C3rkzC4ToOVXhkgYxk	127.0.0.1	43257	127.0.0.1	53	udp	41758	0.000542	reuse.lab.test	1	C_INTERNET	1	A	0	NOERROR	F	F	T	T	0	127.0.0.1	30.000000	F	0	query
+1797039077.098680	C7ukre4psaVrahe0Eb	127.0.0.1	47300	127.0.0.1	53	udp	28782	-	drop-first.lab.test	1	C_INTERNET	1	A	-	-	F	F	T	F	0	-	-	F	0	query
+#close	2026-12-12-09-43-18

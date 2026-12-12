@@ -1,0 +1,14 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	files
+#open	2026-12-12-09-43-18
+#fields	ts	fuid	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	source	depth	analyzers	mime_type	filename	duration	local_orig	is_orig	seen_bytes	total_bytes	missing_bytes	overflow_bytes	timedout	parent_fuid	md5	sha1	sha256	extracted	extracted_cutoff	extracted_size
+#types	time	string	string	addr	port	addr	port	string	count	set[string]	string	string	interval	bool	bool	count	count	count	count	bool	string	string	string	string	string	bool	count
+1797039073.975287	Fmoogp3naYtmwVUMk5	CUq4lu34ZQkQhrq0p2	127.0.0.1	50112	127.0.0.1	8080	HTTP	0	MD5,SHA256,SHA1	text/plain	-	0.000000	T	F	34	34	0	0	F	-	c9e1b9f708fdcfda683393c1db302715	fbcfce37c3c526a73a52c75e2987c4d31d74f87e	52fbfd0066f00ceb0fc183e460e8ed06743c559546e72d515c8b1e07d1d9e39a	-	-	-
+1797039075.787191	FSn2YQ1gctm5xcPKcc	CosEk73NKVbDhA2um2	127.0.0.1	50122	127.0.0.1	8080	HTTP	0	MD5,SHA256,SHA1	text/plain	-	0.000000	T	F	37	37	0	0	F	-	f0c1b405a66d920ea176c03d2376e905	ebe716510b11e980f95409a2e44717ec1819d344	7d1993f39a37537ad24c4e96eaebe1ebd4294e4ae18bb9e68be81c7a1a85dbd0	-	-	-
+1797039077.100509	FXD03Y23vu3mCDHlda	CwaNc92SEveT5Vsxcl	127.0.0.1	50138	127.0.0.1	8080	HTTP	0	MD5,SHA256,SHA1	text/plain	-	0.000000	T	F	34	34	0	0	F	-	d6afd72be8563c20ded4753bf864c7a4	cf595ff920f14a774ecf0896e80b2d348e648ff2	ce3ade6c19a6b4c0ec97164e29832969a0350f4520a9c409411defdc7b624022	-	-	-
+1797039077.510587	FBBK7wrey7HDuhcMj	CvPKRp3Gb9FnRNYDdi	127.0.0.1	50140	127.0.0.1	8080	HTTP	0	MD5,SHA256,SHA1	text/plain	-	0.000000	T	F	36	36	0	0	F	-	0cb90ea7423dedf3ea4ed10aa90f709c	87bef7981525114120ae6c74046edd60dab9a259	940c4e472d5ac2e6e0868767f3c71e716a929bf4f32ae509f398d339a52f37dd	-	-	-
+1797039077.655596	FuZ16ZMt0tKYSqtzk	CvPKRp3Gb9FnRNYDdi	127.0.0.1	50140	127.0.0.1	8080	HTTP	0	MD5,SHA256,SHA1	text/plain	-	0.000000	T	F	36	36	0	0	F	-	0cb90ea7423dedf3ea4ed10aa90f709c	87bef7981525114120ae6c74046edd60dab9a259	940c4e472d5ac2e6e0868767f3c71e716a929bf4f32ae509f398d339a52f37dd	-	-	-
+#close	2026-12-12-09-43-18

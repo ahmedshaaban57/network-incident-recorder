@@ -18,7 +18,7 @@ only.
 | mitmproxy | intercepting proxy, HAR export | 12.3.1 (PyPI) | v12.3.1 | MIT | run |
 | Grafana k6 | load tester with per-request timings | v2.4.0 release, sha256 `5a5ecf23…` | v2.4.0 | AGPL-3.0 | run |
 | Prometheus blackbox_exporter | synthetic probe, per-phase durations | 0.30.0 release, sha256 `91a606bb…` | v0.30.0 | Apache-2.0 | run |
-| Zeek | passive network monitor (conn/dns/http logs) | docs only | v9.0.2 | BSD-3-Clause | read |
+| Zeek | passive network monitor (conn/dns/http logs) | 9.0.2 official image, manifest `sha256:72ce114e…` | v9.0.2 | BSD-3-Clause | run (offline over the lab captures, under REA) |
 | Jaeger / OpenTelemetry Collector | distributed tracing | docs only | v2.23.0 / v0.167.0 | Apache-2.0 | read |
 | Grafana Tempo | trace store | docs only | v3.1.2 | AGPL-3.0 | read |
 | Pixie | eBPF auto-telemetry (CNCF sandbox) | docs only | (no release tag found) | Apache-2.0 | read |
@@ -46,6 +46,7 @@ only.
 | Phase breakdown of one request from the client | curl, blackbox_exporter | call 09: both get DNS right, including the lost first query | no correlation across requests or sources | imports both as observers |
 | Ground truth on the wire | TShark | calls 03–07, 10 | per-transaction DNS timing misses Go retries | pcap importer chains unanswered query + retry (regression test) |
 | Timings under load | k6 | call 09 | DNS hidden in `blocked` | `dns+wait` composite. With a pcap, DNS is attributed and agreement checked |
+| Passive, always-on view of a link | Zeek | calls 13-15, 18 (Z1-Z5) | default logs: no handshake end, no response time; retransmission looks like a failed query; empty answers have no rtt; conn duration includes keep-alive | Zeek importer: DNS chained and recovered, unknowns kept, optional site policy for request id + reply times |
 | Proxy-side view | mitmproxy HAR | call 08 | `wait` overlaps `connect`, no DNS key | composite `dns+tcp`, app = wait − connect |
 | Correlating everything for one incident | none of the above | - | - | one timeline per request, per-source measurement, inferred joins marked, unknowns kept |
 

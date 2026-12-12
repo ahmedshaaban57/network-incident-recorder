@@ -30,6 +30,12 @@ opened in this folder.
 | 10 | `inspect_packet_capture` (DNS fields) | `evidence/compare/compare.pcap` | `10-inspect_packet_capture-compare-dns.json` |
 | 11 | `inspect_go_binary` | k6 v2.4.0 binary (sha256 `e24c0e74…`) | `11-inspect_go_binary-k6.json` |
 | 12 | `inspect_go_binary` | blackbox_exporter 0.30.0 binary (sha256 `e10b60fd…`) | `12-inspect_go_binary-blackbox_exporter.json` |
+| 13 | `capture_process_scenario` (runtime) | `lab/run_zeek_all.sh`: Zeek 9.0.2 over both lab captures, default policy (TSV) and site policy (JSON) | `13-capture_process_scenario-zeek.json` (exit 0; SHA-256 of every log written) |
+| 14 | `inspect_packet_capture` (DNS + rcode, answer counts) | `evidence/compare/compare.pcap` | `14-inspect_packet_capture-compare-dns-rcode.json` |
+| 15 | `inspect_packet_capture` (SYN, HTTP, FIN) | same | `15-inspect_packet_capture-compare-syn-http.json` |
+| 16 | `inspect_elf_dependencies` | Zeek 9.0.2 binary (sha256 `f0069e0b…`) | `16-inspect_elf_dependencies-zeek.json` |
+| 17 | `search_guidance` (read-only) | `"zeek"` | `17-search_guidance-zeek.json`: `no_matches` (REA has no Zeek-specific tool; the generic runtime and pcap tools were used) |
+| 18 | `inspect_packet_capture` (server payload segments) | same | `18-inspect_packet_capture-compare-server-payload.json` |
 
 The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 (`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
@@ -41,6 +47,7 @@ The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 | curl (client) | 8.5.0 (Ubuntu 24.04 package `8.5.0-2ubuntu10.16`) | curl license (MIT-style) | Ubuntu archive; run as a client in the lab |
 | Wireshark TShark (dissector engine) | 4.2.2 (`4.2.2-1.1build3`) | GPL-2.0-or-later | Ubuntu archive; used by REA and, as a separate process, by our pcap importer |
 | mitmproxy (HAR producer) | 12.3.1 (PyPI, official) | MIT | private venv outside the project; `mitmdump --set hardump=...` in `lab/run_har_capture.sh` |
+| Zeek (passive monitor) | 9.0.2 (official image `zeek/zeek:9.0.2-amd64`, manifest `sha256:72ce114e08861889004732ca3f65744eb9b5b6ac69940e9633c58a496eb0f320`; binary sha256 `f0069e0b1a7280d417a1e45ced70665e4db72f74db8cf957f19b26ba50b25e7c`) | BSD-3-Clause | `tools/fetch_zeek.sh` pulls the image from Docker Hub without a Docker daemon, verifies every layer digest and unpacks it outside the project; `lab/run_zeek.sh` runs it with chroot. No Zeek code is copied into nir. |
 
 No upstream source code is copied into this project. Our pcap importer runs `tshark` as an
 external program and parses its JSON output, so the GPL code stays in its own process.
@@ -189,3 +196,88 @@ ours; the client behaviour (curl) and the dissection (TShark) are upstream.
   `tests/test_compare.py::GoDnsRetry`.
 * **Limits:** one lost query per lookup, UDP only, and a single client. Retries for different
   names that interleave are not chained.
+
+## Zeek 9.0.2: how its default logs describe the same scenario (findings Z1-Z5)
+
+**Artifacts:** Zeek read the two existing lab captures offline (`zeek -C -r <pcap> local`), the way
+a sensor on that link would have seen the traffic. Logs are in `evidence/zeek/compare/` and
+`evidence/zeek/lab/` (default policy, TSV) and `evidence/zeek/compare-rid-json/` (our site policy
+`lab/zeek/nir-request-id.zeek`, JSON). The run was recorded under REA `capture_process_scenario`
+(call 13, exit 0). REA recorded the SHA-256 of every log Zeek wrote, and
+`tests/test_zeek.py::ZeekRunUnderRea` checks that the committed logs are exactly those.
+**Limits for all Z findings:** one Zeek version, offline pcap input rather than a live interface,
+loopback traffic, HTTP/1.1 only, a single DNS server, and `-C` because loopback checksums are unset.
+
+### Z1: a same-id DNS retransmission becomes an extra dns.log row that looks like a failed query
+
+* **Observed (direct, REA call 14):** frame 143 queries `drop-first-curl.lab.test` (id `0x4d9c`),
+  frame 144 is the same query flagged `dns.retransmission`, and the answer, frame 145, has
+  `dns.response_to=143` and `dns.time=1.001608`.
+* **Observed (Zeek output, recorded under REA call 13):** `dns.log` has **two** rows with the same
+  uid and `trans_id 19868`. The first has `rtt 1.001608`, which agrees with TShark (T1). The second
+  has `ts` equal to frame 144's time, `rtt -` and `rcode -`. A query count or failure rate from
+  `dns.log` therefore shows a failed lookup that never happened. The first lab capture shows the same
+  for `drop-first.lab.test` (REA call 05, frames 29-31).
+* **Decision:** an unanswered row with the same uid and trans_id as an answered row is a duplicate
+  of the start edge (shown under data quality). The clock is not restarted.
+* **Tests:** `Z1SameIdRetransmission` (wire view, measured from the first query, curl's own
+  `time_namelookup` agrees, lab capture).
+
+### Z2: a Go resolver's retry is timed alone, like TShark (T3)
+
+* **Observed (direct, REA call 14):** k6's first A query for `drop-first-k6.lab.test` (frame 28) is
+  never answered. The retry (frame 30) has a new id and port, and its answer (frame 31) has
+  `dns.time 0.000396`.
+* **Observed (Zeek output):** two rows on two uids. The lost one has `rtt -` and its conn.log flow is
+  `S0`. The retry has `rtt 0.000396`. blackbox_exporter shows the same pattern.
+* **Decision:** chain an unanswered query with a later query for the same name and type before the
+  connection, as the pcap converter does, and measure from the first attempt.
+* **Independent check (non-REA):** k6's own `http_req_blocked` for k6-003 agrees within 5 ms.
+* **Tests:** `Z2NewIdRetry`.
+
+### Z3: a NOERROR reply with no answer records has no rtt and `rejected=T`
+
+* **Observed (direct, REA call 14):** k6 sends AAAA and A in parallel. The AAAA reply for
+  `slow-dns-k6.lab.test` (frame 3) has rcode 0, zero answers and `dns.time 0.000384`.
+* **Observed (Zeek output):** that row has `rcode NOERROR` but `rtt -` and `rejected T`, so it reads
+  as unanswered or refused. Its conn.log flow has one reply packet and duration `0.000384`.
+* **Why it matters:** a converter that waits for every query type to be answered would never close
+  the lookup, and k6-001's 800 ms DNS would turn into `unknown`.
+* **Decision:** when the reply arrived (rcode set) but rtt is unset, take the reply time from
+  conn.log `ts + duration`, but only if that UDP flow carried this one transaction. This is labelled
+  in the event detail. Without conn.log the end stays unknown and is not guessed.
+* **Tests:** `Z3EmptyAnswer` (the conn.log time equals frame 3 to the microsecond, and with conn.log
+  removed k6-001's DNS is `unknown`).
+
+### Z4: default logs carry the SYN and the request, but no handshake end and no response time
+
+* **Observed (REA call 15 vs Zeek output):** every TCP `conn.log` ts equals its SYN frame time, and
+  every `http.log` ts equals its request frame time, exactly. `http.log` has no response timestamp,
+  and nothing in the default logs marks the SYN-ACK. A 1.5 s server delay (k6-002, `http.time
+  1.500733`, frame 25) leaves no trace in Zeek's default timing fields.
+* **Decision:** emit tcp start and app start only. tcp and app are `unknown` from default logs, and
+  the finding says a delay there cannot be ruled out. `trans_depth > 1` means a reused connection,
+  so dns and tcp are `skipped`, consistent with C1.
+* **Site policy (ours, not Zeek's):** `lab/zeek/nir-request-id.zeek` adds `request_id`
+  (X-Request-ID), `nir_reply_ts` (when Zeek parsed the response status line) and
+  `nir_reply_done_ts` (response complete) to `http.log`. Checked against REA call 18: they equal the
+  first server payload frame and the frame that completes each response, for all 13 requests.
+  k6-005 shows the same ~42 ms body stall as T2. Every event built from these fields says
+  `site policy` in its detail.
+* **Tests:** `Z4WireTimesAndReuse`; `AgreementWithPcap` (Zeek and pcap agree on dns, app and
+  transfer for 8 requests; clock offset 0.0 ms on 64 shared edges).
+
+### Z5: conn.log duration is not request latency
+
+* **Observed:** k6-001's connection has `duration 2.755976` s in conn.log. REA call 15 shows the
+  response complete 2.37 ms after the request (frame 12, `http.time 0.002370`). k6 keeps the
+  connection open until the test ends (FIN at frame 63).
+* **Decision:** nir never uses conn.log duration as a request time. The only use is the Z3 reply
+  time of a one-transaction UDP DNS flow.
+* **Test:** `Z5ConnDurationIsNotRequestTime`.
+
+### JSON vs TSV (non-REA, our parser)
+
+With `LogAscii::use_json=T`, Zeek writes intervals such as `rtt` at full double precision
+(`0.8008530139923096`), while TSV writes microseconds (`0.800853`). nir stores microseconds, so both
+give the same events. `tests/test_zeek.py::Parsing` compares the two at 1 µs.

@@ -1,13 +1,42 @@
 # Morning report: nir, the offline network incident recorder
 
+## Update 2026-12-12 (after "continue"): Zeek importer
+
+nir now reads Zeek 9.0.2 logs (`nir convert zeek DIR`, TSV or JSON `conn.log`/`dns.log`/`http.log`).
+Zeek is the official image, pinned by manifest digest `sha256:72ce114e…` and fetched by
+`tools/fetch_zeek.sh`. It read the same lab captures under REA `capture_process_scenario`
+(call 13), and REA's TShark view of the capture (calls 14, 15, 18) is the ground truth.
+
+What REA showed about Zeek's default logs, each pinned by a test in `tests/test_zeek.py`:
+
+| Finding | What Zeek's logs say | Wire (REA) | nir |
+|---|---|---|---|
+| Z1 | curl's lost first query: an extra dns.log row with no rtt/rcode (looks like a failed lookup) | frame 144 is a retransmission; answer 1001.6 ms | DNS 1001.6 ms; the row is a duplicate start |
+| Z2 | k6's lost query: unanswered row on its own uid; the retry's rtt is 0.4 ms | same as TShark T3 | DNS 1000.5 ms, chained from the first attempt |
+| Z3 | empty AAAA answer: rcode NOERROR but rtt unset, rejected=T | reply with 0 answers after 0.384 ms (frame 3) | reply time from conn.log; without conn.log, `unknown` |
+| Z4 | SYN and request times exact, but no handshake end and no response time | slow server 1500.7 ms (frame 25) | tcp/app `unknown` from default logs; with our site policy, app 1500.7 ms |
+| Z5 | conn.log duration 2756 ms for k6-001 | response complete after 2.37 ms | conn duration never used as request time |
+
+With the optional site policy `lab/zeek/nir-request-id.zeek` (ours, not Zeek's, and labelled so
+in every event), Zeek logs X-Request-ID and two response times. Then Zeek joins the k6/curl
+request ids and agrees with the pcap on every shared edge (clock offset 0.0 ms over 64 edges).
+Full table: `examples/zeek-comparison.md`.
+
+**Where Zeek is better:** it is a passive, always-on sensor that needs no client changes, decodes
+far more protocols, and keeps small logs instead of pcaps. nir only explains evidence afterwards.
+
+**Tests:** 77 run, 77 OK (54 before, plus 23 Zeek tests). `sh demo.sh` exited 0.
+Repeat: `sh demo.sh` (Zeek logs are committed). To re-create the Zeek evidence:
+`sh tools/fetch_zeek.sh && sh lab/run_zeek_all.sh`. To repeat the REA calls: `sh tools/rea_evidence.sh`.
+
 ## Run this first
 
 ```sh
 cd network-incident-recorder && sh demo.sh --serve
 ```
 
-It builds a fresh `demo.db` from four datasets and prints every timeline. It writes the reports
-to `examples/`, runs the 54 tests, and then serves the web viewer at http://127.0.0.1:8765/.
+It builds a fresh `demo.db` from five datasets (now including Zeek logs) and prints every
+timeline. It writes the reports to `examples/`, runs the 77 tests, and then serves the web viewer at http://127.0.0.1:8765/.
 Use `sh demo.sh` to skip the viewer. Needs Python 3.10+. TShark 4.x is needed for the pcap parts;
 without it, those steps are skipped. The recorded output is in `examples/demo-output.txt`.
 
@@ -39,7 +68,7 @@ more protocols, including TLS.
 ## Evidence
 
 * REA (rea-agents **7.1.0**, project-local in `tools/rea`, client `tools/rea_mcp.py`). Calls
-  00–12 are in `evidence/rea-7.1.0/` and can be repeated with `tools/rea_evidence.sh`. Every
+  00–18 are in `evidence/rea-7.1.0/` and can be repeated with `tools/rea_evidence.sh`. Every
   finding below names its REA tool and limits in `docs/UPSTREAM_FINDINGS.md`.
 
   | Finding | Upstream | What REA showed | Acceptance test agrees? |
@@ -51,11 +80,12 @@ more protocols, including TLS.
   | M1 | mitmproxy 12.3.1 | HAR has no dns; connect includes DNS; wait overlaps connect | yes (test_har) |
   | K1 | k6 v2.4.0 | `looking_up 0`, DNS in `blocked` (801.96 ms) | yes (test_compare) |
   | T3 | TShark 4.2.2 | Go retry with new id; `dns.time` 0.4 ms for ~1 s lookup | yes (test_compare) |
+  | Z1-Z5 | Zeek 9.0.2 | see the update at the top | yes (test_zeek) |
 
 * Non-REA evidence, labeled as such in the docs: k6 v2.4.0 source review of why DNS lands in
   `blocked`; release and license checks in `RESEARCH.md`; the tools' own clocks.
-* **Tests:** `python3 -m unittest discover -s tests` gave **54 run, 54 OK** in the final demo
-  run of 2026-12-12.
+* **Tests:** `python3 -m unittest discover -s tests` gave **77 run, 77 OK** in the demo run after
+  the Zeek milestone (54 before it).
 * **Honesty note:** REA analysed the upstream tools and artifacts. It did not write code. The
   code was written by Claude (Opus), and every feature is traced to the finding or requirement
   behind it in `docs/FEATURES.md`.
@@ -76,13 +106,15 @@ separately from claimed root cause. Research and license table in `RESEARCH.md`.
 * No TLS decryption, so TLS phases come only from tool timings (curl/k6/blackbox), not the wire.
 * Browser-generated HAR (Chrome/Firefox) is handled by the generic HAR path but not verified
   with REA.
-* No Zeek or OpenTelemetry importers yet (researched, not built).
+* No OpenTelemetry importer yet (researched, not built).
+* Zeek: only offline pcap input was exercised, HTTP/1.1 only (no ssl.log/TLS timing). Default
+  Zeek logs cannot give TCP handshake end or response time; those stay `unknown` unless the site
+  policy is loaded.
 * Wire-only DNS joins are inferred by name and order (marked `~`). blackbox probes carry no
   request id, so they are shown beside the matching pcap requests, not joined.
 * "Branch" = network site is still my interpretation; please confirm.
 
 ## Next step
 
-Build a Zeek `conn.log`/`dns.log`/`http.log` importer and verify it under REA against a Zeek
-run of the same lab scenario. That would add a passive, always-on evidence source without
-needing full pcaps.
+An OpenTelemetry span importer (server-side view to pair with Zeek's passive view), or Zeek on a
+live interface during a fresh `--record` lab run including TLS (`ssl.log`).

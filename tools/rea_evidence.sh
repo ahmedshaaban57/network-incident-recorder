@@ -30,3 +30,13 @@ CP="$ROOT/evidence/compare/compare.pcap"
 call 10-inspect_packet_capture-compare-dns.json inspect_packet_capture "{\"path\":\"$CP\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.retransmission\",\"dns.retransmit_request_in\",\"dns.response_to\"],\"match_limit\":null}"
 [ -x "$K6" ] && call 11-inspect_go_binary-k6.json inspect_go_binary "{\"path\":\"$K6\",\"detail\":\"summary\"}"
 [ -x "$BBE" ] && call 12-inspect_go_binary-blackbox_exporter.json inspect_go_binary "{\"path\":\"$BBE\",\"detail\":\"summary\"}"
+# --- Zeek 9.0.2 (official image zeek/zeek@sha256:72ce114e..., unpacked by tools/fetch_zeek.sh) ---
+ZROOT="${ZEEK_ROOTFS:-/home/user/upstream/zeek-9.0.2/rootfs}"
+if [ -x "$ZROOT/usr/local/zeek/bin/zeek" ]; then
+  call 13-capture_process_scenario-zeek.json capture_process_scenario "{\"executable\":\"/bin/sh\",\"arguments\":[\"$ROOT/lab/run_zeek_all.sh\"],\"working_directory\":\"$ROOT\",\"filesystem_observation_paths\":[\"$ROOT/evidence/zeek\"],\"terminal\":{\"columns\":300,\"rows\":80,\"scrollback\":3000},\"timeout_ms\":180000,\"idle_timeout_ms\":120000}"
+  call 16-inspect_elf_dependencies-zeek.json inspect_elf_dependencies "{\"path\":\"$ZROOT/usr/local/zeek/bin/zeek\",\"detail\":\"summary\"}"
+fi
+call 14-inspect_packet_capture-compare-dns-rcode.json inspect_packet_capture "{\"path\":\"$CP\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"dns.id\",\"dns.flags.response\",\"dns.flags.rcode\",\"dns.qry.name\",\"dns.qry.type\",\"dns.count.answers\",\"dns.count.auth_rr\",\"dns.time\",\"dns.retransmission\",\"dns.response_to\"],\"match_limit\":null}"
+call 15-inspect_packet_capture-compare-syn-http.json inspect_packet_capture "{\"path\":\"$CP\",\"display_filter\":\"(tcp.flags.syn==1 && tcp.flags.ack==0) || http || tcp.flags.fin==1\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.srcport\",\"tcp.flags.syn\",\"tcp.flags.fin\",\"http.request.uri\",\"http.host\",\"http.response.code\",\"http.time\",\"http.request_in\"],\"match_limit\":null}"
+call 17-search_guidance-zeek.json search_guidance '{"query":"zeek","limit":5}'
+call 18-inspect_packet_capture-compare-server-payload.json inspect_packet_capture "{\"path\":\"$CP\",\"display_filter\":\"tcp.srcport==8080 && tcp.len>0\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.len\",\"http.response.code\",\"http.time\",\"http.request_in\",\"tcp.reassembled_in\"],\"match_limit\":null}"

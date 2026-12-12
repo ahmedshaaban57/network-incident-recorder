@@ -1,0 +1,1 @@
+{"zeek": "9.0.2", "image": "zeek/zeek@sha256:72ce114e08861889004732ca3f65744eb9b5b6ac69940e9633c58a496eb0f320", "binary_sha256": "f0069e0b1a7280d417a1e45ced70665e4db72f74db8cf957f19b26ba50b25e7c", "pcap": "compare.pcap", "pcap_sha256": "424a21169a9f757fad3cdb8e1e63b346cc8b7be8b636acdc1629e7caccc634ef", "args": "-C -r in.pcap local"}

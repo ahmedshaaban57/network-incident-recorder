@@ -1,0 +1,14 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	http
+#open	2026-12-12-09-43-18
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	trans_depth	method	host	uri	referrer	version	user_agent	origin	request_body_len	response_body_len	status_code	status_msg	info_code	info_msg	tags	username	password	proxied	orig_fuids	orig_filenames	orig_mime_types	resp_fuids	resp_filenames	resp_mime_types
+#types	time	string	addr	port	addr	port	count	string	string	string	string	string	string	string	count	count	count	string	count	string	set[enum]	string	string	set[string]	vector[string]	vector[string]	vector[string]	vector[string]	vector[string]	vector[string]
+1797039073.971706	CUq4lu34ZQkQhrq0p2	127.0.0.1	50112	127.0.0.1	8080	1	GET	slow-dns.lab.test:8080	/delay/0	-	1.1	curl/8.5.0	-	0	34	200	OK	-	-	(empty)	-	-	-	-	-	-	Fmoogp3naYtmwVUMk5	-	text/plain
+1797039074.286291	CosEk73NKVbDhA2um2	127.0.0.1	50122	127.0.0.1	8080	1	GET	app.lab.test:8080	/delay/1500	-	1.1	curl/8.5.0	-	0	37	200	OK	-	-	(empty)	-	-	-	-	-	-	FSn2YQ1gctm5xcPKcc	-	text/plain
+1797039077.099732	CwaNc92SEveT5Vsxcl	127.0.0.1	50138	127.0.0.1	8080	1	GET	drop-first.lab.test:8080	/delay/0	-	1.1	curl/8.5.0	-	0	34	200	OK	-	-	(empty)	-	-	-	-	-	-	FXD03Y23vu3mCDHlda	-	text/plain
+1797039077.409731	CvPKRp3Gb9FnRNYDdi	127.0.0.1	50140	127.0.0.1	8080	1	GET	reuse.lab.test:8080	/delay/100	-	1.1	curl/8.5.0	-	0	36	200	OK	-	-	(empty)	-	-	-	-	-	-	FBBK7wrey7HDuhcMj	-	text/plain
+1797039077.511626	CvPKRp3Gb9FnRNYDdi	127.0.0.1	50140	127.0.0.1	8080	2	GET	reuse.lab.test:8080	/delay/100	-	1.1	curl/8.5.0	-	0	36	200	OK	-	-	(empty)	-	-	-	-	-	-	FuZ16ZMt0tKYSqtzk	-	text/plain
+#close	2026-12-12-09-43-18

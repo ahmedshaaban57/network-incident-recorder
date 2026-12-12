@@ -27,9 +27,9 @@ def main(argv=None) -> int:
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
     imp.add_argument("files", nargs="+")
 
-    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox"))
-    conv.add_argument("file")
+    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek) to schema-v1 JSONL")
+    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek"))
+    conv.add_argument("file", help="input file (zeek: directory holding conn/dns/http logs)")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
     conv.add_argument("--out", help="output .jsonl (default: stdout)")
@@ -112,6 +112,13 @@ def _convert(args) -> int:
         events, meta = blackbox.convert(args.file, args.branch, args.service, started, rid)
         header = [f"converted by nir from blackbox_exporter probe output {meta['probe']}",
                   f"target {meta['target']} probe_success={meta['success']}"]
+    elif args.kind == "zeek":
+        from .adapters import zeek
+        events, meta = zeek.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from Zeek logs in {meta['directory']}: "
+                  + ", ".join(f"{v} sha256={meta['sha256'][k]}" for k, v in meta["logs"].items()),
+                  f"{meta['requests']} HTTP request(s), {meta['dns_rows']} dns.log row(s); "
+                  "'detail' cites the log line"]
     elif args.kind == "har":
         from .adapters import har
         events, meta = har.convert(args.file, args.branch, args.service)

@@ -1,0 +1,22 @@
+#separator \x09
+#set_separator	,
+#empty_field	(empty)
+#unset_field	-
+#path	http
+#open	2026-12-12-09-43-18
+#fields	ts	uid	id.orig_h	id.orig_p	id.resp_h	id.resp_p	trans_depth	method	host	uri	referrer	version	user_agent	origin	request_body_len	response_body_len	status_code	status_msg	info_code	info_msg	tags	username	password	proxied	orig_fuids	orig_filenames	orig_mime_types	resp_fuids	resp_filenames	resp_mime_types
+#types	time	string	addr	port	addr	port	count	string	string	string	string	string	string	string	count	count	count	string	count	string	set[enum]	string	string	set[string]	vector[string]	vector[string]	vector[string]	vector[string]	vector[string]	vector[string]
+1797040578.766769	CP5aKO1JZ11Pm3cmMb	127.0.0.1	41582	127.0.0.1	8080	1	GET	slow-dns-k6.lab.test:8080	/delay/0	-	1.1	Grafana k6/2.4.0	-	0	33	200	OK	-	-	(empty)	-	-	-	-	-	-	FRj6UKHpHqWvTtDvi	-	text/plain
+1797040578.770951	CZmlvF4H38QP2A3tk4	127.0.0.1	41594	127.0.0.1	8080	1	GET	app-k6.lab.test:8080	/delay/1500	-	1.1	Grafana k6/2.4.0	-	0	36	200	OK	-	-	(empty)	-	-	-	-	-	-	FxpfWV37jtxUl9kt4c	-	text/plain
+1797040581.273509	CYplz71OAgXDhNL20k	127.0.0.1	41606	127.0.0.1	8080	1	GET	drop-first-k6.lab.test:8080	/delay/0	-	1.1	Grafana k6/2.4.0	-	0	33	200	OK	-	-	(empty)	-	-	-	-	-	-	FVSnin2YRZTxImhix7	-	text/plain
+1797040581.275324	CDFJDQ16LePSoC1Vz	127.0.0.1	41608	127.0.0.1	8080	1	GET	reuse-k6.lab.test:8080	/delay/100	-	1.1	Grafana k6/2.4.0	-	0	35	200	OK	-	-	(empty)	-	-	-	-	-	-	FCpKHV3t1IuHLq8eWk	-	text/plain
+1797040581.377064	CDFJDQ16LePSoC1Vz	127.0.0.1	41608	127.0.0.1	8080	2	GET	reuse-k6.lab.test:8080	/delay/100	-	1.1	Grafana k6/2.4.0	-	0	35	200	OK	-	-	(empty)	-	-	-	-	-	-	FPQp7u3RqVCYrNTUK	-	text/plain
+1797040582.343766	CDtqdh3M7ZHvciizF	127.0.0.1	41612	127.0.0.1	8080	1	GET	slow-dns-bbe.lab.test:8080	/delay/0	-	1.1	Blackbox-Exporter/0.30.0	-	0	31	200	OK	-	-	(empty)	-	-	-	-	-	-	FrrLvh1pdlAQiMsGY9	-	text/plain
+1797040582.359171	CzT6yj1cSCGoM4Cne5	127.0.0.1	41618	127.0.0.1	8080	1	GET	app-bbe.lab.test:8080	/delay/1500	-	1.1	Blackbox-Exporter/0.30.0	-	0	34	200	OK	-	-	(empty)	-	-	-	-	-	-	FRGMvc4WruCWfwM4Ol	-	text/plain
+1797040584.872666	CnzIuR1dzwgMx5XqI8	127.0.0.1	35548	127.0.0.1	8080	1	GET	drop-first-bbe.lab.test:8080	/delay/0	-	1.1	Blackbox-Exporter/0.30.0	-	0	31	200	OK	-	-	(empty)	-	-	-	-	-	-	Fk8F6S24BNjdYNywQe	-	text/plain
+1797040585.687571	CD6tXX1YbNmGo1DYW3	127.0.0.1	35556	127.0.0.1	8080	1	GET	slow-dns-curl.lab.test:8080	/delay/0	-	1.1	curl/8.5.0	-	0	35	200	OK	-	-	(empty)	-	-	-	-	-	-	FZus7u4NUWN5aS2gvi	-	text/plain
+1797040585.722910	C8ixI52h1LUYBY8QZa	127.0.0.1	35568	127.0.0.1	8080	1	GET	app-curl.lab.test:8080	/delay/1500	-	1.1	curl/8.5.0	-	0	38	200	OK	-	-	(empty)	-	-	-	-	-	-	FNq65OK1bmXxYH9Zk	-	text/plain
+1797040588.258942	CBkHkRiS0XUDPL9G	127.0.0.1	35574	127.0.0.1	8080	1	GET	drop-first-curl.lab.test:8080	/delay/0	-	1.1	curl/8.5.0	-	0	35	200	OK	-	-	(empty)	-	-	-	-	-	-	FkKq9K3CB5fmOVcTm5	-	text/plain
+1797040588.284856	C6ymeE47uvlrMOnX09	127.0.0.1	35584	127.0.0.1	8080	1	GET	reuse-curl.lab.test:8080	/delay/100	-	1.1	curl/8.5.0	-	0	37	200	OK	-	-	(empty)	-	-	-	-	-	-	FRvZVp4Vaf6qrfhQ79	-	text/plain
+1797040588.386825	C6ymeE47uvlrMOnX09	127.0.0.1	35584	127.0.0.1	8080	2	GET	reuse-curl.lab.test:8080	/delay/100	-	1.1	curl/8.5.0	-	0	37	200	OK	-	-	(empty)	-	-	-	-	-	-	FclDxz1KFlH0vQdDMl	-	text/plain
+#close	2026-12-12-09-43-18
