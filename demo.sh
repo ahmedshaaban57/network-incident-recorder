@@ -47,7 +47,29 @@ step $NIR timeline --branch lab-proxy --service lab-web
 step $NIR report --branch lab --service lab-web --title "Lab capture: curl + packet capture" --out examples/lab-report.md
 
 echo
-echo "=== 3. Tests ==="
+echo "=== 3. Same scenario against pinned upstreams: k6 v2.4.0, blackbox_exporter 0.30.0, curl 8.5.0, one pcap ==="
+echo "    (recorded under REA capture_process_scenario; slow DNS, slow app, lost first DNS query)"
+if command -v tshark >/dev/null 2>&1; then
+  step python3 -m nir convert pcap evidence/compare/compare.pcap --branch cmp --service lab-web --out build/cmp-pcap.jsonl
+fi
+step python3 -m nir convert k6 evidence/compare/k6-out.json --branch cmp --service lab-web --out build/cmp-k6.jsonl
+for f in evidence/compare/bbe-*.prom; do
+  step python3 -m nir convert blackbox "$f" --branch cmp --service lab-web --out "build/cmp-$(basename "$f" .prom).jsonl"
+done
+for f in evidence/compare/curl-*.json; do
+  case "$f" in *.meta.json) continue ;; esac
+  step python3 -m nir convert curl "$f" --branch cmp --service lab-web --out "build/cmp-$(basename "$f" .json).jsonl"
+done
+step $NIR import build/cmp-*.jsonl
+step $NIR timeline --branch cmp --service lab-web
+step $NIR summary --branch cmp --service lab-web
+if command -v tshark >/dev/null 2>&1; then
+  step python3 tools/compare_upstream.py examples/upstream-comparison.md
+  step cat examples/upstream-comparison.md
+fi
+
+echo
+echo "=== 4. Tests ==="
 step python3 -m unittest discover -s tests
 
 if [ "$1" = "--serve" ]; then

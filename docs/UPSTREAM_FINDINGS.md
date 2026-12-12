@@ -26,6 +26,10 @@ opened in this folder.
 | 6 | `inspect_packet_capture` (SYN + HTTP fields) | same | `06-inspect_packet_capture-tcp-http.json` |
 | 7 | `inspect_packet_capture` (TCP segments, stream 3) | same | `07-inspect_packet_capture-reuse-segments.json` |
 | 8 | `inspect_web_network_capture` (`format: har`) | `evidence/lab-har/mitmproxy.har` | `08-inspect_web_network_capture-mitmproxy-har.json` |
+| 9 | `capture_process_scenario` (runtime) | `lab/run_upstream_compare.sh` (k6 v2.4.0, blackbox_exporter 0.30.0, curl 8.5.0 on one scenario) | `09-capture_process_scenario-upstream-compare.json` |
+| 10 | `inspect_packet_capture` (DNS fields) | `evidence/compare/compare.pcap` | `10-inspect_packet_capture-compare-dns.json` |
+| 11 | `inspect_go_binary` | k6 v2.4.0 binary (sha256 `e24c0e74…`) | `11-inspect_go_binary-k6.json` |
+| 12 | `inspect_go_binary` | blackbox_exporter 0.30.0 binary (sha256 `e10b60fd…`) | `12-inspect_go_binary-blackbox_exporter.json` |
 
 The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 (`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
@@ -147,3 +151,41 @@ ours; the client behaviour (curl) and the dissection (TShark) are upstream.
   4. Other producers use the HAR 1.2 sequential layout.
 * **Tests:** `tests/test_har.py`. Our timeline span for entry 0 agrees with curl's 808 ms. The
   `time` field is shown to double count.
+
+## Finding K1 (k6 v2.4.0): DNS time lands in `blocked`, `looking_up` stays 0
+
+* **Question:** when DNS is slow, which k6 timing shows it?
+* **REA tool:** `capture_process_scenario` ran `lab/run_upstream_compare.sh` under a PTY (call 09).
+  The run's terminal output and exit code 0 are in the transcript. The binary identity comes
+  from `inspect_go_binary` (call 11).
+* **Observed (direct, REA):** `k6-001` (800 ms DNS) shows `looking_up: 0`, `blocked: 801.96`
+  and `duration: 2.61`. `k6-003` (lost first query) shows `blocked: 1001.18` and `duration: 0.81`.
+  The recorded k6 JSON output in `evidence/compare/k6-out.json` matches.
+* **Ground truth:** REA's TShark view (call 10) shows the A answer for `slow-dns-k6.lab.test`
+  arriving 801 ms after the query.
+* **Limits:** HTTP/1.1 over loopback, default k6 DNS options (cache TTL 5 min per k6 docs). This
+  is one VU and one iteration, so `blocked` contains no real connection-pool waiting here. Under
+  load it would mix both.
+* **Decision:** k6's `blocked` becomes the composite `dns+wait`. With a pcap, nir attributes the
+  DNS share and checks agreement. Tests: `tests/test_compare.py::K6Shortcoming`.
+* **Why (non-REA source review, k6 v2.4.0 tag):** k6's dialer resolves the name itself
+  (`lib/netext/dialer.go`, `d.Resolver.LookupIP(host)`) inside the connection dial, so Go's
+  `httptrace` DNS hooks never fire. `lib/netext/httpext/tracer.go` defines `Blocked` as "Waiting
+  to acquire a connection" and sets `trail.Blocked = gotConn - getConn`, which spans that dial.
+
+## Finding T3 (TShark 4.2.2): Go resolvers retry with a new transaction ID, and `dns.time` misses it
+
+* **Observed (direct, REA call 10):** for `drop-first-k6.lab.test` the first A query (frame 28)
+  is never answered. k6's resolver sends a new query (frame 30) with a new ID, and TShark does
+  **not** mark it as a retransmission. The answer (frame 31) has `dns.time = 0.000396`. The same
+  happens for blackbox_exporter (frames 100, 101, 102: `dns.time = 0.000345`). For curl/glibc
+  (frames 143, 144, 145) the retry reuses the ID, is flagged `dns.retransmission`, and
+  `dns.time = 1.0015` (finding T1).
+* **Independent check (non-REA):** the tools' own clocks give k6 `blocked` 1001.2 ms and
+  blackbox `resolve` 1001.2 ms.
+* **Decision:** the pcap importer chains an unanswered query with a later query for the same
+  name and type before the connection, and measures from the first attempt. Each retry is kept
+  as a duplicate of the start edge, with TShark's per-transaction value in its detail. Tests:
+  `tests/test_compare.py::GoDnsRetry`.
+* **Limits:** one lost query per lookup, UDP only, and a single client. Retries for different
+  names that interleave are not chained.

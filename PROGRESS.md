@@ -1,7 +1,7 @@
 # PROGRESS
 
-Status: IN PROGRESS
-Heartbeat: 2026-12-12T01:48:43Z
+Status: DONE (resume tasks must change nothing; see MORNING_REPORT.md)
+Heartbeat: 2026-12-12T02:04:39Z
 Resume rule: two one-time resume tasks fire at 04:00Z (06:00 Cairo). If your resume prompt mentions "rea-agents@7.0.0", you are the superseded task: stop and change nothing. Only the "v2" task (prompt mentions tools/rea 7.1.0) may resume.
 Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Working copy during the night: /home/user/nir (synced after each milestone).
 
@@ -22,6 +22,15 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). W
 3. (done 01:55Z) Schema v1.1 (tls/transfer phases, skipped edge, observer, correlation), multi-source measurement, pcap converter (nir/adapters/pcap.py), curl converter (nir/adapters/curl.py), `nir convert`. Tests: 36 ran, 36 OK (`python3 -m unittest discover -s tests`), incl. 4 REA-agreement tests in tests/test_pcap.py.
 3b. (done 02:00Z) Clock-offset estimate between sources; web viewer `nir serve` (nir/web.py); demo.sh runs all datasets.
 3c. (done 02:10Z) Third upstream: mitmproxy 12.3.1 HAR (lab/run_har_capture.sh) -> REA inspect_web_network_capture (call 08) -> finding M1 -> HAR importer (nir/adapters/har.py) with composite dns+tcp. Tests: 46 ran, 46 OK.
-3d. NEXT: `nir summary` (per-phase stats across requests); MORNING_REPORT.md; final full run.
-4. Local web viewer.
-5. MORNING_REPORT.md.
+3d. (done) `nir summary` (per-phase stats across requests).
+3e. (done) Research: RESEARCH.md (candidates with verified versions and licenses, source-available flags, why people switch, best tool per task).
+3f. (done) Same scenario against pinned upstreams (k6 v2.4.0, blackbox_exporter 0.30.0, curl 8.5.0, TShark 4.2.2) under REA capture_process_scenario (calls 09-12). Findings K1 (k6 hides DNS in blocked) and T3 (Go DNS retry defeats dns.time). Fixes: k6 and blackbox converters, `dns+wait` composite, DNS retry chaining. Regression tests: tests/test_compare.py. Table: examples/upstream-comparison.md (tools/compare_upstream.py).
+3g. (done) demo.sh section 3 runs the comparison; README updated; MORNING_REPORT.md written.
+3h. (done) Final run: `sh demo.sh` rc=0; tests 54 ran, 54 OK.
+4. (done) Local web viewer.
+5. (done) MORNING_REPORT.md.
+
+## Possible next work (not started)
+- Zeek conn/dns/http log importer, verified with REA on the same lab scenario.
+- OpenTelemetry span importer.
+- REA check of a browser-generated HAR.

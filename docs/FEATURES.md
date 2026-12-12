@@ -25,5 +25,9 @@ on its own terms.
 | Per-source measurement; pcap preferred; disagreement flag; observed vs skipped => ambiguous | Own design, motivated by T2/C3 (two upstreams disagree) | - | `test_curl.py::MultiSource` (5 tests), `test_curl_and_pcap_agree_on_every_measured_phase` |
 | Clock offset between sources (median over shared edges) | Own design | - | shown in `examples/lab-report.md` |
 | Per-phase summary (counts, median, p95, slowest request) | Own design | - | `SummaryTests` |
+| k6 `--out json` importer; `blocked` => composite `dns+wait`; `connecting=0` + no blocking => skipped | **Upstream comparison** (k6 v2.4.0 under REA call 09) | `09-*`, `evidence/compare/k6-out.json` | `test_compare.py::K6Shortcoming` (4 tests) |
+| DNS lookup chained across unanswered query + new-ID retry (Go resolvers) | **Upstream comparison** (TShark 4.2.2 `dns.time` vs k6/blackbox, REA call 10) | `10-*` | `test_compare.py::GoDnsRetry` (3 tests) |
+| blackbox_exporter probe importer (`tls=0` on http => skipped) | **Upstream comparison** (blackbox_exporter 0.30.0, call 09) | `evidence/compare/bbe-*.prom` | `test_nir_measures_from_first_attempt_and_agrees_with_tools` |
+| Side-by-side comparison report generator | Own tooling | - | `tools/compare_upstream.py` -> `examples/upstream-comparison.md` |
 | Local web viewer with waterfalls (stdlib, 127.0.0.1, CSP, escaped) | Own design | - | `test_web.py` (4 tests) |
 | Isolated capture lab (namespace, lab DNS/HTTP, tcpdump, mitmproxy) | Own tooling to produce upstream evidence | - | used by `./demo.sh --record` |

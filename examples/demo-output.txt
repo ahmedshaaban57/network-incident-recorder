@@ -14,7 +14,7 @@ request           dns        tcp        tls        app   transfer  observed dela
 req-001      2140 ms*      32 ms          -     230 ms          -  DNS resolution
 req-002         18 ms      31 ms          -   3200 ms*          -  Application response (to first byte)
 req-003       unknown      32 ms          -     245 ms          -  (none observed)
-(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)
 
 == req-001 ==
   +     0.0ms 2026-12-10T09:00:00.000Z  dns      start   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:4 [arrived out of order]
@@ -80,7 +80,16 @@ wrote 9 events to build/curl-lab-003.jsonl
 $ python3 -m nir convert curl fixtures/lab-capture/curl-lab-004-005.json --branch lab --service lab-web --out build/curl-lab-004-005.jsonl
 wrote 16 events to build/curl-lab-004-005.jsonl
 
-$ python3 -m nir --db demo.db import build/curl-lab-001.jsonl build/curl-lab-002.jsonl build/curl-lab-003.jsonl build/curl-lab-004-005.jsonl build/lab-pcap.jsonl
+$ python3 -m nir --db demo.db import build/cmp-bbe-001.jsonl build/cmp-bbe-002.jsonl build/cmp-bbe-003.jsonl build/cmp-curl-001.jsonl build/cmp-curl-002.jsonl build/cmp-curl-003.jsonl build/cmp-curl-004-005.jsonl build/cmp-k6.jsonl build/cmp-pcap.jsonl build/curl-lab-001.jsonl build/curl-lab-002.jsonl build/curl-lab-003.jsonl build/curl-lab-004-005.jsonl build/lab-pcap.jsonl
+build/cmp-bbe-001.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-bbe-002.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-bbe-003.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-curl-001.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-curl-002.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-curl-003.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-curl-004-005.jsonl: 16 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-k6.jsonl: 43 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/cmp-pcap.jsonl: 113 events, 0 claims, 3 duplicates ignored, 11 out of order, 0 rejected
 build/curl-lab-001.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
 build/curl-lab-002.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
 build/curl-lab-003.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
@@ -97,7 +106,7 @@ lab-002       ~0.4 ms     0.0 ms    skipped   1501 ms*     0.1 ms  Application r
 lab-003     ~1002 ms*     0.0 ms    skipped     0.9 ms     0.0 ms  DNS resolution
 lab-004       ~0.4 ms     0.0 ms    skipped     101 ms     0.0 ms  (none observed)
 lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observed)
-(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)
 
 == lab-001 ==
   +     0.0ms 2026-12-12T01:39:57.676048Z  dns      start   via request_id               build/curl-lab-001.jsonl:3 [curl]
@@ -260,7 +269,7 @@ har-001      802 ms+*  (in dns+)    skipped     1.7 ms     0.6 ms  DNS resolutio
 har-002       1.6 ms+  (in dns+)    skipped   1502 ms*     0.6 ms  Application response (to first byte)
 har-003       1.4 ms+  (in dns+)    skipped     102 ms     0.5 ms  (none observed)
 har-004       skipped    skipped    skipped     101 ms      43 ms  (none observed)
-(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = DNS and TCP measured together)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)
 
 == har-001 ==
   +     0.0ms 2026-12-12T01:45:41.412837Z  dns+tcp  start   via request_id               build/lab-har.jsonl.har:3 [har:mitmproxy]
@@ -322,20 +331,537 @@ har-004       skipped    skipped    skipped     101 ms      43 ms  (none observe
 $ python3 -m nir --db demo.db report --branch lab --service lab-web --title Lab capture: curl + packet capture --out examples/lab-report.md
 wrote examples/lab-report.md
 
-=== 3. Tests ===
+=== 3. Same scenario against pinned upstreams: k6 v2.4.0, blackbox_exporter 0.30.0, curl 8.5.0, one pcap ===
+    (recorded under REA capture_process_scenario; slow DNS, slow app, lost first DNS query)
+
+$ python3 -m nir convert pcap evidence/compare/compare.pcap --branch cmp --service lab-web --out build/cmp-pcap.jsonl
+wrote 116 events to build/cmp-pcap.jsonl
+
+$ python3 -m nir convert k6 evidence/compare/k6-out.json --branch cmp --service lab-web --out build/cmp-k6.jsonl
+wrote 43 events to build/cmp-k6.jsonl
+
+$ python3 -m nir convert blackbox evidence/compare/bbe-001.prom --branch cmp --service lab-web --out build/cmp-bbe-001.jsonl
+wrote 9 events to build/cmp-bbe-001.jsonl
+
+$ python3 -m nir convert blackbox evidence/compare/bbe-002.prom --branch cmp --service lab-web --out build/cmp-bbe-002.jsonl
+wrote 9 events to build/cmp-bbe-002.jsonl
+
+$ python3 -m nir convert blackbox evidence/compare/bbe-003.prom --branch cmp --service lab-web --out build/cmp-bbe-003.jsonl
+wrote 9 events to build/cmp-bbe-003.jsonl
+
+$ python3 -m nir convert curl evidence/compare/curl-001.json --branch cmp --service lab-web --out build/cmp-curl-001.jsonl
+wrote 9 events to build/cmp-curl-001.jsonl
+
+$ python3 -m nir convert curl evidence/compare/curl-002.json --branch cmp --service lab-web --out build/cmp-curl-002.jsonl
+wrote 9 events to build/cmp-curl-002.jsonl
+
+$ python3 -m nir convert curl evidence/compare/curl-003.json --branch cmp --service lab-web --out build/cmp-curl-003.jsonl
+wrote 9 events to build/cmp-curl-003.jsonl
+
+$ python3 -m nir convert curl evidence/compare/curl-004-005.json --branch cmp --service lab-web --out build/cmp-curl-004-005.jsonl
+wrote 16 events to build/cmp-curl-004-005.jsonl
+
+$ python3 -m nir --db demo.db import build/cmp-bbe-001.jsonl build/cmp-bbe-002.jsonl build/cmp-bbe-003.jsonl build/cmp-curl-001.jsonl build/cmp-curl-002.jsonl build/cmp-curl-003.jsonl build/cmp-curl-004-005.jsonl build/cmp-k6.jsonl build/cmp-pcap.jsonl
+build/cmp-bbe-001.jsonl: already imported (same sha256), skipped
+build/cmp-bbe-002.jsonl: already imported (same sha256), skipped
+build/cmp-bbe-003.jsonl: already imported (same sha256), skipped
+build/cmp-curl-001.jsonl: already imported (same sha256), skipped
+build/cmp-curl-002.jsonl: already imported (same sha256), skipped
+build/cmp-curl-003.jsonl: already imported (same sha256), skipped
+build/cmp-curl-004-005.jsonl: already imported (same sha256), skipped
+build/cmp-k6.jsonl: already imported (same sha256), skipped
+build/cmp-pcap.jsonl: already imported (same sha256), skipped
+
+$ python3 -m nir --db demo.db timeline --branch cmp --service lab-web
+Scope: branch=cmp service=lab-web window=-inf .. +inf
+Thresholds: dns>100ms, tcp>100ms, tls>200ms, app>1000ms, transfer>1000ms
+
+request                    dns        tcp        tls        app   transfer  observed delay starts in
+k6-001                ~801 ms*     0.0 ms    skipped     2.3 ms     0.0 ms  DNS resolution
+k6-002                 ~0.5 ms     0.0 ms    skipped   1501 ms*     0.1 ms  Application response (to first byte)
+k6-003               ~1001 ms*     0.0 ms    skipped     0.5 ms     0.0 ms  DNS resolution
+k6-004                 ~0.3 ms     0.0 ms    skipped     101 ms     0.1 ms  (none observed)
+k6-005                 skipped    skipped    skipped     101 ms      42 ms  (none observed)
+bbe-001                801 ms*     0.4 ms    skipped     0.5 ms     0.2 ms  DNS resolution
+compare.pcap:tcp4#1   ~801 ms*    ~0.0 ms    skipped    ~0.3 ms    ~0.0 ms  DNS resolution
+bbe-002                 0.6 ms     0.3 ms    skipped   1501 ms*     0.2 ms  Application response (to first byte)
+compare.pcap:tcp5#1    ~0.4 ms    ~0.0 ms    skipped  ~1501 ms*    ~0.1 ms  Application response (to first byte)
+bbe-003               1001 ms*     0.2 ms    skipped     0.8 ms     0.1 ms  DNS resolution
+compare.pcap:tcp6#1  ~1001 ms*    ~0.0 ms    skipped    ~0.7 ms    ~0.0 ms  DNS resolution
+curl-001              ~801 ms*     0.0 ms    skipped     0.6 ms     0.0 ms  DNS resolution
+curl-002               ~0.3 ms     0.0 ms    skipped   1502 ms*     0.0 ms  Application response (to first byte)
+curl-003             ~1002 ms*     0.0 ms    skipped     0.7 ms     0.0 ms  DNS resolution
+curl-004               ~0.3 ms     0.0 ms    skipped     101 ms     0.0 ms  (none observed)
+curl-005               skipped    skipped    skipped     101 ms      40 ms  (none observed)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)
+
+== k6-001 ==
+  +     0.0ms 2026-12-12T01:56:17.964575Z  dns+wait start   via request_id               build/cmp-k6.jsonl:3 [k6]
+  +     0.8ms 2026-12-12T01:56:17.965347Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:11 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS slow-dns-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-k6.lab.test and SYN frame 5
+  +   801.7ms 2026-12-12T01:56:18.766256Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:12 [pcap:compare.pcap]
+             join note: DNS slow-dns-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-k6.lab.test and SYN frame 5
+  +   802.0ms 2026-12-12T01:56:18.766532Z  dns+wait end     via request_id               build/cmp-k6.jsonl:4 [k6]
+  +   802.0ms 2026-12-12T01:56:18.766532Z  tcp      start   via request_id               build/cmp-k6.jsonl:5 [k6]
+  +   802.0ms 2026-12-12T01:56:18.766537Z  tcp      start   via request_id               build/cmp-pcap.jsonl:4 [pcap:compare.pcap]
+  +   802.0ms 2026-12-12T01:56:18.766550Z  tcp      end     via request_id               build/cmp-pcap.jsonl:5 [pcap:compare.pcap]
+  +   802.1ms 2026-12-12T01:56:18.766705Z  tcp      end     via request_id               build/cmp-k6.jsonl:6 [k6]
+  +   802.1ms 2026-12-12T01:56:18.766705Z  tls      skipped via request_id               build/cmp-k6.jsonl:7 [k6]
+  +   802.1ms 2026-12-12T01:56:18.766705Z  app      start   via request_id               build/cmp-k6.jsonl:8 [k6]
+  +   802.2ms 2026-12-12T01:56:18.766769Z  tls      skipped via request_id               build/cmp-pcap.jsonl:6 [pcap:compare.pcap]
+  +   802.2ms 2026-12-12T01:56:18.766769Z  app      start   via request_id               build/cmp-pcap.jsonl:7 [pcap:compare.pcap]
+  +   804.5ms 2026-12-12T01:56:18.769104Z  app      end     via request_id               build/cmp-pcap.jsonl:8 [pcap:compare.pcap]
+  +   804.5ms 2026-12-12T01:56:18.769104Z  transfer start   via request_id               build/cmp-pcap.jsonl:9 [pcap:compare.pcap]
+  +   804.6ms 2026-12-12T01:56:18.769139Z  transfer end     via request_id               build/cmp-pcap.jsonl:10 [pcap:compare.pcap]
+  +   804.6ms 2026-12-12T01:56:18.769176Z  app      end     via request_id               build/cmp-k6.jsonl:9 [k6]
+  +   804.6ms 2026-12-12T01:56:18.769176Z  transfer start   via request_id               build/cmp-k6.jsonl:10 [k6]
+  +   804.7ms 2026-12-12T01:56:18.769317Z  transfer end     via request_id               build/cmp-k6.jsonl:11 [k6]
+  tls: not performed - cleartext HTTP on TCP stream 0
+  dns+wait: 802 ms from k6 - k6 measured dns+wait together (802.0 ms); separate phases sum to 800.9 ms (agrees)
+  tcp: also observed by k6: 0.2 ms (agrees)
+  app: also observed by k6: 2.5 ms (agrees)
+  transfer: also observed by k6: 0.1 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:17.965347Z [build/cmp-pcap.jsonl:11] to 2026-12-12T01:56:18.766256Z [build/cmp-pcap.jsonl:12], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-k6.lab.test and SYN frame 5.
+
+== k6-002 ==
+  +     0.0ms 2026-12-12T01:56:18.769947Z  dns+wait start   via request_id               build/cmp-k6.jsonl:12 [k6]
+  +     0.3ms 2026-12-12T01:56:18.770206Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:20 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS app-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-k6.lab.test and SYN frame 18
+  +     0.8ms 2026-12-12T01:56:18.770749Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:21 [pcap:compare.pcap]
+             join note: DNS app-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-k6.lab.test and SYN frame 18
+  +     0.9ms 2026-12-12T01:56:18.770826Z  tcp      start   via request_id               build/cmp-pcap.jsonl:13 [pcap:compare.pcap]
+  +     0.9ms 2026-12-12T01:56:18.770831Z  tcp      end     via request_id               build/cmp-pcap.jsonl:14 [pcap:compare.pcap]
+  +     0.9ms 2026-12-12T01:56:18.770839Z  dns+wait end     via request_id               build/cmp-k6.jsonl:13 [k6]
+  +     0.9ms 2026-12-12T01:56:18.770839Z  tcp      start   via request_id               build/cmp-k6.jsonl:14 [k6]
+  +     1.0ms 2026-12-12T01:56:18.770918Z  tcp      end     via request_id               build/cmp-k6.jsonl:15 [k6]
+  +     1.0ms 2026-12-12T01:56:18.770918Z  tls      skipped via request_id               build/cmp-k6.jsonl:16 [k6]
+  +     1.0ms 2026-12-12T01:56:18.770918Z  app      start   via request_id               build/cmp-k6.jsonl:17 [k6]
+  +     1.0ms 2026-12-12T01:56:18.770951Z  tls      skipped via request_id               build/cmp-pcap.jsonl:15 [pcap:compare.pcap]
+  +     1.0ms 2026-12-12T01:56:18.770951Z  app      start   via request_id               build/cmp-pcap.jsonl:16 [pcap:compare.pcap]
+  +  1501.7ms 2026-12-12T01:56:20.271626Z  app      end     via request_id               build/cmp-pcap.jsonl:17 [pcap:compare.pcap]
+  +  1501.7ms 2026-12-12T01:56:20.271626Z  transfer start   via request_id               build/cmp-pcap.jsonl:18 [pcap:compare.pcap]
+  +  1501.7ms 2026-12-12T01:56:20.271684Z  transfer end     via request_id               build/cmp-pcap.jsonl:19 [pcap:compare.pcap]
+  +  1501.9ms 2026-12-12T01:56:20.271841Z  app      end     via request_id               build/cmp-k6.jsonl:18 [k6]
+  +  1501.9ms 2026-12-12T01:56:20.271841Z  transfer start   via request_id               build/cmp-k6.jsonl:19 [k6]
+  +  1502.0ms 2026-12-12T01:56:20.271970Z  transfer end     via request_id               build/cmp-k6.jsonl:20 [k6]
+  tls: not performed - cleartext HTTP on TCP stream 1
+  dns+wait: 0.9 ms from k6 - k6 measured dns+wait together (0.9 ms); separate phases sum to 0.5 ms (agrees)
+  tcp: also observed by k6: 0.1 ms (agrees)
+  app: also observed by k6: 1500.9 ms (agrees)
+  transfer: also observed by k6: 0.1 ms (agrees)
+  Finding: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:18.770951Z [build/cmp-pcap.jsonl:16] to 2026-12-12T01:56:20.271626Z [build/cmp-pcap.jsonl:17], source pcap:compare.pcap.
+
+== k6-003 ==
+  +     0.0ms 2026-12-12T01:56:20.272092Z  dns+wait start   via request_id               build/cmp-k6.jsonl:21 [k6]
+  +     0.5ms 2026-12-12T01:56:20.272553Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:29 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS drop-first-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-k6.lab.test and SYN frame 32
+  +  1001.0ms 2026-12-12T01:56:21.273097Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:31 [pcap:compare.pcap]
+             join note: DNS drop-first-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-k6.lab.test and SYN frame 32
+  +  1001.2ms 2026-12-12T01:56:21.273267Z  tcp      start   via request_id               build/cmp-pcap.jsonl:22 [pcap:compare.pcap]
+  +  1001.2ms 2026-12-12T01:56:21.273273Z  dns+wait end     via request_id               build/cmp-k6.jsonl:22 [k6]
+  +  1001.2ms 2026-12-12T01:56:21.273273Z  tcp      start   via request_id               build/cmp-k6.jsonl:23 [k6]
+  +  1001.2ms 2026-12-12T01:56:21.273311Z  tcp      end     via request_id               build/cmp-pcap.jsonl:23 [pcap:compare.pcap]
+  +  1001.4ms 2026-12-12T01:56:21.273457Z  tcp      end     via request_id               build/cmp-k6.jsonl:24 [k6]
+  +  1001.4ms 2026-12-12T01:56:21.273457Z  tls      skipped via request_id               build/cmp-k6.jsonl:25 [k6]
+  +  1001.4ms 2026-12-12T01:56:21.273457Z  app      start   via request_id               build/cmp-k6.jsonl:26 [k6]
+  +  1001.4ms 2026-12-12T01:56:21.273509Z  tls      skipped via request_id               build/cmp-pcap.jsonl:24 [pcap:compare.pcap]
+  +  1001.4ms 2026-12-12T01:56:21.273509Z  app      start   via request_id               build/cmp-pcap.jsonl:25 [pcap:compare.pcap]
+  +  1001.9ms 2026-12-12T01:56:21.274037Z  app      end     via request_id               build/cmp-pcap.jsonl:26 [pcap:compare.pcap]
+  +  1001.9ms 2026-12-12T01:56:21.274037Z  transfer start   via request_id               build/cmp-pcap.jsonl:27 [pcap:compare.pcap]
+  +  1002.0ms 2026-12-12T01:56:21.274063Z  transfer end     via request_id               build/cmp-pcap.jsonl:28 [pcap:compare.pcap]
+  +  1002.0ms 2026-12-12T01:56:21.274141Z  app      end     via request_id               build/cmp-k6.jsonl:27 [k6]
+  +  1002.0ms 2026-12-12T01:56:21.274141Z  transfer start   via request_id               build/cmp-k6.jsonl:28 [k6]
+  +  1002.2ms 2026-12-12T01:56:21.274266Z  transfer end     via request_id               build/cmp-k6.jsonl:29 [k6]
+  tls: not performed - cleartext HTTP on TCP stream 2
+  dns+wait: 1001 ms from k6 - k6 measured dns+wait together (1001.2 ms); separate phases sum to 1000.5 ms (agrees)
+  tcp: also observed by k6: 0.2 ms (agrees)
+  app: also observed by k6: 0.7 ms (agrees)
+  transfer: also observed by k6: 0.1 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:20.272553Z [build/cmp-pcap.jsonl:29] to 2026-12-12T01:56:21.273097Z [build/cmp-pcap.jsonl:31], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-k6.lab.test and SYN frame 32.
+
+== k6-004 ==
+  +     0.0ms 2026-12-12T01:56:21.274457Z  dns+wait start   via request_id               build/cmp-k6.jsonl:30 [k6]
+  +     0.3ms 2026-12-12T01:56:21.274724Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:46 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS reuse-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse-k6.lab.test and SYN frame 45
+  +     0.6ms 2026-12-12T01:56:21.275055Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:47 [pcap:compare.pcap]
+             join note: DNS reuse-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse-k6.lab.test and SYN frame 45
+  +     0.7ms 2026-12-12T01:56:21.275162Z  tcp      start   via request_id               build/cmp-pcap.jsonl:32 [pcap:compare.pcap]
+  +     0.7ms 2026-12-12T01:56:21.275169Z  tcp      end     via request_id               build/cmp-pcap.jsonl:33 [pcap:compare.pcap]
+  +     0.7ms 2026-12-12T01:56:21.275195Z  dns+wait end     via request_id               build/cmp-k6.jsonl:31 [k6]
+  +     0.7ms 2026-12-12T01:56:21.275195Z  tcp      start   via request_id               build/cmp-k6.jsonl:32 [k6]
+  +     0.8ms 2026-12-12T01:56:21.275293Z  tcp      end     via request_id               build/cmp-k6.jsonl:33 [k6]
+  +     0.8ms 2026-12-12T01:56:21.275293Z  tls      skipped via request_id               build/cmp-k6.jsonl:34 [k6]
+  +     0.8ms 2026-12-12T01:56:21.275293Z  app      start   via request_id               build/cmp-k6.jsonl:35 [k6]
+  +     0.9ms 2026-12-12T01:56:21.275324Z  tls      skipped via request_id               build/cmp-pcap.jsonl:34 [pcap:compare.pcap]
+  +     0.9ms 2026-12-12T01:56:21.275324Z  app      start   via request_id               build/cmp-pcap.jsonl:35 [pcap:compare.pcap]
+  +   101.5ms 2026-12-12T01:56:21.376002Z  app      end     via request_id               build/cmp-pcap.jsonl:36 [pcap:compare.pcap]
+  +   101.5ms 2026-12-12T01:56:21.376002Z  transfer start   via request_id               build/cmp-pcap.jsonl:37 [pcap:compare.pcap]
+  +   101.6ms 2026-12-12T01:56:21.376073Z  transfer end     via request_id               build/cmp-pcap.jsonl:38 [pcap:compare.pcap]
+  +   102.0ms 2026-12-12T01:56:21.376435Z  app      end     via request_id               build/cmp-k6.jsonl:36 [k6]
+  +   102.0ms 2026-12-12T01:56:21.376435Z  transfer start   via request_id               build/cmp-k6.jsonl:37 [k6]
+  +   102.1ms 2026-12-12T01:56:21.376514Z  transfer end     via request_id               build/cmp-k6.jsonl:38 [k6]
+  tls: not performed - cleartext HTTP on TCP stream 3
+  dns+wait: 0.7 ms from k6 - k6 measured dns+wait together (0.7 ms); separate phases sum to 0.3 ms (agrees)
+  tcp: also observed by k6: 0.1 ms (agrees)
+  app: also observed by k6: 101.1 ms (agrees)
+  transfer: also observed by k6: 0.1 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== k6-005 ==
+  +     0.0ms 2026-12-12T01:56:21.377014Z  dns      skipped via request_id               build/cmp-k6.jsonl:39 [k6]
+  +     0.0ms 2026-12-12T01:56:21.377014Z  tcp      skipped via request_id               build/cmp-k6.jsonl:40 [k6]
+  +     0.0ms 2026-12-12T01:56:21.377014Z  tls      skipped via request_id               build/cmp-k6.jsonl:41 [k6]
+  +     0.0ms 2026-12-12T01:56:21.377018Z  app      start   via request_id               build/cmp-k6.jsonl:42 [k6]
+  +     0.1ms 2026-12-12T01:56:21.377064Z  tcp      skipped via request_id               build/cmp-pcap.jsonl:39 [pcap:compare.pcap]
+  +     0.1ms 2026-12-12T01:56:21.377064Z  dns      skipped via request_id               build/cmp-pcap.jsonl:40 [pcap:compare.pcap]
+  +     0.1ms 2026-12-12T01:56:21.377064Z  tls      skipped via request_id               build/cmp-pcap.jsonl:41 [pcap:compare.pcap]
+  +     0.1ms 2026-12-12T01:56:21.377064Z  app      start   via request_id               build/cmp-pcap.jsonl:42 [pcap:compare.pcap]
+  +   100.6ms 2026-12-12T01:56:21.477609Z  app      end     via request_id               build/cmp-pcap.jsonl:43 [pcap:compare.pcap]
+  +   100.6ms 2026-12-12T01:56:21.477609Z  transfer start   via request_id               build/cmp-pcap.jsonl:44 [pcap:compare.pcap]
+  +   100.7ms 2026-12-12T01:56:21.477741Z  app      end     via request_id               build/cmp-k6.jsonl:43 [k6]
+  +   100.7ms 2026-12-12T01:56:21.477741Z  transfer start   via request_id               build/cmp-k6.jsonl:44 [k6]
+  +   142.5ms 2026-12-12T01:56:21.519528Z  transfer end     via request_id               build/cmp-pcap.jsonl:45 [pcap:compare.pcap]
+  +   142.7ms 2026-12-12T01:56:21.519708Z  transfer end     via request_id               build/cmp-k6.jsonl:45 [k6]
+  dns: not performed - connection reused: no lookup needed for this request
+  tcp: not performed - connection reused: TCP stream 3 was opened at frame 45 for an earlier request
+  tls: not performed - cleartext HTTP on TCP stream 3
+  app: also observed by k6: 100.7 ms (agrees)
+  transfer: also observed by k6: 42.0 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== bbe-001 ==
+  +     0.0ms 2026-12-12T01:56:21.528231Z  dns      start   via request_id               build/cmp-bbe-001.jsonl:3 [blackbox_exporter]
+  +   801.3ms 2026-12-12T01:56:22.329554Z  dns      end     via request_id               build/cmp-bbe-001.jsonl:4 [blackbox_exporter]
+  +   801.3ms 2026-12-12T01:56:22.329554Z  tcp      start   via request_id               build/cmp-bbe-001.jsonl:5 [blackbox_exporter]
+  +   801.7ms 2026-12-12T01:56:22.329946Z  tcp      end     via request_id               build/cmp-bbe-001.jsonl:6 [blackbox_exporter]
+  +   801.7ms 2026-12-12T01:56:22.329946Z  tls      skipped via request_id               build/cmp-bbe-001.jsonl:7 [blackbox_exporter]
+  +   801.7ms 2026-12-12T01:56:22.329946Z  app      start   via request_id               build/cmp-bbe-001.jsonl:8 [blackbox_exporter]
+  +   802.2ms 2026-12-12T01:56:22.330405Z  app      end     via request_id               build/cmp-bbe-001.jsonl:9 [blackbox_exporter]
+  +   802.2ms 2026-12-12T01:56:22.330405Z  transfer start   via request_id               build/cmp-bbe-001.jsonl:10 [blackbox_exporter]
+  +   802.4ms 2026-12-12T01:56:22.330652Z  transfer end     via request_id               build/cmp-bbe-001.jsonl:11 [blackbox_exporter]
+  tls: not performed - plain HTTP (blackbox_exporter reports tls=0)
+  Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:21.528231Z [build/cmp-bbe-001.jsonl:3] to 2026-12-12T01:56:22.329554Z [build/cmp-bbe-001.jsonl:4], source blackbox_exporter.
+
+== compare.pcap:tcp4#1 ==
+  +     0.0ms 2026-12-12T01:56:21.541198Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:55 [pcap:compare.pcap] [arrived out of order]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header; DNS slow-dns-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-bbe.lab.test and SYN frame 74
+  +   800.6ms 2026-12-12T01:56:22.341783Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:56 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header; DNS slow-dns-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-bbe.lab.test and SYN frame 74
+  +   802.1ms 2026-12-12T01:56:22.343347Z  tcp      start   via request_id (inferred)    build/cmp-pcap.jsonl:48 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.2ms 2026-12-12T01:56:22.343363Z  tcp      end     via request_id (inferred)    build/cmp-pcap.jsonl:49 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.6ms 2026-12-12T01:56:22.343766Z  tls      skipped via request_id (inferred)    build/cmp-pcap.jsonl:50 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.6ms 2026-12-12T01:56:22.343766Z  app      start   via request_id (inferred)    build/cmp-pcap.jsonl:51 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.9ms 2026-12-12T01:56:22.344066Z  app      end     via request_id (inferred)    build/cmp-pcap.jsonl:52 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.9ms 2026-12-12T01:56:22.344066Z  transfer start   via request_id (inferred)    build/cmp-pcap.jsonl:53 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  +   802.9ms 2026-12-12T01:56:22.344097Z  transfer end     via request_id (inferred)    build/cmp-pcap.jsonl:54 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header
+  tls: not performed - cleartext HTTP on TCP stream 4
+  Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:21.541198Z [build/cmp-pcap.jsonl:55] to 2026-12-12T01:56:22.341783Z [build/cmp-pcap.jsonl:56], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header; DNS slow-dns-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-bbe.lab.test and SYN frame 74.
+
+== bbe-002 ==
+  +     0.0ms 2026-12-12T01:56:22.352917Z  dns      start   via request_id               build/cmp-bbe-002.jsonl:3 [blackbox_exporter]
+  +     0.6ms 2026-12-12T01:56:22.353518Z  dns      end     via request_id               build/cmp-bbe-002.jsonl:4 [blackbox_exporter]
+  +     0.6ms 2026-12-12T01:56:22.353518Z  tcp      start   via request_id               build/cmp-bbe-002.jsonl:5 [blackbox_exporter]
+  +     0.9ms 2026-12-12T01:56:22.353824Z  tcp      end     via request_id               build/cmp-bbe-002.jsonl:6 [blackbox_exporter]
+  +     0.9ms 2026-12-12T01:56:22.353824Z  tls      skipped via request_id               build/cmp-bbe-002.jsonl:7 [blackbox_exporter]
+  +     0.9ms 2026-12-12T01:56:22.353824Z  app      start   via request_id               build/cmp-bbe-002.jsonl:8 [blackbox_exporter]
+  +  1501.8ms 2026-12-12T01:56:23.854733Z  app      end     via request_id               build/cmp-bbe-002.jsonl:9 [blackbox_exporter]
+  +  1501.8ms 2026-12-12T01:56:23.854733Z  transfer start   via request_id               build/cmp-bbe-002.jsonl:10 [blackbox_exporter]
+  +  1502.0ms 2026-12-12T01:56:23.854913Z  transfer end     via request_id               build/cmp-bbe-002.jsonl:11 [blackbox_exporter]
+  tls: not performed - plain HTTP (blackbox_exporter reports tls=0)
+  Finding: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:22.353824Z [build/cmp-bbe-002.jsonl:8] to 2026-12-12T01:56:23.854733Z [build/cmp-bbe-002.jsonl:9], source blackbox_exporter.
+
+== compare.pcap:tcp5#1 ==
+  +     0.0ms 2026-12-12T01:56:22.358091Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:64 [pcap:compare.pcap] [arrived out of order]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header; DNS app-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-bbe.lab.test and SYN frame 88
+  +     0.4ms 2026-12-12T01:56:22.358463Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:65 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header; DNS app-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-bbe.lab.test and SYN frame 88
+  +     0.7ms 2026-12-12T01:56:22.358757Z  tcp      start   via request_id (inferred)    build/cmp-pcap.jsonl:57 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +     0.7ms 2026-12-12T01:56:22.358764Z  tcp      end     via request_id (inferred)    build/cmp-pcap.jsonl:58 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +     1.1ms 2026-12-12T01:56:22.359171Z  tls      skipped via request_id (inferred)    build/cmp-pcap.jsonl:59 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +     1.1ms 2026-12-12T01:56:22.359171Z  app      start   via request_id (inferred)    build/cmp-pcap.jsonl:60 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +  1501.7ms 2026-12-12T01:56:23.859811Z  app      end     via request_id (inferred)    build/cmp-pcap.jsonl:61 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +  1501.7ms 2026-12-12T01:56:23.859811Z  transfer start   via request_id (inferred)    build/cmp-pcap.jsonl:62 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  +  1501.8ms 2026-12-12T01:56:23.859876Z  transfer end     via request_id (inferred)    build/cmp-pcap.jsonl:63 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header
+  tls: not performed - cleartext HTTP on TCP stream 5
+  Finding: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:22.359171Z [build/cmp-pcap.jsonl:60] to 2026-12-12T01:56:23.859811Z [build/cmp-pcap.jsonl:61], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header.
+
+== bbe-003 ==
+  +     0.0ms 2026-12-12T01:56:23.865610Z  dns      start   via request_id               build/cmp-bbe-003.jsonl:3 [blackbox_exporter]
+  +  1001.2ms 2026-12-12T01:56:24.866813Z  dns      end     via request_id               build/cmp-bbe-003.jsonl:4 [blackbox_exporter]
+  +  1001.2ms 2026-12-12T01:56:24.866813Z  tcp      start   via request_id               build/cmp-bbe-003.jsonl:5 [blackbox_exporter]
+  +  1001.4ms 2026-12-12T01:56:24.867011Z  tcp      end     via request_id               build/cmp-bbe-003.jsonl:6 [blackbox_exporter]
+  +  1001.4ms 2026-12-12T01:56:24.867011Z  tls      skipped via request_id               build/cmp-bbe-003.jsonl:7 [blackbox_exporter]
+  +  1001.4ms 2026-12-12T01:56:24.867011Z  app      start   via request_id               build/cmp-bbe-003.jsonl:8 [blackbox_exporter]
+  +  1002.2ms 2026-12-12T01:56:24.867815Z  app      end     via request_id               build/cmp-bbe-003.jsonl:9 [blackbox_exporter]
+  +  1002.2ms 2026-12-12T01:56:24.867815Z  transfer start   via request_id               build/cmp-bbe-003.jsonl:10 [blackbox_exporter]
+  +  1002.3ms 2026-12-12T01:56:24.867956Z  transfer end     via request_id               build/cmp-bbe-003.jsonl:11 [blackbox_exporter]
+  tls: not performed - plain HTTP (blackbox_exporter reports tls=0)
+  Finding: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:23.865610Z [build/cmp-bbe-003.jsonl:3] to 2026-12-12T01:56:24.866813Z [build/cmp-bbe-003.jsonl:4], source blackbox_exporter.
+
+== compare.pcap:tcp6#1 ==
+  +     0.0ms 2026-12-12T01:56:23.871275Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:73 [pcap:compare.pcap] [arrived out of order]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header; DNS drop-first-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-bbe.lab.test and SYN frame 103
+  +  1000.7ms 2026-12-12T01:56:24.871975Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:75 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header; DNS drop-first-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-bbe.lab.test and SYN frame 103
+  +  1001.2ms 2026-12-12T01:56:24.872456Z  tcp      start   via request_id (inferred)    build/cmp-pcap.jsonl:66 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1001.2ms 2026-12-12T01:56:24.872471Z  tcp      end     via request_id (inferred)    build/cmp-pcap.jsonl:67 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1001.4ms 2026-12-12T01:56:24.872666Z  tls      skipped via request_id (inferred)    build/cmp-pcap.jsonl:68 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1001.4ms 2026-12-12T01:56:24.872666Z  app      start   via request_id (inferred)    build/cmp-pcap.jsonl:69 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1002.0ms 2026-12-12T01:56:24.873318Z  app      end     via request_id (inferred)    build/cmp-pcap.jsonl:70 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1002.0ms 2026-12-12T01:56:24.873318Z  transfer start   via request_id (inferred)    build/cmp-pcap.jsonl:71 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  +  1002.1ms 2026-12-12T01:56:24.873348Z  transfer end     via request_id (inferred)    build/cmp-pcap.jsonl:72 [pcap:compare.pcap]
+             join note: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header
+  tls: not performed - cleartext HTTP on TCP stream 6
+  Finding: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:23.871275Z [build/cmp-pcap.jsonl:73] to 2026-12-12T01:56:24.871975Z [build/cmp-pcap.jsonl:75], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header; DNS drop-first-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-bbe.lab.test and SYN frame 103.
+
+== curl-001 ==
+  +     0.0ms 2026-12-12T01:56:24.882148Z  dns      start   via request_id               build/cmp-curl-001.jsonl:3 [curl]
+  +     4.4ms 2026-12-12T01:56:24.886538Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:83 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS slow-dns-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-curl.lab.test and SYN frame 117
+  +   801.1ms 2026-12-12T01:56:25.683296Z  dns      end     via request_id               build/cmp-curl-001.jsonl:4 [curl]
+  +   801.1ms 2026-12-12T01:56:25.683296Z  tcp      start   via request_id               build/cmp-curl-001.jsonl:5 [curl]
+  +   801.3ms 2026-12-12T01:56:25.683480Z  tcp      end     via request_id               build/cmp-curl-001.jsonl:6 [curl]
+  +   801.3ms 2026-12-12T01:56:25.683480Z  tls      skipped via request_id               build/cmp-curl-001.jsonl:7 [curl]
+  +   801.4ms 2026-12-12T01:56:25.683524Z  app      start   via request_id               build/cmp-curl-001.jsonl:8 [curl]
+  +   802.1ms 2026-12-12T01:56:25.684280Z  app      end     via request_id               build/cmp-curl-001.jsonl:9 [curl]
+  +   802.1ms 2026-12-12T01:56:25.684280Z  transfer start   via request_id               build/cmp-curl-001.jsonl:10 [curl]
+  +   802.2ms 2026-12-12T01:56:25.684341Z  transfer end     via request_id               build/cmp-curl-001.jsonl:11 [curl]
+  +   804.9ms 2026-12-12T01:56:25.687093Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:84 [pcap:compare.pcap]
+             join note: DNS slow-dns-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-curl.lab.test and SYN frame 117
+  +   805.3ms 2026-12-12T01:56:25.687466Z  tcp      start   via request_id               build/cmp-pcap.jsonl:76 [pcap:compare.pcap]
+  +   805.3ms 2026-12-12T01:56:25.687484Z  tcp      end     via request_id               build/cmp-pcap.jsonl:77 [pcap:compare.pcap]
+  +   805.4ms 2026-12-12T01:56:25.687571Z  tls      skipped via request_id               build/cmp-pcap.jsonl:78 [pcap:compare.pcap]
+  +   805.4ms 2026-12-12T01:56:25.687571Z  app      start   via request_id               build/cmp-pcap.jsonl:79 [pcap:compare.pcap]
+  +   806.0ms 2026-12-12T01:56:25.688198Z  app      end     via request_id               build/cmp-pcap.jsonl:80 [pcap:compare.pcap]
+  +   806.0ms 2026-12-12T01:56:25.688198Z  transfer start   via request_id               build/cmp-pcap.jsonl:81 [pcap:compare.pcap]
+  +   806.1ms 2026-12-12T01:56:25.688223Z  transfer end     via request_id               build/cmp-pcap.jsonl:82 [pcap:compare.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 7
+  dns: also observed by curl: 801.1 ms (agrees)
+  tcp: also observed by curl: 0.2 ms (agrees)
+  app: also observed by curl: 0.8 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:24.886538Z [build/cmp-pcap.jsonl:83] to 2026-12-12T01:56:25.687093Z [build/cmp-pcap.jsonl:84], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-curl.lab.test and SYN frame 117.
+
+== curl-002 ==
+  +     0.0ms 2026-12-12T01:56:25.717379Z  dns      start   via request_id               build/cmp-curl-002.jsonl:3 [curl]
+  +     0.9ms 2026-12-12T01:56:25.718236Z  dns      end     via request_id               build/cmp-curl-002.jsonl:4 [curl]
+  +     0.9ms 2026-12-12T01:56:25.718236Z  tcp      start   via request_id               build/cmp-curl-002.jsonl:5 [curl]
+  +     0.9ms 2026-12-12T01:56:25.718314Z  tcp      end     via request_id               build/cmp-curl-002.jsonl:6 [curl]
+  +     0.9ms 2026-12-12T01:56:25.718314Z  tls      skipped via request_id               build/cmp-curl-002.jsonl:7 [curl]
+  +     1.0ms 2026-12-12T01:56:25.718337Z  app      start   via request_id               build/cmp-curl-002.jsonl:8 [curl]
+  +     5.0ms 2026-12-12T01:56:25.722344Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:92 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS app-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-curl.lab.test and SYN frame 131
+  +     5.3ms 2026-12-12T01:56:25.722679Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:93 [pcap:compare.pcap]
+             join note: DNS app-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app-curl.lab.test and SYN frame 131
+  +     5.5ms 2026-12-12T01:56:25.722852Z  tcp      start   via request_id               build/cmp-pcap.jsonl:85 [pcap:compare.pcap]
+  +     5.5ms 2026-12-12T01:56:25.722862Z  tcp      end     via request_id               build/cmp-pcap.jsonl:86 [pcap:compare.pcap]
+  +     5.5ms 2026-12-12T01:56:25.722910Z  tls      skipped via request_id               build/cmp-pcap.jsonl:87 [pcap:compare.pcap]
+  +     5.5ms 2026-12-12T01:56:25.722910Z  app      start   via request_id               build/cmp-pcap.jsonl:88 [pcap:compare.pcap]
+  +  1503.5ms 2026-12-12T01:56:27.220860Z  app      end     via request_id               build/cmp-curl-002.jsonl:9 [curl]
+  +  1503.5ms 2026-12-12T01:56:27.220860Z  transfer start   via request_id               build/cmp-curl-002.jsonl:10 [curl]
+  +  1503.5ms 2026-12-12T01:56:27.220920Z  transfer end     via request_id               build/cmp-curl-002.jsonl:11 [curl]
+  +  1508.0ms 2026-12-12T01:56:27.225350Z  app      end     via request_id               build/cmp-pcap.jsonl:89 [pcap:compare.pcap]
+  +  1508.0ms 2026-12-12T01:56:27.225350Z  transfer start   via request_id               build/cmp-pcap.jsonl:90 [pcap:compare.pcap]
+  +  1508.0ms 2026-12-12T01:56:27.225391Z  transfer end     via request_id               build/cmp-pcap.jsonl:91 [pcap:compare.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 8
+  dns: also observed by curl: 0.9 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  app: also observed by curl: 1502.5 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: Observed delay starts in Application response (to first byte): 1502 ms (threshold 1000 ms), from 2026-12-12T01:56:25.722910Z [build/cmp-pcap.jsonl:88] to 2026-12-12T01:56:27.225350Z [build/cmp-pcap.jsonl:89], source pcap:compare.pcap.
+
+== curl-003 ==
+  +     0.0ms 2026-12-12T01:56:27.252407Z  dns      start   via request_id               build/cmp-curl-003.jsonl:3 [curl]
+  +     4.6ms 2026-12-12T01:56:27.257049Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:101 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS drop-first-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-curl.lab.test and SYN frame 146
+  +  1002.0ms 2026-12-12T01:56:28.254375Z  dns      end     via request_id               build/cmp-curl-003.jsonl:4 [curl]
+  +  1002.0ms 2026-12-12T01:56:28.254375Z  tcp      start   via request_id               build/cmp-curl-003.jsonl:5 [curl]
+  +  1002.1ms 2026-12-12T01:56:28.254474Z  tcp      end     via request_id               build/cmp-curl-003.jsonl:6 [curl]
+  +  1002.1ms 2026-12-12T01:56:28.254474Z  tls      skipped via request_id               build/cmp-curl-003.jsonl:7 [curl]
+  +  1002.1ms 2026-12-12T01:56:28.254501Z  app      start   via request_id               build/cmp-curl-003.jsonl:8 [curl]
+  +  1002.9ms 2026-12-12T01:56:28.255318Z  app      end     via request_id               build/cmp-curl-003.jsonl:9 [curl]
+  +  1002.9ms 2026-12-12T01:56:28.255318Z  transfer start   via request_id               build/cmp-curl-003.jsonl:10 [curl]
+  +  1003.0ms 2026-12-12T01:56:28.255363Z  transfer end     via request_id               build/cmp-curl-003.jsonl:11 [curl]
+  +  1006.2ms 2026-12-12T01:56:28.258657Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:103 [pcap:compare.pcap]
+             join note: DNS drop-first-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-curl.lab.test and SYN frame 146
+  +  1006.5ms 2026-12-12T01:56:28.258876Z  tcp      start   via request_id               build/cmp-pcap.jsonl:94 [pcap:compare.pcap]
+  +  1006.5ms 2026-12-12T01:56:28.258887Z  tcp      end     via request_id               build/cmp-pcap.jsonl:95 [pcap:compare.pcap]
+  +  1006.5ms 2026-12-12T01:56:28.258942Z  tls      skipped via request_id               build/cmp-pcap.jsonl:96 [pcap:compare.pcap]
+  +  1006.5ms 2026-12-12T01:56:28.258942Z  app      start   via request_id               build/cmp-pcap.jsonl:97 [pcap:compare.pcap]
+  +  1007.2ms 2026-12-12T01:56:28.259626Z  app      end     via request_id               build/cmp-pcap.jsonl:98 [pcap:compare.pcap]
+  +  1007.2ms 2026-12-12T01:56:28.259626Z  transfer start   via request_id               build/cmp-pcap.jsonl:99 [pcap:compare.pcap]
+  +  1007.3ms 2026-12-12T01:56:28.259659Z  transfer end     via request_id               build/cmp-pcap.jsonl:100 [pcap:compare.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 9
+  dns: also observed by curl: 1002.0 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  app: also observed by curl: 0.8 ms (agrees)
+  transfer: also observed by curl: 0.0 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 1002 ms (threshold 100 ms), from 2026-12-12T01:56:27.257049Z [build/cmp-pcap.jsonl:101] to 2026-12-12T01:56:28.258657Z [build/cmp-pcap.jsonl:103], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-curl.lab.test and SYN frame 146.
+
+== curl-004 ==
+  +     0.0ms 2026-12-12T01:56:28.280078Z  dns      start   via request_id               build/cmp-curl-004-005.jsonl:3 [curl]
+  +     0.7ms 2026-12-12T01:56:28.280744Z  dns      end     via request_id               build/cmp-curl-004-005.jsonl:4 [curl]
+  +     0.7ms 2026-12-12T01:56:28.280744Z  tcp      start   via request_id               build/cmp-curl-004-005.jsonl:5 [curl]
+  +     0.7ms 2026-12-12T01:56:28.280821Z  tcp      end     via request_id               build/cmp-curl-004-005.jsonl:6 [curl]
+  +     0.7ms 2026-12-12T01:56:28.280821Z  tls      skipped via request_id               build/cmp-curl-004-005.jsonl:7 [curl]
+  +     0.8ms 2026-12-12T01:56:28.280842Z  app      start   via request_id               build/cmp-curl-004-005.jsonl:8 [curl]
+  +     4.3ms 2026-12-12T01:56:28.284360Z  dns      start   via request_id (inferred)    build/cmp-pcap.jsonl:118 [pcap:compare.pcap] [arrived out of order]
+             join note: DNS reuse-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse-curl.lab.test and SYN frame 160
+  +     4.6ms 2026-12-12T01:56:28.284660Z  dns      end     via request_id (inferred)    build/cmp-pcap.jsonl:119 [pcap:compare.pcap]
+             join note: DNS reuse-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse-curl.lab.test and SYN frame 160
+  +     4.7ms 2026-12-12T01:56:28.284799Z  tcp      start   via request_id               build/cmp-pcap.jsonl:104 [pcap:compare.pcap]
+  +     4.7ms 2026-12-12T01:56:28.284808Z  tcp      end     via request_id               build/cmp-pcap.jsonl:105 [pcap:compare.pcap]
+  +     4.8ms 2026-12-12T01:56:28.284856Z  tls      skipped via request_id               build/cmp-pcap.jsonl:106 [pcap:compare.pcap]
+  +     4.8ms 2026-12-12T01:56:28.284856Z  app      start   via request_id               build/cmp-pcap.jsonl:107 [pcap:compare.pcap]
+  +   101.6ms 2026-12-12T01:56:28.381712Z  app      end     via request_id               build/cmp-curl-004-005.jsonl:9 [curl]
+  +   101.6ms 2026-12-12T01:56:28.381712Z  transfer start   via request_id               build/cmp-curl-004-005.jsonl:10 [curl]
+  +   101.7ms 2026-12-12T01:56:28.381790Z  transfer end     via request_id               build/cmp-curl-004-005.jsonl:11 [curl]
+  +   105.5ms 2026-12-12T01:56:28.385579Z  app      end     via request_id               build/cmp-pcap.jsonl:108 [pcap:compare.pcap]
+  +   105.5ms 2026-12-12T01:56:28.385579Z  transfer start   via request_id               build/cmp-pcap.jsonl:109 [pcap:compare.pcap]
+  +   105.5ms 2026-12-12T01:56:28.385626Z  transfer end     via request_id               build/cmp-pcap.jsonl:110 [pcap:compare.pcap]
+  tls: not performed - cleartext HTTP on TCP stream 10
+  dns: also observed by curl: 0.7 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  app: also observed by curl: 100.9 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== curl-005 ==
+  +     0.0ms 2026-12-12T01:56:28.381911Z  dns      skipped via request_id               build/cmp-curl-004-005.jsonl:12 [curl]
+  +     0.0ms 2026-12-12T01:56:28.381911Z  tcp      skipped via request_id               build/cmp-curl-004-005.jsonl:13 [curl]
+  +     0.0ms 2026-12-12T01:56:28.381911Z  tls      skipped via request_id               build/cmp-curl-004-005.jsonl:14 [curl]
+  +     0.0ms 2026-12-12T01:56:28.381911Z  app      start   via request_id               build/cmp-curl-004-005.jsonl:15 [curl]
+  +     4.9ms 2026-12-12T01:56:28.386825Z  tcp      skipped via request_id               build/cmp-pcap.jsonl:111 [pcap:compare.pcap]
+  +     4.9ms 2026-12-12T01:56:28.386825Z  dns      skipped via request_id               build/cmp-pcap.jsonl:112 [pcap:compare.pcap]
+  +     4.9ms 2026-12-12T01:56:28.386825Z  tls      skipped via request_id               build/cmp-pcap.jsonl:113 [pcap:compare.pcap]
+  +     4.9ms 2026-12-12T01:56:28.386825Z  app      start   via request_id               build/cmp-pcap.jsonl:114 [pcap:compare.pcap]
+  +   100.7ms 2026-12-12T01:56:28.482593Z  app      end     via request_id               build/cmp-curl-004-005.jsonl:16 [curl]
+  +   100.7ms 2026-12-12T01:56:28.482593Z  transfer start   via request_id               build/cmp-curl-004-005.jsonl:17 [curl]
+  +   105.5ms 2026-12-12T01:56:28.487367Z  app      end     via request_id               build/cmp-pcap.jsonl:115 [pcap:compare.pcap]
+  +   105.5ms 2026-12-12T01:56:28.487367Z  transfer start   via request_id               build/cmp-pcap.jsonl:116 [pcap:compare.pcap]
+  +   140.8ms 2026-12-12T01:56:28.522755Z  transfer end     via request_id               build/cmp-curl-004-005.jsonl:18 [curl]
+  +   145.6ms 2026-12-12T01:56:28.527541Z  transfer end     via request_id               build/cmp-pcap.jsonl:117 [pcap:compare.pcap]
+  dns: not performed - connection reused: no lookup needed for this request
+  tcp: not performed - connection reused: TCP stream 10 was opened at frame 160 for an earlier request
+  tls: not performed - cleartext HTTP on TCP stream 10
+  app: also observed by curl: 100.7 ms (agrees)
+  transfer: also observed by curl: 40.2 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== Not joined (ambiguous) ==
+  none
+
+== Data quality ==
+  duplicates ignored: 3
+    build/cmp-pcap.jsonl:30 duplicates build/cmp-pcap.jsonl:29 (payload differs): frame 30 retry of unanswered query (new transaction id); clock not restarted; TShark dns.time for this transaction alone is 0.000396000 s
+    build/cmp-pcap.jsonl:74 duplicates build/cmp-pcap.jsonl:73 (payload differs): frame 101 retry of unanswered query (new transaction id); clock not restarted; TShark dns.time for this transaction alone is 0.000345000 s
+    build/cmp-pcap.jsonl:102 duplicates build/cmp-pcap.jsonl:101 (payload differs): frame 144 retransmission of query frame 143; clock not restarted
+  events that arrived out of order: 11
+  clock offset: curl is -4.3 ms vs pcap:compare.pcap (median of 36 shared edges, range -5.0..-3.8 ms); durations are measured within one source and are not affected
+  clock offset: k6 is +0.1 ms vs pcap:compare.pcap (median of 28 shared edges, range -0.1..+0.4 ms); durations are measured within one source and are not affected
+  rejected lines: 0
+
+$ python3 -m nir --db demo.db summary --branch cmp --service lab-web
+Scope: branch=cmp service=lab-web window=-inf .. +inf
+Requests: 16
+Delay starts in: DNS resolution x8, Application response (to first byte) x4, none observed x4
+
+phase     observed  slow  skipped  unknown  ambig    median       p95       max  slowest request
+dns             14     8        2        0      0     800.6    1001.2    1001.6  curl-003
+tcp             14     0        2        0      0       0.0       0.3       0.4  bbe-001
+tls              0     0       16        0      0         -         -         -  -
+app             16     4        0        0      0     100.5    1500.9    1502.4  curl-002
+transfer        16     0        0        0      0       0.1      40.2      41.9  k6-005
+dns+wait         4     2        0        0      0     802.0    1001.2    1001.2  k6-003
+(milliseconds; statistics use each request's headline value; unknown phases are counted, never filled in)
+
+$ python3 tools/compare_upstream.py examples/upstream-comparison.md
+wrote examples/upstream-comparison.md
+
+$ cat examples/upstream-comparison.md
+# Same scenario: pinned upstream tools vs nir
+
+Generated by `tools/compare_upstream.py` from the recorded run in `evidence/compare/`. That run was recorded under REA `capture_process_scenario` (transcript `evidence/rea-7.1.0/09-*.json`), and REA's TShark view of the capture is in `10-*.json`. Every tool hit the same lab DNS and HTTP servers inside one private network namespace, each with its own host names. Tools: curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0 and TShark 4.2.2, plus nir combining the pcap with each tool's own output.
+
+| scenario | curl 8.5.0 | k6 v2.4.0 | blackbox_exporter 0.30.0 | TShark 4.2.2 `dns.time` | nir (pcap + tool output) |
+|---|---|---|---|---|---|
+| Slow DNS (800 ms) | time_namelookup 801.1 ms | looking_up 0; blocked 802.0 ms; http_req_duration 2.6 ms | resolve 801.3 ms | dns.time 800.9 ms (frame 4) | k6-001: DNS 800.9 ms (pcap) inside k6 blocked 802.0 ms; delay starts in dns |
+| Slow application (1500 ms) | starttransfer-pretransfer 1502.5 ms | waiting 1500.9 ms | processing 1500.9 ms | n/a | k6-002: app 1500.7 ms; delay starts in app |
+| Lost first DNS query (1 s retry) | time_namelookup 1002.0 ms | looking_up 0; blocked 1001.2 ms; http_req_duration 0.8 ms | resolve 1001.2 ms | dns.time: curl's retry 1001.6 ms (same id, flagged retransmission); k6's 0.4 ms, blackbox's 0.3 ms (new id, NOT flagged) | pcap lookup: k6-003 1000.5 ms, blackbox 1000.7 ms, curl-003 1001.6 ms |
+| Reused connection; body stalls ~40 ms | num_connects 0; time_connect 0.0; total-starttransfer 40.2 ms | connecting 0; receiving 42.0 ms | n/a (new connection per probe) | n/a | curl-005 tcp not performed, transfer 40.2 ms; k6-005 tcp not performed, transfer 41.9 ms |
+
+## Reading the table
+
+* **Where upstream is better:** curl and blackbox_exporter measure DNS correctly on their own, including the lost first query, without a capture. blackbox_exporter also probes continuously and alerts, and k6 generates load. nir does neither: it explains evidence after the fact.
+* **k6 shortcoming (verified):** k6 never fills `looking_up` (it is 0 even for an 800 ms lookup). The DNS time appears only in `http_req_blocked`, which the docs describe as waiting for a connection slot, and `http_req_duration` excludes it. A k6 user sees about 2 ms for a request that took about 805 ms. nir reports k6's blocked time as `dns+wait` ("DNS resolution or waiting for a connection"). With a pcap it attributes the time to DNS and checks that the two agree.
+* **TShark shortcoming (verified):** `dns.time` times each DNS transaction on its own. Go resolvers (k6, blackbox_exporter) retry a lost query with a new transaction id, which TShark does not flag as a retransmission. A `dns.time`-based view therefore shows under 1 ms for a lookup that took about 1 s. nir chains an unanswered query with its retry and measures from the first attempt. Its result agrees with the tools' own clocks (k6 blocked, blackbox resolve).
+* **Reused connections:** curl reports `time_connect=0` and k6 `connecting=0`. Both look like a 0 ms connect. nir shows them as `skipped`, and all three sources agree on the ~40 ms body stall in `transfer`.
+* **Limit:** blackbox_exporter sends no request id, so its probes and the matching pcap requests (`compare.pcap:tcpN#1`) are listed side by side, not joined. Both show the same delay.
+
+## nir findings for every request in the run
+
+`converted/X.jsonl:N` is line N of the file nir's converter produced from `evidence/compare/X` (re-create with `nir convert`).
+
+- **k6-001**: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:17.965347Z [converted/pcap.jsonl:8] to 2026-12-12T01:56:18.766256Z [converted/pcap.jsonl:9], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-k6.lab.test and SYN frame 5.
+- **k6-002**: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:18.770951Z [converted/pcap.jsonl:13] to 2026-12-12T01:56:20.271626Z [converted/pcap.jsonl:14], source pcap:compare.pcap.
+- **k6-003**: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:20.272553Z [converted/pcap.jsonl:26] to 2026-12-12T01:56:21.273097Z [converted/pcap.jsonl:28], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first-k6.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-k6.lab.test and SYN frame 32.
+- **k6-004**: No phase exceeded its threshold.
+- **k6-005**: No phase exceeded its threshold.
+- **bbe-001**: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:21.528231Z [converted/bbe-001.prom.jsonl:1] to 2026-12-12T01:56:22.329554Z [converted/bbe-001.prom.jsonl:2], source blackbox_exporter.
+- **compare.pcap:tcp4#1**: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:21.541198Z [converted/pcap.jsonl:52] to 2026-12-12T01:56:22.341783Z [converted/pcap.jsonl:53], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 4 (exchange 1); no X-Request-ID header; DNS slow-dns-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-bbe.lab.test and SYN frame 74.
+- **bbe-002**: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:22.353824Z [converted/bbe-002.prom.jsonl:6] to 2026-12-12T01:56:23.854733Z [converted/bbe-002.prom.jsonl:7], source blackbox_exporter.
+- **compare.pcap:tcp5#1**: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:56:22.359171Z [converted/pcap.jsonl:57] to 2026-12-12T01:56:23.859811Z [converted/pcap.jsonl:58], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 5 (exchange 1); no X-Request-ID header.
+- **bbe-003**: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:23.865610Z [converted/bbe-003.prom.jsonl:1] to 2026-12-12T01:56:24.866813Z [converted/bbe-003.prom.jsonl:2], source blackbox_exporter.
+- **compare.pcap:tcp6#1**: Observed delay starts in DNS resolution: 1001 ms (threshold 100 ms), from 2026-12-12T01:56:23.871275Z [converted/pcap.jsonl:70] to 2026-12-12T01:56:24.871975Z [converted/pcap.jsonl:72], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: request named by its position on TCP stream 6 (exchange 1); no X-Request-ID header; DNS drop-first-bbe.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-bbe.lab.test and SYN frame 103.
+- **curl-001**: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:56:24.886538Z [converted/pcap.jsonl:80] to 2026-12-12T01:56:25.687093Z [converted/pcap.jsonl:81], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns-curl.lab.test and SYN frame 117.
+- **curl-002**: Observed delay starts in Application response (to first byte): 1502 ms (threshold 1000 ms), from 2026-12-12T01:56:25.722910Z [converted/pcap.jsonl:85] to 2026-12-12T01:56:27.225350Z [converted/pcap.jsonl:86], source pcap:compare.pcap.
+- **curl-003**: Observed delay starts in DNS resolution: 1002 ms (threshold 100 ms), from 2026-12-12T01:56:27.257049Z [converted/pcap.jsonl:98] to 2026-12-12T01:56:28.258657Z [converted/pcap.jsonl:100], source pcap:compare.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first-curl.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first-curl.lab.test and SYN frame 146.
+- **curl-004**: No phase exceeded its threshold.
+- **curl-005**: No phase exceeded its threshold.
+
+=== 4. Tests ===
 
 $ python3 -m unittest discover -s tests
-........................................../usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549f6a0>
-  def _make_invoke_excepthook():
+/home/user/nir/nir/adapters/blackbox.py:29: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/nir/evidence/compare/bbe-003.meta.json' mode='r' encoding='utf-8'>
+  meta = json.load(open(side)) if os.path.exists(side) else {}
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549fa60>
-  def _make_invoke_excepthook():
+./home/user/nir/tests/test_compare.py:121: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/nir/evidence/compare/bbe-003.prom' mode='r' encoding='utf-8'>
+  prom = open(os.path.join(CMP, "bbe-003.prom")).read()
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/lib/python3.13/threading.py:1268: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f58b549fd30>
-  def _make_invoke_excepthook():
+...../home/user/nir/tests/test_compare.py:75: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/nir/evidence/compare/k6-timings.jsonl' mode='r' encoding='utf-8'>
+  for l in open(os.path.join(CMP, "k6-timings.jsonl"))}
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+............................................/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f84e3d41f30>
+  def readinto(self, b):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f84e3d424d0>
+  def readinto(self, b):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f84e3d427a0>
+  def readinto(self, b):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ....
 ----------------------------------------------------------------------
-Ran 46 tests in 1.295s
+Ran 54 tests in 1.983s
 
 OK

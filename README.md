@@ -15,14 +15,17 @@ Requirements: Python 3.10+ (standard library only). TShark 4.x is needed only fo
 captures (`apt-get install tshark`). Node 22+ is needed only to re-run the REA analysis.
 
 ```sh
-sh demo.sh           # fresh demo.db, both demo datasets, reports in examples/, 40 tests
+sh demo.sh           # fresh demo.db, all demo datasets + upstream comparison, reports in examples/, 54 tests
 sh demo.sh --serve   # same, then open http://127.0.0.1:8765/ for the web viewer
 sh demo.sh --record  # records a NEW lab capture first (root + tcpdump + tshark)
 ```
 
 The captured output of `./demo.sh` is in [`examples/demo-output.txt`](examples/demo-output.txt).
-The generated reports are [`examples/incident-report.md`](examples/incident-report.md) and
-[`examples/lab-report.md`](examples/lab-report.md).
+The generated reports are [`examples/incident-report.md`](examples/incident-report.md),
+[`examples/lab-report.md`](examples/lab-report.md) and
+[`examples/upstream-comparison.md`](examples/upstream-comparison.md) (the same scenario run through
+curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0, TShark 4.2.2 and nir, including where the
+upstream tools do better). Research and license notes: [`RESEARCH.md`](RESEARCH.md).
 
 ## A realistic workflow
 
@@ -31,6 +34,9 @@ The generated reports are [`examples/incident-report.md`](examples/incident-repo
 python3 -m nir convert pcap  branch-north.pcap --branch branch-north --service payments-api --out pcap.jsonl
 python3 -m nir convert curl  probe.json        --branch branch-north --service payments-api \
         --started-at 2026-12-10T09:00:00Z --request-id req-001 --out curl.jsonl
+python3 -m nir convert har      mitmproxy.har  --branch ... --service ... --out har.jsonl   # mitmproxy/browser HAR
+python3 -m nir convert k6       k6-out.json    --branch ... --service ... --out k6.jsonl    # k6 --out json
+python3 -m nir convert blackbox probe.prom     --branch ... --service ... --out bbe.jsonl   # blackbox_exporter /probe
 # 2. Import (idempotent; duplicates and bad lines are recorded, never silently dropped)
 python3 -m nir --db incidents.db import pcap.jsonl curl.jsonl app-events.jsonl claims.jsonl
 # 3. Ask the question

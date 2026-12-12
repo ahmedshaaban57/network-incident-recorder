@@ -18,7 +18,7 @@ Delay starts in: DNS resolution (1), Application response (to first byte) (1), n
 | req-002 | 18 ms | 31 ms | - | **3200 ms*** (slow) | - |
 | req-003 | unknown | 32 ms | - | 245 ms | - |
 
-Thresholds: DNS resolution > 100 ms, TCP connect > 100 ms, TLS handshake > 200 ms, Application response (to first byte) > 1000 ms, Response transfer > 1000 ms. `unknown` means the evidence needed to measure the phase is missing; no value is estimated or filled in. `skipped` means a source showed the phase did not happen (for example a reused connection). `-` means no source records that optional phase. `~` marks evidence joined by inference, `!` sources that disagree, `+` a source that measured DNS and TCP together.
+Thresholds: DNS resolution > 100 ms, TCP connect > 100 ms, TLS handshake > 200 ms, Application response (to first byte) > 1000 ms, Response transfer > 1000 ms. `unknown` means the evidence needed to measure the phase is missing; no value is estimated or filled in. `skipped` means a source showed the phase did not happen (for example a reused connection). `-` means no source records that optional phase. `~` marks evidence joined by inference, `!` sources that disagree, `+` a combined span from a source that cannot separate phases (`dns+tcp`, `dns+wait`).
 
 ## Observed delay vs. claimed root cause
 

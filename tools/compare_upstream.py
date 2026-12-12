@@ -7,6 +7,7 @@ probe outputs, curl --write-out JSON, compare.pcap), the REA transcript of the r
 Our app's numbers come from importing the same files with nir.
 """
 import json
+import re
 import os
 import sys
 import tempfile
@@ -171,9 +172,15 @@ def main(out_path):
               "* **Reused connections:** curl reports `time_connect=0` and k6 `connecting=0`. Both look "
               "like a 0 ms connect. nir shows them as `skipped`, and all three sources agree on the "
               "~40 ms body stall in `transfer`.",
-              "", "## nir findings for every request in the run", ""]
+              "* **Limit:** blackbox_exporter sends no request id, so its probes and the matching pcap "
+              "requests (`compare.pcap:tcpN#1`) are listed side by side, not joined. Both show the "
+              "same delay.",
+              "", "## nir findings for every request in the run", "",
+              "`converted/X.jsonl:N` is line N of the file nir's converter produced from "
+              "`evidence/compare/X` (re-create with `nir convert`).", ""]
     for t in a.requests:
-        lines.append(f"- **{t.request_id}**: {t.finding}")
+        finding = re.sub(r"\[[^\]]*?" + re.escape(os.path.basename(tmp)) + r"/", "[converted/", t.finding)
+        lines.append(f"- **{t.request_id}**: {finding}")
     with open(out_path, "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print(f"wrote {out_path}")
