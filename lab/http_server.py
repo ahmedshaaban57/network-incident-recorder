@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""HTTP/1.1 keep-alive server for the capture lab. GET /delay/<ms> waits <ms> before answering."""
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def do_GET(self):
+        ms = 0
+        if self.path.startswith("/delay/"):
+            ms = int(self.path.split("/")[2])
+        time.sleep(ms / 1000)
+        body = f"ok after {ms} ms, request-id={self.headers.get('X-Request-ID')}\n".encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1]) if len(sys.argv) > 1 else 8080), H).serve_forever()
