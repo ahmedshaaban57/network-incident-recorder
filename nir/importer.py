@@ -1,0 +1,104 @@
+"""Import JSON-Lines event files into SQLite.
+
+* Each line is validated against schema v1; bad lines go to `rejects`, never silently dropped.
+* Duplicates (same event_id, or identical content when no event_id) go to `duplicates`
+  with a pointer to the kept row, so they can be audited but never counted twice.
+* Lines whose timestamp is earlier than the previous event line in the same file are
+  flagged `out_of_order` (they are still used; ordering is always re-derived from timestamps).
+* Re-importing a file with identical bytes is a no-op.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import sqlite3
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+from . import schema
+
+
+@dataclass
+class ImportResult:
+    path: str
+    skipped_already_imported: bool = False
+    events: int = 0
+    claims: int = 0
+    duplicates: int = 0
+    rejects: int = 0
+    out_of_order: int = 0
+    reject_messages: list = field(default_factory=list)
+
+    def summary(self) -> str:
+        if self.skipped_already_imported:
+            return f"{self.path}: already imported (same sha256), skipped"
+        return (f"{self.path}: {self.events} events, {self.claims} claims, "
+                f"{self.duplicates} duplicates ignored, {self.out_of_order} out of order, "
+                f"{self.rejects} rejected")
+
+
+def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
+    with open(path, "rb") as fh:
+        data = fh.read()
+    sha = hashlib.sha256(data).hexdigest()
+    rel = os.path.relpath(path)
+    result = ImportResult(path=rel)
+    if conn.execute("SELECT 1 FROM sources WHERE sha256 = ?", (sha,)).fetchone():
+        result.skipped_already_imported = True
+        return result
+
+    with conn:
+        cur = conn.execute(
+            "INSERT INTO sources(path, sha256, imported_at) VALUES (?, ?, ?)",
+            (rel, sha, datetime.now(timezone.utc).isoformat(timespec="seconds")))
+        source_id = cur.lastrowid
+        prev_ts = None
+        for line_no, raw in enumerate(data.decode("utf-8").splitlines(), start=1):
+            if not raw.strip() or raw.lstrip().startswith("#"):
+                continue
+            try:
+                rec = json.loads(raw)
+                if isinstance(rec, dict) and rec.get("kind") == "claim":
+                    _insert_claim(conn, source_id, line_no, raw, schema.normalise_claim(rec))
+                    result.claims += 1
+                    continue
+                ev = schema.normalise_event(rec)
+            except (json.JSONDecodeError, schema.SchemaError) as exc:
+                conn.execute("INSERT INTO rejects(source_id, line_no, raw, error) VALUES (?,?,?,?)",
+                             (source_id, line_no, raw, str(exc)))
+                result.rejects += 1
+                result.reject_messages.append(f"{rel}:{line_no}: {exc}")
+                continue
+
+            ooo = prev_ts is not None and ev["ts_us"] < prev_ts
+            prev_ts = ev["ts_us"]
+            key = schema.dedupe_key(ev)
+            chash = schema.content_hash(ev)
+            kept = conn.execute("SELECT id, content_hash FROM events WHERE dedupe_key = ?",
+                                (key,)).fetchone()
+            if kept:
+                conn.execute(
+                    "INSERT INTO duplicates(source_id, line_no, raw, kept_event, payload_differs)"
+                    " VALUES (?,?,?,?,?)",
+                    (source_id, line_no, raw, kept["id"], int(kept["content_hash"] != chash)))
+                result.duplicates += 1
+                continue
+            conn.execute(
+                "INSERT INTO events(source_id, line_no, raw, dedupe_key, content_hash, event_id,"
+                " ts, ts_us, branch, service, request_id, conn_id, host, phase, edge, detail,"
+                " out_of_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (source_id, line_no, raw, key, chash, ev["event_id"], ev["ts"], ev["ts_us"],
+                 ev["branch"], ev["service"], ev["request_id"], ev["conn_id"], ev["host"],
+                 ev["phase"], ev["edge"], ev["detail"], int(ooo)))
+            result.events += 1
+            result.out_of_order += int(ooo)
+    return result
+
+
+def _insert_claim(conn, source_id, line_no, raw, c):
+    conn.execute(
+        "INSERT INTO claims(source_id, line_no, raw, ts, ts_us, branch, service, request_id,"
+        " asserted_phase, author, text) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (source_id, line_no, raw, c["ts"], c["ts_us"], c["branch"], c["service"],
+         c["request_id"], c["asserted_phase"], c["author"], c["text"]))

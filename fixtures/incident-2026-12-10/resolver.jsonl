@@ -1,0 +1,3 @@
+# Branch DNS resolver log. It has no request or connection identifier, so it cannot be
+# joined to a request reliably; the tool must report it as ambiguous instead of guessing.
+{"event_id":"rs-01","ts":"2026-12-10T09:01:30.000Z","branch":"branch-north","service":"payments-api","host":"payments.branch-north.internal","phase":"dns","edge":"end","detail":"NOERROR A 10.20.0.15 (answered from cache)"}

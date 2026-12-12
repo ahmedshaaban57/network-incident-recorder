@@ -1,0 +1,8 @@
+# Client-side trace agent at branch-north. Lines are deliberately out of timestamp order.
+# ct-005 (req-003 dns start) was lost in shipping. ct-002 was shipped twice (duplicate).
+{"event_id":"ct-004","ts":"2026-12-10T09:01:00.018Z","branch":"branch-north","service":"payments-api","request_id":"req-002","host":"payments.branch-north.internal","phase":"dns","edge":"end","detail":"A 10.20.0.15"}
+{"event_id":"ct-001","ts":"2026-12-10T09:00:00.000Z","branch":"branch-north","service":"payments-api","request_id":"req-001","host":"payments.branch-north.internal","phase":"dns","edge":"start"}
+{"event_id":"ct-002","ts":"2026-12-10T09:00:02.140Z","branch":"branch-north","service":"payments-api","request_id":"req-001","host":"payments.branch-north.internal","phase":"dns","edge":"end","detail":"A 10.20.0.15"}
+{"event_id":"ct-003","ts":"2026-12-10T09:01:00.000Z","branch":"branch-north","service":"payments-api","request_id":"req-002","host":"payments.branch-north.internal","phase":"dns","edge":"start"}
+{"event_id":"ct-006","ts":"2026-12-10T09:02:00.025Z","branch":"branch-north","service":"payments-api","request_id":"req-003","host":"payments.branch-north.internal","phase":"dns","edge":"end","detail":"A 10.20.0.15"}
+{"event_id":"ct-002","ts":"2026-12-10T09:00:02.140Z","branch":"branch-north","service":"payments-api","request_id":"req-001","host":"payments.branch-north.internal","phase":"dns","edge":"end","detail":"A 10.20.0.15"}

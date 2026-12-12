@@ -1,0 +1,99 @@
+"""Event schema (v1) validation and normalisation.
+
+See docs/SCHEMA.md for the human-readable definition. Every imported line is
+validated here; invalid lines are rejected (and recorded) rather than guessed at.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+
+SCHEMA_VERSION = 1
+PHASES = ("dns", "tcp", "app")
+EDGES = ("start", "end")
+REQUIRED = ("ts", "branch", "service", "phase", "edge")
+OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail")
+CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
+CLAIM_OPTIONAL = ("request_id", "asserted_phase")
+
+
+class SchemaError(ValueError):
+    pass
+
+
+def parse_ts(value: str) -> int:
+    """Parse an ISO-8601 timestamp that carries a timezone; return epoch microseconds."""
+    if not isinstance(value, str):
+        raise SchemaError("ts must be an ISO-8601 string")
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise SchemaError(f"unparseable ts {value!r}") from exc
+    if dt.tzinfo is None:
+        raise SchemaError(f"ts {value!r} has no timezone; refusing to guess")
+    delta = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
+
+
+def format_us(us: int) -> str:
+    dt = datetime.fromtimestamp(us / 1_000_000, tz=timezone.utc)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+
+
+def _check_str(rec: dict, key: str, required: bool) -> None:
+    if key not in rec or rec[key] is None:
+        if required:
+            raise SchemaError(f"missing required field {key!r}")
+        return
+    if not isinstance(rec[key], str) or not rec[key].strip():
+        raise SchemaError(f"field {key!r} must be a non-empty string")
+
+
+def normalise_event(rec: dict) -> dict:
+    if not isinstance(rec, dict):
+        raise SchemaError("record is not a JSON object")
+    kind = rec.get("kind", "event")
+    if kind != "event":
+        raise SchemaError(f"expected kind 'event', got {kind!r}")
+    for key in REQUIRED:
+        if key != "ts":
+            _check_str(rec, key, True)
+    for key in ("event_id", "request_id", "conn_id", "host"):
+        _check_str(rec, key, False)
+    if rec["phase"] not in PHASES:
+        raise SchemaError(f"phase must be one of {PHASES}, got {rec['phase']!r}")
+    if rec["edge"] not in EDGES:
+        raise SchemaError(f"edge must be one of {EDGES}, got {rec['edge']!r}")
+    unknown = set(rec) - set(REQUIRED) - set(OPTIONAL) - {"kind", "schema"}
+    if unknown:
+        raise SchemaError(f"unknown fields {sorted(unknown)}")
+    out = {k: rec.get(k) for k in REQUIRED + OPTIONAL}
+    out["ts_us"] = parse_ts(rec.get("ts"))
+    return out
+
+
+def normalise_claim(rec: dict) -> dict:
+    for key in CLAIM_REQUIRED:
+        if key != "ts":
+            _check_str(rec, key, True)
+    _check_str(rec, "request_id", False)
+    if rec.get("asserted_phase") not in (None,) + PHASES:
+        raise SchemaError(f"asserted_phase must be one of {PHASES}")
+    out = {k: rec.get(k) for k in CLAIM_REQUIRED + CLAIM_OPTIONAL}
+    out["ts_us"] = parse_ts(rec.get("ts"))
+    return out
+
+
+def content_hash(ev: dict) -> str:
+    """Hash of the semantic content of an event (time normalised to microseconds)."""
+    payload = {k: ev.get(k) for k in REQUIRED + OPTIONAL if k not in ("ts", "event_id")}
+    payload["ts_us"] = ev["ts_us"]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+def dedupe_key(ev: dict) -> str:
+    """Events with a source event_id are deduplicated on it; otherwise on content."""
+    if ev.get("event_id"):
+        return "id:" + ev["event_id"]
+    return "content:" + content_hash(ev)

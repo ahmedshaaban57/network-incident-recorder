@@ -1,0 +1,3 @@
+# Statements made during the incident. These are claims, not evidence.
+{"kind":"claim","ts":"2026-12-10T09:05:00.000Z","branch":"branch-north","service":"payments-api","author":"noc-chat","asserted_phase":"dns","text":"DNS outage at branch-north is what made payments slow"}
+{"kind":"claim","ts":"2026-12-10T09:06:00.000Z","branch":"branch-north","service":"payments-api","author":"payments-oncall","request_id":"req-002","asserted_phase":"app","text":"req-002 was slow because the payments backend stalled"}

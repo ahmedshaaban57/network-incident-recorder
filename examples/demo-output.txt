@@ -1,0 +1,69 @@
+$ python3 -m nir --db demo.db import fixtures/incident-2026-12-10/*.jsonl
+fixtures/incident-2026-12-10/claims.jsonl: 0 events, 2 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+fixtures/incident-2026-12-10/client_trace.jsonl: 5 events, 0 claims, 1 duplicates ignored, 1 out of order, 0 rejected
+fixtures/incident-2026-12-10/proxy.jsonl: 13 events, 0 claims, 0 duplicates ignored, 4 out of order, 0 rejected
+fixtures/incident-2026-12-10/resolver.jsonl: 1 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+
+$ python3 -m nir --db demo.db timeline --branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z
+Scope: branch=branch-north service=payments-api window=2026-12-10T08:55:00Z .. 2026-12-10T09:10:00Z
+Thresholds: dns>100ms, tcp>100ms, app>1000ms
+
+request           dns        tcp        app  observed delay starts in
+req-001      2140 ms*      32 ms     230 ms  DNS resolution
+req-002         18 ms      31 ms   3200 ms*  Application response
+req-003       unknown      32 ms     245 ms  (none observed)
+(* = exceeds threshold)
+
+== req-001 ==
+  +       0ms 2026-12-10T09:00:00.000Z  dns start via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:4 [arrived out of order]
+  +    2140ms 2026-12-10T09:00:02.140Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:5
+  +    2150ms 2026-12-10T09:00:02.150Z  tcp start via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:4 [arrived out of order]
+  +    2182ms 2026-12-10T09:00:02.182Z  tcp end   via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:5
+  +    2190ms 2026-12-10T09:00:02.190Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:6
+  +    2420ms 2026-12-10T09:00:02.420Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:7
+  Finding: Observed delay starts in DNS resolution: 2140 ms (threshold 100 ms), from 2026-12-10T09:00:00.000Z [fixtures/incident-2026-12-10/client_trace.jsonl:4] to 2026-12-10T09:00:02.140Z [fixtures/incident-2026-12-10/client_trace.jsonl:5].
+
+== req-002 ==
+  +       0ms 2026-12-10T09:01:00.000Z  dns start via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:6
+  +      18ms 2026-12-10T09:01:00.018Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:3
+  +      20ms 2026-12-10T09:01:00.020Z  tcp start via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:9 [arrived out of order]
+  +      51ms 2026-12-10T09:01:00.051Z  tcp end   via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:8
+  +      55ms 2026-12-10T09:01:00.055Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:10
+  +    3255ms 2026-12-10T09:01:03.255Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:3
+  Finding: Observed delay starts in Application response: 3200 ms (threshold 1000 ms), from 2026-12-10T09:01:00.055Z [fixtures/incident-2026-12-10/proxy.jsonl:10] to 2026-12-10T09:01:03.255Z [fixtures/incident-2026-12-10/proxy.jsonl:3].
+
+== req-003 ==
+  +       0ms 2026-12-10T09:02:00.025Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:7
+  +       5ms 2026-12-10T09:02:00.030Z  tcp start via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:12 [arrived out of order]
+  +      37ms 2026-12-10T09:02:00.062Z  tcp end   via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:13
+  +      40ms 2026-12-10T09:02:00.065Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:14
+  +     285ms 2026-12-10T09:02:00.310Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:11
+  dns: unknown - no dns start event
+  Finding: No measured phase exceeded its threshold, but DNS resolution is unknown (no dns start event). A delay there cannot be ruled out.
+
+== Not joined (ambiguous) ==
+  2026-12-10T09:01:30.000Z dns end host=payments.branch-north.internal fixtures/incident-2026-12-10/resolver.jsonl:3
+    reason: event carries no request_id or conn_id
+    candidates (hint only, not joined): req-002, req-003
+
+== Data quality ==
+  duplicates ignored: 1
+    fixtures/incident-2026-12-10/client_trace.jsonl:8 duplicates fixtures/incident-2026-12-10/client_trace.jsonl:5
+  events that arrived out of order: 4
+  rejected lines: 0
+
+== Claims (not evidence) ==
+  2026-12-10T09:05:00.000Z noc-chat: "DNS outage at branch-north is what made payments slow" [fixtures/incident-2026-12-10/claims.jsonl:2]
+    check: req-001: consistent, dns observed 2140 ms; req-002: NOT supported, dns observed 18 ms (under 100 ms); observed delay is in app; req-003: cannot evaluate, dns is unknown. Timing consistency does not establish cause.
+  2026-12-10T09:06:00.000Z payments-oncall: "req-002 was slow because the payments backend stalled" [fixtures/incident-2026-12-10/claims.jsonl:3]
+    check: req-002: consistent, app observed 3200 ms. Timing consistency does not establish cause.
+
+$ python3 -m nir --db demo.db report --branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z --title 'Incident report: branch-north payments-api, 2026-12-10' --out examples/incident-report.md
+wrote examples/incident-report.md
+
+$ python3 -m unittest discover -s tests
+....................
+----------------------------------------------------------------------
+Ran 20 tests in 0.174s
+
+OK

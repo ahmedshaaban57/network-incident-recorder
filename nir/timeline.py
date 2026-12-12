@@ -1,0 +1,287 @@
+"""Correlate stored events into per-request timelines and measure phase durations.
+
+Join rules, in order of reliability (see docs/SCHEMA.md):
+  1. request_id on the event                    -> joined (key: request_id)
+  2. conn_id bound to exactly one request_id    -> joined (key: conn_id via binding event)
+     (a binding is any event carrying both request_id and conn_id)
+  3. conn_id bound to several request_ids       -> NOT joined, reported as ambiguous
+  4. no identifier / unbound conn_id            -> NOT joined, reported with time-proximity
+                                                   candidates for a human to judge
+Time proximity is never used to join; it is only offered as a hint.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+
+from .schema import PHASES, format_us, parse_ts
+
+DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "app": 1000.0}
+PHASE_LABEL = {"dns": "DNS resolution", "tcp": "TCP connect", "app": "Application response"}
+
+
+@dataclass
+class Evidence:
+    row_id: int
+    ts: str
+    ts_us: int
+    phase: str
+    edge: str
+    request_id: str | None
+    conn_id: str | None
+    host: str | None
+    detail: str | None
+    source: str          # "path:line"
+    raw: str
+    out_of_order: bool
+    join_key: str | None = None   # how it was attached to the request
+
+    @property
+    def ref(self) -> str:
+        return self.source
+
+
+@dataclass
+class PhaseResult:
+    phase: str
+    status: str                    # observed | unknown | ambiguous
+    duration_ms: float | None = None
+    start: Evidence | None = None
+    end: Evidence | None = None
+    reason: str = ""
+    slow: bool = False
+    threshold_ms: float = 0.0
+
+    def display(self) -> str:
+        if self.status == "observed":
+            return f"{self.duration_ms:.0f} ms"
+        return self.status
+
+
+@dataclass
+class RequestTimeline:
+    request_id: str
+    events: list
+    phases: dict
+    finding: str = ""
+    delay_phase: str | None = None
+
+    @property
+    def first_us(self) -> int:
+        return min(e.ts_us for e in self.events)
+
+    @property
+    def last_us(self) -> int:
+        return max(e.ts_us for e in self.events)
+
+
+@dataclass
+class Unjoined:
+    evidence: Evidence
+    reason: str
+    candidates: list
+
+
+@dataclass
+class Claim:
+    ts: str
+    author: str
+    text: str
+    request_id: str | None
+    asserted_phase: str | None
+    source: str
+    assessment: str = ""
+
+
+@dataclass
+class Analysis:
+    branch: str
+    service: str
+    since: str | None
+    until: str | None
+    thresholds: dict
+    requests: list
+    unjoined: list
+    duplicates: list = field(default_factory=list)
+    rejects: list = field(default_factory=list)
+    claims: list = field(default_factory=list)
+    out_of_order: int = 0
+
+
+def _evidence(row) -> Evidence:
+    return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=row["phase"],
+                    edge=row["edge"], request_id=row["request_id"], conn_id=row["conn_id"],
+                    host=row["host"], detail=row["detail"],
+                    source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
+                    out_of_order=bool(row["out_of_order"]))
+
+
+def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
+    starts = [e for e in events if e.phase == phase and e.edge == "start"]
+    ends = [e for e in events if e.phase == phase and e.edge == "end"]
+    res = PhaseResult(phase=phase, status="unknown", threshold_ms=threshold_ms)
+    if len(starts) > 1 or len(ends) > 1:
+        res.status = "ambiguous"
+        res.reason = (f"{len(starts)} distinct start and {len(ends)} distinct end events "
+                      f"({', '.join(e.ref for e in starts + ends)}); refusing to pick one")
+        return res
+    res.start = starts[0] if starts else None
+    res.end = ends[0] if ends else None
+    missing = [edge for edge, ev in (("start", res.start), ("end", res.end)) if ev is None]
+    if missing:
+        res.reason = f"no {phase} {' or '.join(missing)} event"
+        if not starts and not ends:
+            res.reason = f"no {phase} events at all"
+        return res
+    if res.end.ts_us < res.start.ts_us:
+        res.status = "ambiguous"
+        res.reason = f"end ({res.end.ref}) precedes start ({res.start.ref})"
+        return res
+    res.status = "observed"
+    res.duration_ms = (res.end.ts_us - res.start.ts_us) / 1000.0
+    res.slow = res.duration_ms > threshold_ms
+    return res
+
+
+def _finding(tl: RequestTimeline) -> None:
+    slow = [p for p in tl.phases.values() if p.slow]
+    unmeasured = [p for p in tl.phases.values() if p.status != "observed"]
+    if slow:
+        first = min(slow, key=lambda p: p.start.ts_us)
+        tl.delay_phase = first.phase
+        tl.finding = (f"Observed delay starts in {PHASE_LABEL[first.phase]}: "
+                      f"{first.duration_ms:.0f} ms (threshold {first.threshold_ms:.0f} ms), "
+                      f"from {first.start.ts} [{first.start.ref}] to {first.end.ts} [{first.end.ref}].")
+        earlier_unknown = [p for p in unmeasured if p.phase in PHASES[:PHASES.index(first.phase)]]
+        if earlier_unknown:
+            tl.finding += (" An earlier phase is " + ", ".join(
+                f"{p.phase} {p.status}" for p in earlier_unknown) +
+                ", so the delay could have started before this point.")
+    elif unmeasured:
+        tl.finding = ("No measured phase exceeded its threshold, but " + "; ".join(
+            f"{PHASE_LABEL[p.phase]} is {p.status} ({p.reason})" for p in unmeasured) +
+            ". A delay there cannot be ruled out.")
+    else:
+        tl.finding = "No phase exceeded its threshold."
+
+
+def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
+            until: str | None = None, thresholds: dict | None = None,
+            proximity_s: float = 60.0) -> Analysis:
+    thresholds = {**DEFAULT_THRESHOLDS_MS, **(thresholds or {})}
+    lo = parse_ts(since) if since else None
+    hi = parse_ts(until) if until else None
+
+    rows = conn.execute(
+        "SELECT e.*, s.path FROM events e JOIN sources s ON s.id = e.source_id "
+        "WHERE e.branch = ? AND e.service = ? ORDER BY e.ts_us, e.id", (branch, service)).fetchall()
+    evs = [_evidence(r) for r in rows]
+
+    # Bindings come from all events of this branch/service, not just the window, so a
+    # connection opened just before the window can still be attributed.
+    bindings: dict[str, set] = {}
+    for e in evs:
+        if e.request_id and e.conn_id:
+            bindings.setdefault(e.conn_id, set()).add(e.request_id)
+
+    grouped: dict[str, list] = {}
+    pending_unjoined: list[tuple[Evidence, str, list]] = []
+    for e in evs:
+        if e.request_id:
+            e.join_key = "request_id"
+            grouped.setdefault(e.request_id, []).append(e)
+        elif e.conn_id and len(bindings.get(e.conn_id, ())) == 1:
+            rid = next(iter(bindings[e.conn_id]))
+            e.join_key = f"conn_id {e.conn_id} -> {rid}"
+            grouped.setdefault(rid, []).append(e)
+        elif e.conn_id and e.conn_id in bindings:
+            cands = sorted(bindings[e.conn_id])
+            pending_unjoined.append((e, f"conn_id {e.conn_id} is shared by several requests "
+                                        f"(connection reuse); cannot tell which one", cands))
+        elif e.conn_id:
+            pending_unjoined.append((e, f"conn_id {e.conn_id} is not bound to any request_id", None))
+        else:
+            pending_unjoined.append((e, "event carries no request_id or conn_id", None))
+
+    def in_window(us: int) -> bool:
+        return (lo is None or us >= lo) and (hi is None or us <= hi)
+
+    requests = []
+    for rid, items in grouped.items():
+        if not any(in_window(e.ts_us) for e in items):
+            continue
+        items.sort(key=lambda e: (e.ts_us, e.row_id))
+        tl = RequestTimeline(request_id=rid, events=items, phases={
+            p: measure_phase(p, items, thresholds[p]) for p in PHASES})
+        _finding(tl)
+        requests.append(tl)
+    requests.sort(key=lambda t: t.first_us)
+
+    unjoined = []
+    prox_us = int(proximity_s * 1_000_000)
+    for e, reason, cands in pending_unjoined:
+        if not in_window(e.ts_us):
+            continue
+        if cands is None:  # time-proximity hint only
+            cands = [t.request_id for t in requests
+                     if t.first_us - prox_us <= e.ts_us <= t.last_us + prox_us]
+        unjoined.append(Unjoined(evidence=e, reason=reason, candidates=cands))
+
+    analysis = Analysis(branch=branch, service=service, since=since, until=until,
+                        thresholds=thresholds, requests=requests, unjoined=unjoined)
+    analysis.out_of_order = sum(e.out_of_order for t in requests for e in t.events) + \
+        sum(u.evidence.out_of_order for u in unjoined)
+    _load_audit(conn, analysis, lo, hi)
+    return analysis
+
+
+def _load_audit(conn, analysis: Analysis, lo, hi) -> None:
+    for d in conn.execute(
+            "SELECT d.*, s.path, e.ts_us, k.path AS kept_path, e.line_no AS kept_line "
+            "FROM duplicates d JOIN sources s ON s.id = d.source_id "
+            "JOIN events e ON e.id = d.kept_event JOIN sources k ON k.id = e.source_id "
+            "WHERE e.branch = ? AND e.service = ? ORDER BY d.id",
+            (analysis.branch, analysis.service)):
+        if (lo is None or d["ts_us"] >= lo) and (hi is None or d["ts_us"] <= hi):
+            analysis.duplicates.append({
+                "source": f"{d['path']}:{d['line_no']}",
+                "kept": f"{d['kept_path']}:{d['kept_line']}",
+                "payload_differs": bool(d["payload_differs"])})
+    for r in conn.execute("SELECT r.*, s.path FROM rejects r JOIN sources s ON s.id = r.source_id"):
+        analysis.rejects.append({"source": f"{r['path']}:{r['line_no']}", "error": r["error"]})
+    by_id = {t.request_id: t for t in analysis.requests}
+    for c in conn.execute(
+            "SELECT c.*, s.path FROM claims c JOIN sources s ON s.id = c.source_id "
+            "WHERE c.branch = ? AND c.service = ? ORDER BY c.ts_us",
+            (analysis.branch, analysis.service)):
+        if not ((lo is None or c["ts_us"] >= lo) and (hi is None or c["ts_us"] <= hi)):
+            continue
+        claim = Claim(ts=c["ts"], author=c["author"], text=c["text"], request_id=c["request_id"],
+                      asserted_phase=c["asserted_phase"], source=f"{c['path']}:{c['line_no']}")
+        claim.assessment = assess_claim(claim, by_id)
+        analysis.claims.append(claim)
+
+
+def assess_claim(claim: Claim, by_id: dict) -> str:
+    if not claim.asserted_phase:
+        return "Not evaluated: the claim names no phase the timing evidence could test."
+    targets = [by_id[claim.request_id]] if claim.request_id in by_id else []
+    if claim.request_id and not targets:
+        return f"Cannot evaluate: no timeline for {claim.request_id} in this scope."
+    if not targets:
+        targets = list(by_id.values())
+    parts = []
+    for t in targets:
+        p = t.phases[claim.asserted_phase]
+        if p.status != "observed":
+            parts.append(f"{t.request_id}: cannot evaluate, {p.phase} is {p.status}")
+        elif p.slow:
+            parts.append(f"{t.request_id}: consistent, {p.phase} observed {p.duration_ms:.0f} ms")
+        else:
+            where = f"; observed delay is in {t.delay_phase}" if t.delay_phase else ""
+            parts.append(f"{t.request_id}: NOT supported, {p.phase} observed "
+                         f"{p.duration_ms:.0f} ms (under {p.threshold_ms:.0f} ms){where}")
+    return ("; ".join(parts) + ". Timing consistency does not establish cause.")
+
+
+__all__ = ["analyse", "measure_phase", "assess_claim", "DEFAULT_THRESHOLDS_MS", "format_us"]

@@ -1,0 +1,15 @@
+# Branch egress proxy. TCP events carry only conn_id; app events carry request_id + conn_id,
+# which binds each connection to exactly one request. Out of order on purpose.
+{"event_id":"px-08","ts":"2026-12-10T09:01:03.255Z","branch":"branch-north","service":"payments-api","request_id":"req-002","conn_id":"c-102","host":"payments.branch-north.internal","phase":"app","edge":"end","detail":"HTTP 200"}
+{"event_id":"px-01","ts":"2026-12-10T09:00:02.150Z","branch":"branch-north","service":"payments-api","conn_id":"c-101","host":"payments.branch-north.internal","phase":"tcp","edge":"start","detail":"SYN 10.20.0.15:443"}
+{"event_id":"px-02","ts":"2026-12-10T09:00:02.182Z","branch":"branch-north","service":"payments-api","conn_id":"c-101","host":"payments.branch-north.internal","phase":"tcp","edge":"end","detail":"ESTABLISHED"}
+{"event_id":"px-03","ts":"2026-12-10T09:00:02.190Z","branch":"branch-north","service":"payments-api","request_id":"req-001","conn_id":"c-101","host":"payments.branch-north.internal","phase":"app","edge":"start","detail":"POST /v1/charge"}
+{"event_id":"px-04","ts":"2026-12-10T09:00:02.420Z","branch":"branch-north","service":"payments-api","request_id":"req-001","conn_id":"c-101","host":"payments.branch-north.internal","phase":"app","edge":"end","detail":"HTTP 200"}
+{"event_id":"px-06","ts":"2026-12-10T09:01:00.051Z","branch":"branch-north","service":"payments-api","conn_id":"c-102","host":"payments.branch-north.internal","phase":"tcp","edge":"end","detail":"ESTABLISHED"}
+{"event_id":"px-05","ts":"2026-12-10T09:01:00.020Z","branch":"branch-north","service":"payments-api","conn_id":"c-102","host":"payments.branch-north.internal","phase":"tcp","edge":"start","detail":"SYN 10.20.0.15:443"}
+{"event_id":"px-07","ts":"2026-12-10T09:01:00.055Z","branch":"branch-north","service":"payments-api","request_id":"req-002","conn_id":"c-102","host":"payments.branch-north.internal","phase":"app","edge":"start","detail":"POST /v1/charge"}
+{"event_id":"px-12","ts":"2026-12-10T09:02:00.310Z","branch":"branch-north","service":"payments-api","request_id":"req-003","conn_id":"c-103","host":"payments.branch-north.internal","phase":"app","edge":"end","detail":"HTTP 200"}
+{"event_id":"px-09","ts":"2026-12-10T09:02:00.030Z","branch":"branch-north","service":"payments-api","conn_id":"c-103","host":"payments.branch-north.internal","phase":"tcp","edge":"start","detail":"SYN 10.20.0.15:443"}
+{"event_id":"px-10","ts":"2026-12-10T09:02:00.062Z","branch":"branch-north","service":"payments-api","conn_id":"c-103","host":"payments.branch-north.internal","phase":"tcp","edge":"end","detail":"ESTABLISHED"}
+{"event_id":"px-11","ts":"2026-12-10T09:02:00.065Z","branch":"branch-north","service":"payments-api","request_id":"req-003","conn_id":"c-103","host":"payments.branch-north.internal","phase":"app","edge":"start","detail":"POST /v1/charge"}
+{"event_id":"px-90","ts":"2026-12-10T09:01:10.000Z","branch":"branch-south","service":"payments-api","request_id":"req-900","conn_id":"c-900","host":"payments.branch-south.internal","phase":"app","edge":"start","detail":"other branch: must not appear in branch-north results"}
