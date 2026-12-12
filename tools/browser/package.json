@@ -1,0 +1,8 @@
+{
+  "name": "nir-browser-lab",
+  "private": true,
+  "description": "Pinned Playwright used only to record a real Chrome HAR in the isolated lab (lab/run_browser_capture.sh).",
+  "dependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

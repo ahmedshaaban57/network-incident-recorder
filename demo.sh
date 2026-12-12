@@ -81,6 +81,16 @@ step python3 tools/compare_zeek.py examples/zeek-comparison.md
 step cat examples/zeek-comparison.md
 
 echo
+echo "=== 3c. Real Chrome 158 HAR (Playwright 1.66.0 recordHar) + packet capture of the same page loads ==="
+step python3 -m nir convert har evidence/lab-browser/chrome.har --branch lab-browser --service lab-web --out build/browser-har.jsonl
+if command -v tshark >/dev/null 2>&1; then
+  step python3 -m nir convert pcap evidence/lab-browser/browser.pcap --branch lab-browser --service lab-web --out build/browser-pcap.jsonl
+fi
+step $NIR import build/browser-*.jsonl
+step $NIR summary --branch lab-browser --service lab-web
+step $NIR timeline --branch lab-browser --service lab-web
+
+echo
 echo "=== 4. Tests ==="
 step python3 -m unittest discover -s tests
 

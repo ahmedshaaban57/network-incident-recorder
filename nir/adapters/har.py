@@ -11,6 +11,17 @@ mitmproxy (creator.name == "mitmproxy"), from REA finding M1 on mitmproxy 12.3.1
   * `wait` starts when the proxy received the client request, before the upstream connect,
     so it overlaps `connect`. Phases are laid out as send, connect, (wait - connect), receive,
     and app = wait - connect. The entry's `time` (the plain sum) is not used.
+
+Browser-made HARs (log.browser present, or creator Playwright / WebInspector), from REA findings
+B1 and B2 on Playwright 1.66.0 recordHar with Chrome 158 (evidence/lab-browser/):
+  * B1: for a cleartext http:// URL the HAR still carries a positive `ssl` (about dns + connect)
+    and the entry `time` adds it again. The URL scheme decides: http:// means TLS is skipped and
+    `connect` is all TCP; `ssl` and `time` are ignored. In any HAR, an `ssl` larger than
+    `connect` breaks HAR 1.2 (ssl is part of connect), so neither TCP nor TLS is emitted.
+  * B2: `dns` / `connect` = -1 does not prove a reused connection. Chrome had resolved the name
+    and opened a new TCP connection just before startedDateTime (seen on the wire). For browser
+    HARs a -1 therefore emits nothing: the phase stays `unknown` unless another source (a pcap)
+    measured it.
 """
 from __future__ import annotations
 
@@ -40,6 +51,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
     creator = log.get("creator", {})
     producer = str(creator.get("name", "unknown"))
     mitm = producer.lower() == "mitmproxy"
+    browser_made = "browser" in log or producer.lower() in ("playwright", "webinspector")
     name = os.path.basename(path)
     events = []
     for i, entry in enumerate(log.get("entries", [])):
@@ -95,17 +107,33 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                 ev(at + receive, "transfer", "end", f"timings.receive={t.get('receive')}")
             continue
         at = blocked if blocked is not None and blocked > 0 else Decimal(0)
+        cleartext = url.lower().startswith("http://")
         if dns is not None:
             if dns < 0:
-                ev(at, "dns", "skipped", "timings.dns=-1 (not applicable)")
+                if browser_made:
+                    pass  # B2: not proof of reuse; leave unknown
+                else:
+                    ev(at, "dns", "skipped", "timings.dns=-1 (not applicable)")
             else:
                 ev(at, "dns", "start", "timings.dns start")
                 ev(at + dns, "dns", "end", f"timings.dns={t['dns']}")
                 at += dns
         if connect is not None:
             if connect < 0:
-                ev(at, "tcp", "skipped", "timings.connect=-1: connection reused")
-                ev(at, "tls", "skipped", "timings.connect=-1: connection reused")
+                if browser_made:
+                    if cleartext:
+                        ev(at, "tls", "skipped", "cleartext http:// URL")
+                else:
+                    ev(at, "tcp", "skipped", "timings.connect=-1: connection reused")
+                    ev(at, "tls", "skipped", "timings.connect=-1: connection reused")
+            elif cleartext:
+                ev(at, "tcp", "start", "timings.connect start")
+                ev(at + connect, "tcp", "end", f"timings.connect={t['connect']} (cleartext: all TCP"
+                   + (f"; timings.ssl={t['ssl']} ignored, finding B1)" if ssl is not None and ssl >= 0 else ")"))
+                at += connect
+                ev(at, "tls", "skipped", "cleartext http:// URL")
+            elif ssl is not None and ssl > connect:
+                at += connect  # B1: inconsistent; TCP and TLS stay unknown
             else:
                 tls = ssl if ssl is not None and ssl >= 0 else None
                 tcp_ms = connect - (tls or 0)

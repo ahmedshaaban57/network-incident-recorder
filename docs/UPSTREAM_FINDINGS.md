@@ -36,6 +36,11 @@ opened in this folder.
 | 16 | `inspect_elf_dependencies` | Zeek 9.0.2 binary (sha256 `f0069e0b…`) | `16-inspect_elf_dependencies-zeek.json` |
 | 17 | `search_guidance` (read-only) | `"zeek"` | `17-search_guidance-zeek.json`: `no_matches` (REA has no Zeek-specific tool; the generic runtime and pcap tools were used) |
 | 18 | `inspect_packet_capture` (server payload segments) | same | `18-inspect_packet_capture-compare-server-payload.json` |
+| 19 | `capture_process_scenario` (runtime) | `lab/run_browser_capture.sh`: Chrome 158.0.8127.88 driven by Playwright 1.66.0 `recordHar`, plus tcpdump, in the isolated lab | `19-capture_process_scenario-chrome-har.json` (exit 0) |
+| 20 | `inspect_web_network_capture` | `evidence/lab-browser/chrome.har` | `20-inspect_web_network_capture-chrome-har.json` |
+| 21 | `inspect_packet_capture` (DNS) | `evidence/lab-browser/browser.pcap` | `21-inspect_packet_capture-browser-dns.json` |
+| 22 | `inspect_packet_capture` (SYN, HTTP, FIN) | same | `22-inspect_packet_capture-browser-tcp-http.json` |
+| 23 | `inspect_packet_capture` (request lines) | same | `23-inspect_packet_capture-browser-request-ids.json` |
 
 The first exploration ran on `rea-agents` 7.0.0, installed outside the project
 (`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
@@ -281,3 +286,50 @@ loopback traffic, HTTP/1.1 only, a single DNS server, and `-C` because loopback 
 With `LogAscii::use_json=T`, Zeek writes intervals such as `rtt` at full double precision
 (`0.8008530139923096`), while TSV writes microseconds (`0.800853`). nir stores microseconds, so both
 give the same events. `tests/test_zeek.py::Parsing` compares the two at 1 µs.
+
+## Browser HAR: Playwright 1.66.0 `recordHar` with Chrome 158 (findings B1-B4)
+
+Scenario: the same lab (800 ms DNS, 1500 ms app, lost first DNS query, two pages on one host),
+loaded as five page navigations with `X-Request-ID` set through `setExtraHTTPHeaders`. REA call
+19 ran it (exit 0); call 20 decoded the HAR; calls 21-23 are REA's TShark view of the capture
+taken at the same time. Limits: one headless Chrome build on Linux, HTTP/1.1 cleartext on
+loopback, Playwright's HAR writer only (Chrome DevTools "Save as HAR" and Firefox were not run).
+
+### B1: `ssl` on a cleartext URL, and `time` counts it twice
+
+* **Observed (REA call 20):** entry 0 (`http://slow-dns-chrome.lab.test:8080/`) has
+  `dns 796.014`, `connect 0.693`, `ssl 797.708`, `time 1598.89`. HAR 1.2 says ssl is part of
+  connect, so ssl > connect is impossible. The wire (calls 21, 22) shows no TLS (the HTTP request
+  follows the handshake directly, frame 8) and 805 ms from the first query to the response.
+* **Decision:** the URL scheme decides. `http://` means `tls` skipped and `connect` is all TCP;
+  `ssl` and `time` are not used. In any HAR, ssl > connect leaves TCP and TLS unknown.
+* **Test:** `test_browser.py::B1CleartextSsl` (3 tests).
+
+### B2: `dns`/`connect` = -1 does not mean the connection was reused
+
+* **Observed:** entry 1 (`app-chrome`) has `dns -1`, `connect -1`. On the wire, Chrome sent the
+  A query (frame 17) and opened a **new** TCP connection (frame 20, stream 1) about 1 ms before the
+  entry's `startedDateTime`. Every page in the run used a new connection (streams 0-4).
+* **Decision:** for browser-made HARs a -1 emits nothing, so the phase is `unknown` (never
+  `skipped`) unless another source measured it. With the pcap, nir measures DNS 0.6 ms and TCP
+  0.2 ms for that request. mitmproxy keeps its M1 rule, which was verified separately.
+* **Test:** `B2MinusOneIsNotReuse` (3 tests).
+
+### B3: the request id header also goes on `/favicon.ico`, which the HAR leaves out
+
+* **Observed (REA call 23):** each page's `X-Request-ID` is also on the page's favicon request on
+  the same connection (10 requests on the wire). The HAR has only 5 entries (call 20,
+  `total_records 5`).
+* **Decision:** the pcap importer keeps the id on the earliest exchange that carries it. Later ones
+  become `<id>~2`, `~3`, ... with a correlation note naming the first frame. Before this, the
+  favicon was merged into the page's request, and its TCP phase became `ambiguous`.
+* **Test:** `B3RepeatedRequestId` (2 tests).
+
+### B4: Chrome's resolver also retries with a new id
+
+* **Observed (REA call 21):** for `drop-first-chrome` the first A query (frame 36, id 0x8d2f) gets
+  no answer, and the retry (frame 41, id 0xe8be) is not flagged as a retransmission.
+  `dns.time = 0.000469`. Chrome also sends an HTTPS-record query (type 65) beside each A query.
+* **Decision:** no new rule. The T3 chaining already measures 1011 ms, which agrees with the
+  HAR's `dns 1009.152`.
+* **Test:** `B4ChromeDnsRetry`.

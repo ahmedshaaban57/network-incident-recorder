@@ -1,7 +1,7 @@
 # PROGRESS
 
-Status: DONE for development milestones; backup/handoff in progress (2026-12-12 ~14:45Z)
-Heartbeat: 2026-12-12T14:45:00Z
+Status: DONE through milestone 9 (browser HAR, 2026-12-12 ~20:00Z); GitHub push pending (owned by the backup thread)
+Heartbeat: 2026-12-12T20:00:00Z
 Start here: CLOUD_HANDOFF.md, then PROJECT_STATUS.md and REMAINING_TASKS.md.
 Resume rule: the overnight one-time resume tasks (04:00Z) are past. Nothing is scheduled.
 Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Remote (once pushed): private GitHub ahmedshaaban57/network-incident-recorder, branches master + cloud-dev. Working copy during the night: /home/user/nir (synced after each milestone).
@@ -48,7 +48,14 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
 
 8. (2026-12-12 ~19:40Z) Fixed the audit's Unicode bug: nir/cli.py writes files and stdout/stderr as UTF-8 (surrogateescape for undecodable argv); curl/blackbox sidecar JSON read as UTF-8 (blackbox no longer leaks a file handle). Regression tests tests/test_unicode.py reproduce the crash under LC_ALL=C, PYTHONUTF8=0 (failed before, pass after). `sh demo.sh` rc=0; 79 ran, 79 OK. Not run on Windows.
 
+9. (2026-12-12 ~19:40-20:00Z) Browser HAR milestone:
+   - Lab: lab/run_browser_capture.sh (+ browser_inner.sh, chrome_har.mjs): Chrome 158.0.8127.88 driven by Playwright 1.66.0 recordHar (pinned project-locally in tools/browser/package.json; `(cd tools/browser && npm ci)`), with tcpdump, in the isolated namespace. Evidence: evidence/lab-browser/{chrome.har,browser.pcap,chrome-steps.json}.
+   - REA calls 19-23: 19 capture_process_scenario of the lab run (exit 0), 20 inspect_web_network_capture on chrome.har, 21-23 inspect_packet_capture on browser.pcap. Repeat: tools/rea_evidence.sh (RERUN_BROWSER=1 re-records).
+   - Findings B1-B4 in docs/UPSTREAM_FINDINGS.md: B1 ssl>0 on http:// and `time` double counts (1599 ms vs ~805 ms); B2 dns/connect=-1 although a new lookup + connection happened just before startedDateTime; B3 X-Request-ID repeated on /favicon.ico, which the HAR omits; B4 Chrome DNS retry with a new id (covered by T3 chaining).
+   - Fixes: nir/adapters/har.py (browser-made rules), nir/adapters/pcap.py (repeated id => `<id>~n`). tests/test_browser.py (9 tests; 4 failed and 1 errored before the fix). demo.sh section 3c.
+   - Final: `sh demo.sh` rc=0; tests 88 ran, 88 OK. Not run on Windows; Firefox and DevTools "Save as HAR" not tested.
+
 ## Possible next work (not started)
 - OpenTelemetry span importer.
-- REA check of a browser-generated HAR (Chrome/Firefox).
+- Firefox / Chrome DevTools HAR export (only Playwright's writer is verified).
 - Zeek on a live interface during a fresh lab run (`--record`), and TLS (ssl.log) timing.

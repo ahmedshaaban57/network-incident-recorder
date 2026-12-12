@@ -12,6 +12,7 @@ Correlation:
   * request_id comes from a single, unambiguous X-Request-ID header. Several distinct values
     (curl applies every -H to every URL: finding C2) do not pick one; the request is then
     named by its position on its TCP stream and the ambiguity is recorded in `correlation`.
+    The same value on several exchanges (finding B3) keeps the id on the earliest one only.
   * TCP and HTTP evidence is joined exactly, by TCP stream.
   * DNS has no identifier on the wire. A lookup is joined to a request only when its name
     equals the Host header and it is the only lookup of that name between the previous
@@ -147,6 +148,21 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None) -> 
 
     used_tx = set()
     last_conn_to_host: dict[str, float] = {}
+    # The same X-Request-ID on several exchanges (a browser adds extra headers to every request
+    # of the page, e.g. its /favicon.ico: finding B3) must not merge them into one request. The
+    # earliest exchange keeps the id; later ones become "<id>~<n>" with a correlation note.
+    id_seen: dict = {}
+    repeat_name: dict = {}
+    for sid in streams:
+        for reqn in streams[sid]["requests"]:
+            lines = by_frame[reqn].get("http.request.line") or []
+            vals = {l.split(":", 1)[1].strip() for l in lines if l.lower().startswith("x-request-id:")}
+            if len(vals) == 1:
+                id_seen.setdefault(vals.pop(), []).append(reqn)
+    for rid0, frames in id_seen.items():
+        frames.sort()
+        for n, reqn in enumerate(frames[1:], start=2):
+            repeat_name[reqn] = (f"{rid0}~{n}", frames[0])
     for sid in sorted(streams, key=lambda s: (streams[s]["syn"] or streams[s]["requests"][0]
                                               if streams[s]["requests"] or streams[s]["syn"] else 0)):
         st = streams[sid]
@@ -161,7 +177,11 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None) -> 
             ids = sorted({l.split(":", 1)[1].strip() for l in lines
                           if l.lower().startswith("x-request-id:")})
             corr = None
-            if len(ids) == 1:
+            if len(ids) == 1 and reqn in repeat_name:
+                rid, first = repeat_name[reqn]
+                corr = (f"X-Request-ID {ids[0]} also on the earlier request in frame {first}; this "
+                        f"exchange (GET {req.get('http.request.uri')}) is listed separately")
+            elif len(ids) == 1:
                 rid = ids[0]
             else:
                 rid = f"{cap}:tcp{sid}#{i + 1}"

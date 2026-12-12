@@ -34,7 +34,7 @@ upstream tools do better). Research and license notes: [`RESEARCH.md`](RESEARCH.
 python3 -m nir convert pcap  branch-north.pcap --branch branch-north --service payments-api --out pcap.jsonl
 python3 -m nir convert curl  probe.json        --branch branch-north --service payments-api \
         --started-at 2026-12-10T09:00:00Z --request-id req-001 --out curl.jsonl
-python3 -m nir convert har      mitmproxy.har  --branch ... --service ... --out har.jsonl   # mitmproxy/browser HAR
+python3 -m nir convert har      mitmproxy.har  --branch ... --service ... --out har.jsonl   # mitmproxy or browser HAR (Playwright/Chrome checked)
 python3 -m nir convert k6       k6-out.json    --branch ... --service ... --out k6.jsonl    # k6 --out json
 python3 -m nir convert blackbox probe.prom     --branch ... --service ... --out bbe.jsonl   # blackbox_exporter /probe
 python3 -m nir convert zeek     zeek-logs/     --branch ... --service ... --out zeek.jsonl  # dir with conn/dns/http.log (TSV or JSON)

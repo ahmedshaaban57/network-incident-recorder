@@ -34,6 +34,11 @@ on its own terms.
 | Zeek: empty NOERROR answer (rtt unset, rejected=T) timed from conn.log; unknown without it | **REA Z3** | `13-*`, `14-*` | `test_zeek.py::Z3EmptyAnswer` (3 tests) |
 | Zeek: conn.log duration never used as request time | **REA Z5** | `13-*`, `15-*` | `test_zeek.py::Z5ConnDurationIsNotRequestTime` |
 | Optional Zeek site policy (X-Request-ID, reply times) | Own design, checked against REA call 18 | `lab/zeek/nir-request-id.zeek`, `18-*` | `test_site_policy_reply_times_are_first_and_last_response_frames` |
+| Browser HAR (Playwright/Chrome): http:// => tls skipped and ssl/time ignored; ssl > connect => tcp/tls unknown | **REA B1** (calls 19, 20, 22) | `evidence/lab-browser/` | `test_browser.py::B1CleartextSsl` (3 tests) |
+| Browser HAR: dns/connect = -1 => unknown, not skipped | **REA B2** (calls 20-22) | same | `B2MinusOneIsNotReuse` (3 tests) |
+| pcap: repeated X-Request-ID (favicon) => `<id>~n`, not merged | **REA B3** (call 23) | same | `B3RepeatedRequestId` (2 tests) |
+| Chrome DNS retry with new id covered by T3 chaining | **REA B4** (call 21) | same | `B4ChromeDnsRetry` |
+| Browser capture lab (`lab/run_browser_capture.sh`, pinned `tools/browser`) | Own tooling to produce upstream evidence | - | REA call 19 |
 | Zeek comparison report generator | Own tooling | - | `tools/compare_zeek.py` -> `examples/zeek-comparison.md` |
 | Side-by-side comparison report generator | Own tooling | - | `tools/compare_upstream.py` -> `examples/upstream-comparison.md` |
 | Local web viewer with waterfalls (stdlib, 127.0.0.1, CSP, escaped) | Own design | - | `test_web.py` (4 tests) |
