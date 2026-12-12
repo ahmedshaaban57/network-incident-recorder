@@ -87,10 +87,11 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
             conn.execute(
                 "INSERT INTO events(source_id, line_no, raw, dedupe_key, content_hash, event_id,"
                 " ts, ts_us, branch, service, request_id, conn_id, host, phase, edge, detail,"
-                " out_of_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " observer, correlation, out_of_order) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (source_id, line_no, raw, key, chash, ev["event_id"], ev["ts"], ev["ts_us"],
                  ev["branch"], ev["service"], ev["request_id"], ev["conn_id"], ev["host"],
-                 ev["phase"], ev["edge"], ev["detail"], int(ooo)))
+                 ev["phase"], ev["edge"], ev["detail"], ev["observer"], ev["correlation"],
+                 int(ooo)))
             result.events += 1
             result.out_of_order += int(ooo)
     return result

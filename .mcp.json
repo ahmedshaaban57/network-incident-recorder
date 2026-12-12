@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rea": {
+      "command": "tools/rea/node_modules/.bin/rea",
+      "args": ["mcp"]
+    }
+  }
+}

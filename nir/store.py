@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS events (
     phase TEXT NOT NULL,
     edge TEXT NOT NULL,
     detail TEXT,
+    observer TEXT,
+    correlation TEXT,
     out_of_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS events_scope ON events(branch, service, ts_us);

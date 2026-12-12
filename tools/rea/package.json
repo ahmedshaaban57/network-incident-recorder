@@ -1,0 +1,9 @@
+{
+  "name": "nir-rea-tools",
+  "private": true,
+  "description": "Project-local, pinned REA (Reverse Engineer Anything) MCP server used to study upstream artifacts. Not part of the nir runtime.",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "rea-agents": "7.1.0"
+  }
+}

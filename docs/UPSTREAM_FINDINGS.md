@@ -1,27 +1,33 @@
 # Upstream findings (REA and non-REA)
 
 Every finding says which tool produced the evidence. **REA** means a real call to the REA MCP
-server (`rea-agents` 7.0.0, from github.com/morluto/rea commit
-`b4d749b0cfa03c13e2e5185b61874b5bc6d8d195`, MIT) made through `tools/rea_mcp.py`; the raw
-JSON-RPC transcripts are in `evidence/rea/`. **Non-REA** means the upstream program's own output
-or my reading of documentation.
+server, `rea-agents` **7.1.0** (MIT, github.com/morluto/rea, npm `latest` on 2026-12-12). It is
+installed project-locally in `tools/rea/`, pinned exactly in `tools/rea/package.json` and
+`package-lock.json`, and called through `tools/rea_mcp.py`. The raw JSON-RPC transcripts are in
+`evidence/rea-7.1.0/`. **Non-REA** means the upstream program's own output or my reading of
+documentation.
 
 ## How REA was reached
 
 The Claude cloud session that built this had no REA connector (no `rea` tools, `ListConnectors`
-empty). REA is a local stdio MCP server, so I installed `rea-agents@7.0.0` (the version pinned in
-the repo's `mcp.json`) under `/home/user/rea-runtime`, outside the project, and drove its real MCP
-server with a minimal JSON-RPC client. The repo's `.mcp.json` registers the same server for a
-local Claude Code session.
+empty). REA is a local stdio MCP server, so `tools/rea_mcp.py` launches
+`tools/rea/node_modules/.bin/rea mcp` and speaks MCP JSON-RPC to it. `tools/rea_evidence.sh`
+repeats every call. `.mcp.json` registers the same server for a local Claude Code session
+opened in this folder.
 
-| # | REA tool | input | result file |
+| # | REA tool | input | result file (`evidence/rea-7.1.0/`) |
 |---|---|---|---|
-| 0 | `tools/list` | none | `evidence/rea/00-tools-list.json` (274 tools) |
-| 1 | `inspect_pcap_client` (read-only check) | none | `01-inspect_pcap_client.json`: provider `pcap`, TShark 4.2.2 `verified` |
-| 2 | `inspect_pcap_capture` | `evidence/lab/capture.pcap` | `02-inspect_pcap_capture.json` |
-| 3 | `inspect_packet_capture` (DNS fields) | same | `03-inspect_packet_capture-dns.json` |
-| 4 | `inspect_packet_capture` (SYN + HTTP fields) | same | `04-inspect_packet_capture-tcp-http.json` |
-| 5 | `inspect_packet_capture` (TCP segments, stream 3) | same | `05-inspect_packet_capture-reuse-segments.json` |
+| 0 | `tools/list` | none | `00-tools-list.json`: server `rea` 7.1.0, 285 tools |
+| 1 | `search_guidance` (read-only) | `"pcap DNS retransmission"` | `01-search_guidance.json`: `no_matches` |
+| 2 | `search_guidance` (read-only) | `"packet capture"` | `02-...json`: 1 match, `SKILL.md` "Route the target first" |
+| 3 | `inspect_pcap_client` (read-only) | none | `03-...json`: provider `pcap`, TShark 4.2.2 `verified` |
+| 4 | `inspect_pcap_capture` | `evidence/lab/capture.pcap` | `04-inspect_pcap_capture.json` |
+| 5 | `inspect_packet_capture` (DNS fields) | same | `05-inspect_packet_capture-dns.json` |
+| 6 | `inspect_packet_capture` (SYN + HTTP fields) | same | `06-inspect_packet_capture-tcp-http.json` |
+| 7 | `inspect_packet_capture` (TCP segments, stream 3) | same | `07-inspect_packet_capture-reuse-segments.json` |
+
+The first exploration ran on `rea-agents` 7.0.0, installed outside the project
+(`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
 
 ## Artifacts studied
 
@@ -67,7 +73,7 @@ ours; the client behaviour (curl) and the dissection (TShark) are upstream.
 
 * **Question:** when curl reuses a connection for a second transfer, what happens on the wire,
   and what timings does curl report?
-* **REA tool and input:** `inspect_packet_capture`, filter `(tcp.flags.syn==1 && tcp.flags.ack==0) || http`.
+* **REA tool and input:** `inspect_packet_capture` (call 6), filter `(tcp.flags.syn==1 && tcp.flags.ack==0) || http`.
 * **Observed (direct, REA):** the second request (frame 55) uses `tcp.stream 3`, the same stream
   as the first (frame 49), and `http.prev_request_in=49`. There is no SYN or DNS query between the
   two requests. The only SYN for stream 3 is frame 46.

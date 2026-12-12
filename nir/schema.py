@@ -10,10 +10,13 @@ import json
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
-PHASES = ("dns", "tcp", "app")
-EDGES = ("start", "end")
+PHASES = ("dns", "tcp", "tls", "app", "transfer")
+# Core phases must be evidenced for every request; missing evidence makes them "unknown".
+# Optional phases (tls, transfer) without any evidence are simply "not recorded".
+CORE_PHASES = ("dns", "tcp", "app")
+EDGES = ("start", "end", "skipped")
 REQUIRED = ("ts", "branch", "service", "phase", "edge")
-OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail")
+OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
 
@@ -59,7 +62,7 @@ def normalise_event(rec: dict) -> dict:
     for key in REQUIRED:
         if key != "ts":
             _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host"):
+    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation"):
         _check_str(rec, key, False)
     if rec["phase"] not in PHASES:
         raise SchemaError(f"phase must be one of {PHASES}, got {rec['phase']!r}")
