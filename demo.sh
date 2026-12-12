@@ -11,6 +11,7 @@ DB=demo.db
 NIR="python3 -m nir --db $DB"
 LAB=fixtures/lab-capture
 rm -f "$DB"
+rm -rf build   # section 2 imports build/*.jsonl, so stale files from an earlier run must go
 step() { echo; echo "\$ $*"; "$@"; }
 
 if [ "$1" = "--record" ]; then

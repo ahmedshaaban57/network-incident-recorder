@@ -1308,32 +1308,32 @@ ResourceWarning: Enable tracemalloc to get the object allocation traceback
 ...../home/user/nir/tests/test_compare.py:75: ResourceWarning: unclosed file <_io.TextIOWrapper name='/home/user/nir/evidence/compare/k6-timings.jsonl' mode='r' encoding='utf-8'>
   for l in open(os.path.join(CMP, "k6-timings.jsonl"))}
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-............................................/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5e200>
+............................................/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f7212200>
   def readinto(self, b):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5e7a0>
+/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f72127a0>
   def readinto(self, b):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5ea70>
+/usr/local/lib/python3.13/socket.py:710: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f7212a70>
   def readinto(self, b):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-..../home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bef6f010>
+..../home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f751f010>
   for k, v in layers.items():
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5ea70>
+/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f7212a70>
   for k, v in layers.items():
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5e980>
+/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f7212980>
   for k, v in layers.items():
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5e890>
+/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f72127a0>
   for k, v in layers.items():
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fc7bec5e7a0>
+/home/user/nir/nir/adapters/pcap.py:65: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f45f72124d0>
   for k, v in layers.items():
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
 .......................
 ----------------------------------------------------------------------
-Ran 77 tests in 2.415s
+Ran 77 tests in 2.229s
 
 OK
