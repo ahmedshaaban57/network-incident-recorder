@@ -1,78 +1,105 @@
 # nir: offline network incident recorder
 
-Answers the on-call question **"Where did the delay start?"** for one branch, service and
-time window. It imports event files, rebuilds each request's timeline, and reports observed
-durations for DNS resolution, TCP connection establishment and application response, with
-every number traceable to a `file:line` of evidence.
+Answers the on-call question **"Where did the delay start?"** for one branch, service and time
+window. It imports evidence (its own event files, packet captures, curl timing output), rebuilds
+each request's timeline, and reports observed durations for **DNS resolution, TCP connect, TLS,
+application response (time to first byte) and response transfer**. Every number traces back to
+a `file:line` of evidence, and through that to a pcap frame number where there is one.
 
-Python 3.10+ standard library only (SQLite via `sqlite3`). No capture privileges needed: it
-works on imported event files.
-
-> **"Branch" means a network branch**, i.e. the site or location where the events were
+> **"Branch" means a network branch**, i.e. the site or location where the evidence was
 > observed (e.g. `branch-north`), not a git branch.
 
-## Run the demo
+## Quick start
+
+Requirements: Python 3.10+ (standard library only). TShark 4.x is needed only for packet
+captures (`apt-get install tshark`). Node 22+ is needed only to re-run the REA analysis.
 
 ```sh
-./demo.sh
+./demo.sh            # fresh demo.db, both demo datasets, reports in examples/, 40 tests
+./demo.sh --serve    # same, then open http://127.0.0.1:8765/ for the web viewer
+./demo.sh --record   # records a NEW lab capture first (root + tcpdump + tshark)
 ```
 
-This creates a fresh `demo.db`, imports `fixtures/incident-2026-12-10/`, prints the timeline,
-writes [`examples/incident-report.md`](examples/incident-report.md) and runs the tests. The
-captured output is in [`examples/demo-output.txt`](examples/demo-output.txt).
+The captured output of `./demo.sh` is in [`examples/demo-output.txt`](examples/demo-output.txt).
+The generated reports are [`examples/incident-report.md`](examples/incident-report.md) and
+[`examples/lab-report.md`](examples/lab-report.md).
 
-## Commands
+## A realistic workflow
 
 ```sh
-python3 -m nir --db incidents.db import FILE.jsonl [...]
-python3 -m nir --db incidents.db timeline --branch B --service S \
-    [--since ISO] [--until ISO] [--threshold app=500] [--format text|json]
-python3 -m nir --db incidents.db report --branch B --service S [...] --out report.md
-python3 -m unittest discover -s tests
+# 1. Convert whatever evidence you have into the event schema (one JSONL file each)
+python3 -m nir convert pcap  branch-north.pcap --branch branch-north --service payments-api --out pcap.jsonl
+python3 -m nir convert curl  probe.json        --branch branch-north --service payments-api \
+        --started-at 2026-12-10T09:00:00Z --request-id req-001 --out curl.jsonl
+# 2. Import (idempotent; duplicates and bad lines are recorded, never silently dropped)
+python3 -m nir --db incidents.db import pcap.jsonl curl.jsonl app-events.jsonl claims.jsonl
+# 3. Ask the question
+python3 -m nir --db incidents.db timeline --branch branch-north --service payments-api \
+        --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z      # or --format json
+python3 -m nir --db incidents.db report   --branch branch-north --service payments-api --out report.md
+python3 -m nir --db incidents.db serve    # browse timelines and waterfalls locally
 ```
 
-Run commands from the repository root so the stored `file:line` references resolve.
+Run commands from the folder you imported from, so the stored `file:line` references resolve.
 
 ## What it guarantees
 
-* **Raw evidence kept.** Each event row stores the source path, line number and raw line.
-* **Ordering from timestamps.** Input order is irrelevant; out-of-order arrivals are counted.
-* **Duplicates never inflate.** Duplicates are set aside (by `event_id`, else by content) and listed.
-* **Missing means `unknown`.** A phase without both edges is reported as `unknown`, never estimated.
-* **No guessing on joins.** Records join only on `request_id`, or on a `conn_id` bound to exactly one
-  request. Everything else is listed under *Ambiguities* with candidate requests as a hint.
-* **Observation is not cause.** The report says where time was spent. Claims made during the
-  incident are stored separately and only checked for consistency with the timings.
+* **Raw evidence is kept.** Each stored event keeps its source path, line number and raw line.
+  Converted pcap events name their frame numbers and the capture's SHA-256.
+* **Ordering comes from timestamps.** Input order doesn't matter, and events that arrived out
+  of order are counted.
+* **Duplicates never inflate a duration.** They are set aside and listed, matched by
+  `event_id` or else by content. A retransmitted DNS query is a duplicate of the first query,
+  so the delay is measured from the query that was lost (see REA finding T1).
+* **Missing means `unknown`.** A core phase without both edges is `unknown`, never estimated.
+  A phase that provably didn't happen, such as TCP on a reused connection, is `skipped`.
+* **No guessing on joins.** Records join exactly on `request_id`, or on a connection bound to
+  one request. A DNS lookup seen only on the wire is joined by name and order **only** when
+  that is unambiguous, and it is marked `~` (inferred). Everything else is listed under
+  *Ambiguities*.
+* **Several sources are compared, not mixed.** Each source is measured on its own clock. When a
+  pcap and curl both saw a phase, the pcap value leads. A difference over max(5 ms, 10 %) is
+  flagged `!`, contradictions (observed vs skipped) become `ambiguous`, and the clock offset
+  between sources is reported.
+* **Observation is not cause.** Reports say where time was spent. Claims made during an incident
+  are stored separately and only checked for consistency with the timings.
 
-Schema, join rules and measurement rules: [`docs/SCHEMA.md`](docs/SCHEMA.md).
+Schema and rules: [`docs/SCHEMA.md`](docs/SCHEMA.md). Upstream behaviour that shaped these rules,
+verified with REA: [`docs/UPSTREAM_FINDINGS.md`](docs/UPSTREAM_FINDINGS.md).
 
-## Fixture
+## Demo datasets
 
-`fixtures/incident-2026-12-10/` has three requests to `payments-api` at `branch-north`:
+**`fixtures/incident-2026-12-10/`** is synthetic and hand-written. It has three requests to
+`payments-api` at `branch-north`: req-001 has slow DNS (2140 ms), req-002 a slow application
+(3200 ms), and req-003 lost its DNS start event, so its DNS is `unknown`. Lines are out of order,
+one event is duplicated, one resolver line has no identifiers (reported as ambiguous), one event
+belongs to another branch (excluded by scope), and there are two claims (one partly contradicted).
 
-| request | scenario | expected |
-|---|---|---|
-| req-001 | slow DNS | dns 2140 ms, delay starts in DNS |
-| req-002 | slow application | app 3200 ms, delay starts in application response |
-| req-003 | DNS start event lost | dns `unknown`, delay in DNS cannot be ruled out |
+**`fixtures/lab-capture/`** is a real recording. curl 8.5.0 talked to lab DNS and HTTP servers
+inside a private network namespace, and tcpdump recorded the traffic. It covers slow DNS, a slow
+application, a lost first DNS query (the resolver retransmits after 1 s), and a reused connection
+that shows the ~43 ms response-transfer stall. curl's own `--write-out` timings for the same
+requests are included, so both sources can be compared.
 
-Also included: lines out of timestamp order in every file, a duplicated DNS end event
-(`ct-002`), TCP events that only carry `conn_id` (joined through the proxy's binding), a
-resolver log line with no identifiers (reported as ambiguous, not joined), an event from
-another branch (excluded by scope), and two claims (one partly contradicted by the timings).
+## REA (Reverse Engineer Anything)
+
+REA 7.1.0 is pinned in `tools/rea/package.json`. Install it with `(cd tools/rea && npm ci)`.
+`tools/rea_mcp.py` is a minimal MCP stdio client, and `tools/rea_evidence.sh` repeats every REA
+call behind the findings, writing the raw transcripts to `evidence/rea-7.1.0/`. `.mcp.json`
+registers the same server for a Claude Code session opened in this folder.
 
 ## Layout
 
 ```
-nir/schema.py     schema v1 validation, timestamp parsing, dedupe keys
-nir/store.py      SQLite tables: sources, events, duplicates, rejects, claims
-nir/importer.py   JSONL importer
-nir/timeline.py   correlation, phase measurement, findings, claim checks
-nir/report.py     text / Markdown / JSON rendering
-nir/cli.py        command line
+nir/schema.py           schema v1.1 validation, timestamps, dedupe keys
+nir/store.py            SQLite tables: sources, events, duplicates, rejects, claims
+nir/importer.py         JSONL importer
+nir/timeline.py         correlation, per-source phase measurement, findings, claim checks
+nir/report.py           text / Markdown / JSON
+nir/web.py              local web viewer (stdlib http.server, no external assets)
+nir/adapters/pcap.py    pcap -> events via TShark (separate process)
+nir/adapters/curl.py    curl --write-out '%{json}' -> events
+lab/                    isolated capture lab (namespace, DNS + HTTP servers, tcpdump)
+tools/                  REA client, evidence script, sync script
+evidence/               REA transcripts and the capture REA analysed
 ```
-
-## Not in this slice
-
-Live packet capture, pcap/HAR/log-format adapters (write a converter to schema v1), TLS as a
-separate phase, baselines learned from history instead of fixed thresholds.

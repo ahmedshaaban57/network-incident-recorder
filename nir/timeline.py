@@ -129,6 +129,7 @@ class Analysis:
     rejects: list = field(default_factory=list)
     claims: list = field(default_factory=list)
     out_of_order: int = 0
+    clock_offsets: list = field(default_factory=list)
 
 
 def _evidence(row) -> Evidence:
@@ -321,8 +322,37 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
                         thresholds=thresholds, requests=requests, unjoined=unjoined)
     analysis.out_of_order = sum(e.out_of_order for t in requests for e in t.events) + \
         sum(u.evidence.out_of_order for u in unjoined)
+    analysis.clock_offsets = clock_offsets(requests)
     _load_audit(conn, analysis, lo, hi)
     return analysis
+
+
+def clock_offsets(requests: list) -> list:
+    """Estimate how far each source's clock is from the reference source's.
+
+    Uses edges both sources recorded for the same request (same phase and edge). Durations
+    are always computed within one source, so an offset never changes a duration; it only
+    tells the reader how far apart cross-source rows in a timeline may be.
+    """
+    pairs: dict[tuple, list] = {}
+    for t in requests:
+        by_key: dict[tuple, dict] = {}
+        for e in t.events:
+            if e.edge in ("start", "end"):
+                by_key.setdefault((e.phase, e.edge), {}).setdefault(e.observer, e.ts_us)
+        for obs_map in by_key.values():
+            if len(obs_map) < 2:
+                continue
+            ref = min(obs_map, key=_observer_rank)
+            for obs, us in obs_map.items():
+                if obs != ref:
+                    pairs.setdefault((obs, ref), []).append((us - obs_map[ref]) / 1000.0)
+    out = []
+    for (obs, ref), diffs in sorted(pairs.items()):
+        diffs.sort()
+        out.append({"observer": obs, "reference": ref, "samples": len(diffs),
+                    "median_ms": diffs[len(diffs) // 2], "min_ms": diffs[0], "max_ms": diffs[-1]})
+    return out
 
 
 def _load_audit(conn, analysis: Analysis, lo, hi) -> None:

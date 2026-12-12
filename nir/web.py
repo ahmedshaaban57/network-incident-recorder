@@ -1,0 +1,228 @@
+"""Local, offline web viewer: `python3 -m nir --db FILE serve` then open http://127.0.0.1:8765/
+
+Read-only. Binds to 127.0.0.1 by default and loads no external assets.
+"""
+from __future__ import annotations
+
+import html
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlencode, urlparse
+
+from . import report, store
+from .schema import PHASES
+from .timeline import PHASE_LABEL, SHORT_LABEL, analyse
+
+COLORS = {"dns": "#4c78a8", "tcp": "#59a14f", "tls": "#b07aa1", "app": "#e15759", "transfer": "#f28e2b"}
+
+CSS = """
+body{font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;color:#1d2330;background:#f6f7f9}
+header{background:#1d2330;color:#fff;padding:12px 24px}header h1{font-size:18px;margin:0}
+header p{margin:2px 0 0;color:#aeb6c4;font-size:13px}
+main{padding:16px 24px;max-width:1200px}
+form{display:flex;gap:8px;flex-wrap:wrap;align-items:end;background:#fff;padding:12px;border:1px solid #dde1e7;border-radius:6px}
+label{display:flex;flex-direction:column;font-size:12px;color:#555}
+input,select{font:inherit;padding:4px 6px;border:1px solid #c5cbd4;border-radius:4px}
+button{font:inherit;padding:5px 14px;border:0;border-radius:4px;background:#2f6fde;color:#fff;cursor:pointer}
+section{background:#fff;border:1px solid #dde1e7;border-radius:6px;padding:12px 16px;margin-top:14px}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:12px 0 4px}
+table{border-collapse:collapse;width:100%}td,th{padding:4px 8px;border-bottom:1px solid #eceef2;text-align:left;vertical-align:top}
+th{font-size:12px;color:#555;font-weight:600}
+.slow{color:#b3261e;font-weight:700}.unknown{color:#8a5a00;font-weight:600}.amb{color:#8a5a00}
+.muted{color:#6b7280}.tag{display:inline-block;padding:0 6px;border-radius:9px;background:#eef1f6;font-size:12px}
+.finding{margin:4px 0}.legend span{margin-right:12px;font-size:12px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
+code{font:12px ui-monospace,Menlo,Consolas,monospace;background:#f1f3f6;padding:0 3px;border-radius:3px}
+details summary{cursor:pointer;color:#2f6fde}
+"""
+
+
+def esc(x) -> str:
+    return html.escape("" if x is None else str(x))
+
+
+def _scopes(db: str) -> list:
+    conn = store.connect(db)
+    try:
+        return [tuple(r) for r in conn.execute(
+            "SELECT branch, service, COUNT(*), MIN(ts), MAX(ts) FROM events "
+            "GROUP BY branch, service ORDER BY branch, service")]
+    finally:
+        conn.close()
+
+
+def _waterfall(t) -> str:
+    """SVG waterfall: one row per (phase, source); unknown phases drawn as dashed outlines."""
+    rows = []
+    for p in PHASES:
+        ph = t.phases[p]
+        for r in [ph] + list(ph.others):
+            rows.append((p, r))
+    t0, t1 = t.first_us, max(t.last_us, t.first_us + 1)
+    width, left, rowh = 760, 170, 18
+    scale = (width - left - 60) / (t1 - t0)
+    out = [f'<svg width="{width}" height="{rowh * len(rows) + 24}" role="img" '
+           f'aria-label="waterfall for {esc(t.request_id)}" style="font:11px system-ui">']
+    for i, (p, r) in enumerate(rows):
+        y = 4 + i * rowh
+        src = r.observer if r.observer and r.observer != "default" else ""
+        out.append(f'<text x="0" y="{y + 12}" fill="#333">{esc(SHORT_LABEL[p])}'
+                   f'<tspan fill="#888"> {esc(src[:22])}</tspan></text>')
+        if r.status == "observed":
+            x = left + (r.start.ts_us - t0) * scale
+            w = max(2.0, (r.end.ts_us - r.start.ts_us) * scale)
+            out.append(f'<rect x="{x:.1f}" y="{y + 2}" width="{w:.1f}" height="{rowh - 6}" rx="2" '
+                       f'fill="{COLORS[p]}" opacity="{0.95 if r is t.phases[p] else 0.45}">'
+                       f'<title>{esc(PHASE_LABEL[p])}: {r.duration_ms:.1f} ms ({esc(src)})</title></rect>')
+            out.append(f'<text x="{x + w + 4:.1f}" y="{y + 12}" fill="{"#b3261e" if r.slow else "#333"}">'
+                       f'{r.duration_ms:.1f} ms</text>')
+        else:
+            label = {"not performed": "skipped", "not recorded": "not recorded"}.get(r.status, r.status)
+            if r.status in ("unknown", "ambiguous"):
+                out.append(f'<rect x="{left}" y="{y + 2}" width="{width - left - 60}" height="{rowh - 6}" '
+                           f'fill="none" stroke="#c98a00" stroke-dasharray="4 3"><title>{esc(r.reason)}</title></rect>')
+            out.append(f'<text x="{left + 6}" y="{y + 12}" fill="#8a5a00">{esc(label)}'
+                       f'<tspan fill="#888"> {esc((r.reason or "")[:80])}</tspan></text>')
+    out.append(f'<text x="{left}" y="{rowh * len(rows) + 20}" fill="#888">0 ms</text>')
+    out.append(f'<text x="{width - 60}" y="{rowh * len(rows) + 20}" fill="#888" text-anchor="end">'
+               f'{(t1 - t0) / 1000:.0f} ms</text></svg>')
+    return "".join(out)
+
+
+def page_index(db: str, q: dict) -> str:
+    scopes = _scopes(db)
+    branch = q.get("branch") or (scopes[0][0] if scopes else "")
+    service = q.get("service") or (scopes[0][1] if scopes else "")
+    since, until = q.get("since", ""), q.get("until", "")
+    opts = "".join(
+        f'<option value="{esc(b)}|{esc(s)}" {"selected" if (b, s) == (branch, service) else ""}>'
+        f'{esc(b)} / {esc(s)} ({n} events, {esc(lo[:19])} .. {esc(hi[:19])})</option>'
+        for b, s, n, lo, hi in scopes)
+    body = [f"""<form method="get" action="/" onsubmit="var v=this.scope.value.split('|');
+      this.branch.value=v[0];this.service.value=v[1];">
+      <label>Branch / service<select name="scope">{opts}</select></label>
+      <input type="hidden" name="branch"><input type="hidden" name="service">
+      <label>Since (ISO, with zone)<input name="since" value="{esc(since)}" placeholder="2026-12-10T08:55:00Z"></label>
+      <label>Until<input name="until" value="{esc(until)}" placeholder="2026-12-10T09:10:00Z"></label>
+      <button>Show timeline</button></form>"""]
+    if not scopes:
+        body.append("<section>No events imported yet. Run <code>python3 -m nir --db FILE import ...</code>.</section>")
+        return _wrap("".join(body))
+    try:
+        a = analyse(store.connect(db), branch, service, since or None, until or None)
+    except ValueError as exc:
+        body.append(f"<section class='amb'>Bad input: {esc(exc)}</section>")
+        return _wrap("".join(body))
+    qs = urlencode({k: v for k, v in (("branch", branch), ("service", service), ("since", since),
+                                     ("until", until)) if v})
+    body.append(_analysis_html(a, qs))
+    return _wrap("".join(body))
+
+
+def _analysis_html(a, qs: str) -> str:
+    h = ["<section><h2>Where did the delay start?</h2>"]
+    if not a.requests:
+        h.append("<p class='muted'>No requests in this scope.</p>")
+    for t in a.requests:
+        h.append(f"<p class='finding'><b>{esc(t.request_id)}</b>: {esc(t.finding)}</p>")
+    h.append(f"<p class='muted'>Observed durations only; no root cause is claimed. "
+             f"<a href='/report.md?{qs}'>Markdown report</a> · <a href='/api/timeline?{qs}'>JSON</a></p></section>")
+    h.append("<section><h2>Phase durations</h2><table><tr><th>request</th>"
+             + "".join(f"<th>{esc(SHORT_LABEL[p])}</th>" for p in PHASES) + "<th>delay starts in</th></tr>")
+    for t in a.requests:
+        cells = []
+        for p in PHASES:
+            ph = t.phases[p]
+            cls = "slow" if ph.slow else ("unknown" if ph.status in ("unknown", "ambiguous") else "")
+            tip = ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
+            cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(ph.display())}</td>")
+        h.append(f"<tr><td>{esc(t.request_id)}</td>{''.join(cells)}"
+                 f"<td>{esc(PHASE_LABEL[t.delay_phase]) if t.delay_phase else '<span class=muted>none observed</span>'}</td></tr>")
+    h.append("</table><p class='legend muted'>" + "".join(
+        f"<span><i class='sw' style='background:{COLORS[p]}'></i>{esc(PHASE_LABEL[p])} &gt; {a.thresholds[p]:.0f} ms</span>"
+        for p in PHASES) + "<br>~ joined by inference · ! sources disagree · skipped = phase did not happen · "
+        "- = no source records it · unknown = evidence missing (never estimated)</p></section>")
+    for t in a.requests:
+        h.append(f"<section><h2>{esc(t.request_id)}</h2>{_waterfall(t)}"
+                 f"<details><summary>{len(t.events)} evidence rows</summary><table>"
+                 "<tr><th>offset</th><th>timestamp</th><th>event</th><th>source</th><th>joined via</th><th>detail</th></tr>")
+        for e in t.events:
+            off = (e.ts_us - t.first_us) / 1000
+            h.append(f"<tr><td>+{off:.1f} ms</td><td><code>{esc(e.ts)}</code></td><td>{esc(e.phase)} {esc(e.edge)}</td>"
+                     f"<td><code>{esc(e.source)}</code> <span class='tag'>{esc(e.observer)}</span>"
+                     f"{' <span class=amb>out of order</span>' if e.out_of_order else ''}</td>"
+                     f"<td>{esc(e.join_key)}{'<br><span class=muted>' + esc(e.correlation) + '</span>' if e.correlation else ''}</td>"
+                     f"<td>{esc(e.detail)}</td></tr>")
+        h.append("</table></details></section>")
+    h.append("<section><h2>Ambiguities and data quality</h2><ul>")
+    for u in a.unjoined:
+        h.append(f"<li><b>Not joined</b>: <code>{esc(u.evidence.source)}</code> {esc(u.evidence.phase)} "
+                 f"{esc(u.evidence.edge)} at {esc(u.evidence.ts)}: {esc(u.reason)}. Candidates (hint only): "
+                 f"{esc(', '.join(u.candidates) or 'none')}</li>")
+    for d in a.duplicates:
+        h.append(f"<li>Duplicate ignored: <code>{esc(d['source'])}</code> repeats <code>{esc(d['kept'])}</code>"
+                 f"{' — ' + esc(d['detail']) if d.get('detail') else ''}</li>")
+    for c in a.clock_offsets:
+        h.append(f"<li>Clock offset: {esc(c['observer'])} is {c['median_ms']:+.1f} ms vs {esc(c['reference'])} "
+                 f"({c['samples']} shared edges). Durations are unaffected.</li>")
+    h.append(f"<li>Events that arrived out of order: {a.out_of_order}</li>"
+             f"<li>Rejected lines: {len(a.rejects)}</li></ul></section>")
+    if a.claims:
+        h.append("<section><h2>Claims (not evidence)</h2><ul>")
+        for c in a.claims:
+            h.append(f"<li><b>{esc(c.author)}</b> at {esc(c.ts)}: “{esc(c.text)}”<br>"
+                     f"<span class='muted'>{esc(c.assessment)}</span></li>")
+        h.append("</ul></section>")
+    return "".join(h)
+
+
+def _wrap(body: str) -> str:
+    return (f"<!doctype html><html lang='en'><meta charset='utf-8'><title>Network incident recorder</title>"
+            f"<style>{CSS}</style><header><h1>Network incident recorder</h1>"
+            f"<p>Where did the delay start? Offline, evidence-first timelines.</p></header><main>{body}</main></html>")
+
+
+def make_handler(db: str):
+    class Handler(BaseHTTPRequestHandler):
+        def _send(self, code, ctype, body: str):
+            data = body.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                             "script-src 'unsafe-inline'; form-action 'self'")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            try:
+                if u.path == "/":
+                    return self._send(200, "text/html; charset=utf-8", page_index(db, q))
+                if u.path in ("/api/timeline", "/report.md"):
+                    if not q.get("branch") or not q.get("service"):
+                        return self._send(400, "text/plain", "branch and service are required\n")
+                    a = analyse(store.connect(db), q["branch"], q["service"], q.get("since"), q.get("until"))
+                    if u.path == "/api/timeline":
+                        return self._send(200, "application/json", report.render_json(a))
+                    return self._send(200, "text/markdown; charset=utf-8", report.render_markdown(a))
+                if u.path == "/healthz":
+                    return self._send(200, "application/json", json.dumps({"ok": True}))
+                return self._send(404, "text/plain", "not found\n")
+            except ValueError as exc:
+                return self._send(400, "text/plain", f"bad request: {exc}\n")
+
+        def log_message(self, *args):
+            pass
+
+    return Handler
+
+
+def serve(db: str, host: str = "127.0.0.1", port: int = 8765) -> None:
+    srv = ThreadingHTTPServer((host, port), make_handler(db))
+    print(f"nir viewer on http://{host}:{port}/  (database {db}; Ctrl-C to stop)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass

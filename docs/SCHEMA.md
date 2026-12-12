@@ -1,4 +1,4 @@
-# Event schema v1
+# Event schema v1.1
 
 Input files are **JSON Lines** (`.jsonl`): one JSON object per line. Blank lines and lines
 starting with `#` are ignored. Every other line is either imported or recorded as a reject
@@ -11,13 +11,15 @@ with its reason; nothing is dropped silently.
 | `ts` | yes | ISO-8601 string **with timezone** (`Z` or `+hh:mm`) | when the edge was observed. Timestamps without a timezone are rejected, never guessed. Stored to microseconds. |
 | `branch` | yes | string | network branch, i.e. the site/location the observation came from (e.g. `branch-north`). Not a git branch. |
 | `service` | yes | string | logical service being called (e.g. `payments-api`) |
-| `phase` | yes | `dns` \| `tcp` \| `app` | DNS resolution, TCP connection establishment, application response (request sent to response received) |
-| `edge` | yes | `start` \| `end` | which end of the phase this record marks |
+| `phase` | yes | `dns` \| `tcp` \| `tls` \| `app` \| `transfer` | DNS resolution; TCP connect (SYN to SYN-ACK); TLS handshake; application response = request sent to **first** response byte; transfer = first to last response byte |
+| `edge` | yes | `start` \| `end` \| `skipped` | which end of the phase this record marks; `skipped` = the source shows the phase did not happen (put the reason in `detail`) |
 | `event_id` | no | string | ID assigned by the source. When present it is the deduplication key. |
 | `request_id` | no | string | reliable per-request identifier (trace ID, X-Request-ID, ...) |
 | `conn_id` | no | string | per-connection identifier (proxy/socket connection ID) |
 | `host` | no | string | name or address being resolved / connected to |
-| `detail` | no | string | free text from the source (answer, status code, ...), shown but never interpreted |
+| `detail` | no | string | free text from the source (answer, status code, frame number, ...), shown but never interpreted |
+| `observer` | no | string | which source saw it (`curl`, `pcap:<file>`, ...). Each observer is measured separately. |
+| `correlation` | no | string | set when the `request_id` was attached by inference rather than an identifier; explains how. Shown as `~`. |
 
 Unknown fields are rejected so that typos (`requestid`) are caught instead of ignored.
 
@@ -33,7 +35,7 @@ consistent with them.
 | `author` | yes | who made the claim |
 | `text` | yes | the claim, verbatim |
 | `request_id` | no | the request the claim is about (otherwise: all requests in scope) |
-| `asserted_phase` | no | `dns` \| `tcp` \| `app`, the phase the claim blames |
+| `asserted_phase` | no | one of the phases above, the phase the claim blames |
 
 ## Traceability
 
@@ -67,14 +69,24 @@ Time proximity never joins a record.
 
 ## Measurements
 
-For each request and phase:
+For each request, phase and observer:
 
 * exactly one `start` and one `end`, end not before start: **observed**, `duration = end - start`
+* only `skipped`: **not performed** (shown `skipped`)
 * a `start` or `end` missing: **unknown** (no estimate is made)
-* more than one distinct `start` or `end`, or end before start: **ambiguous** (no value picked)
+* more than one distinct `start` or `end`, end before start, or `skipped` plus edges: **ambiguous**
+* no events for an optional phase (`tls`, `transfer`): **not recorded** (shown `-`); for a core
+  phase (`dns`, `tcp`, `app`): **unknown**
+
+Across observers: observed beats not performed, which beats ambiguous, which beats unknown. A
+packet capture is preferred over other observed sources. Observed by one source but skipped
+by another is **ambiguous**. Observed durations differing by more than max(5 ms, 10 %) are
+flagged as a disagreement, and all values are kept. The clock offset between observers
+(median over shared edges) is reported. It never changes a duration, because durations are
+computed within one observer.
 
 A phase is *slow* when its observed duration exceeds its threshold (defaults: dns 100 ms,
-tcp 100 ms, app 1000 ms; override with `--threshold app=500`). The **observed delay starts**
+tcp 100 ms, tls 200 ms, app 1000 ms, transfer 1000 ms; override with `--threshold app=500`). The **observed delay starts**
 in the slow phase with the earliest start time. If an earlier phase is unknown or ambiguous,
 the report says the delay could have started earlier. This is where time was spent, not a root
 cause.

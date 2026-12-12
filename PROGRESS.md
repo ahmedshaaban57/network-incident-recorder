@@ -2,6 +2,7 @@
 
 Status: IN PROGRESS
 Heartbeat: 2026-12-12T01:41:20Z
+Resume rule: two one-time resume tasks fire at 04:00Z (06:00 Cairo). If your resume prompt mentions "rea-agents@7.0.0", you are the superseded task: stop and change nothing. Only the "v2" task (prompt mentions tools/rea 7.1.0) may resume.
 Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). Working copy during the night: /home/user/nir (synced after each milestone).
 
 ## Done

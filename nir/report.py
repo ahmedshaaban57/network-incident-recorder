@@ -58,6 +58,10 @@ def render_text(a: Analysis) -> str:
                    + (" (payload differs)" if d["payload_differs"] else "")
                    + (f": {d['detail']}" if d.get("detail") else ""))
     out.append(f"  events that arrived out of order: {a.out_of_order}")
+    for c in a.clock_offsets:
+        out.append(f"  clock offset: {c['observer']} is {c['median_ms']:+.1f} ms vs {c['reference']} "
+                   f"(median of {c['samples']} shared edges, range {c['min_ms']:+.1f}..{c['max_ms']:+.1f} ms); "
+                   "durations are measured within one source and are not affected")
     out.append(f"  rejected lines: {len(a.rejects)}")
     for r in a.rejects:
         out.append(f"    {r['source']}: {r['error']}")
@@ -122,7 +126,13 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
            + "".join(f" (`{d['source']}` repeats `{d['kept']}`)" for d in a.duplicates),
            f"- Events that arrived out of timestamp order in their source file: {a.out_of_order} "
            "(timelines are always ordered by timestamp)",
-           f"- Rejected lines: {len(a.rejects)}", ""]
+           f"- Rejected lines: {len(a.rejects)}"]
+    for c in a.clock_offsets:
+        md.append(f"- Clock offset: `{c['observer']}` is {c['median_ms']:+.1f} ms relative to "
+                  f"`{c['reference']}` (median of {c['samples']} shared edges, range "
+                  f"{c['min_ms']:+.1f} to {c['max_ms']:+.1f} ms). Durations are measured within one "
+                  "source, so this only affects how rows from different sources interleave.")
+    md.append("")
     md += ["## Evidence", ""]
     for t in a.requests:
         md += [f"### {t.request_id}", "", "| offset | timestamp | event | joined via | source | observer |",
@@ -163,6 +173,7 @@ def render_json(a: Analysis) -> str:
         "duplicates": a.duplicates,
         "rejects": a.rejects,
         "out_of_order": a.out_of_order,
+        "clock_offsets": a.clock_offsets,
         "claims": [{"ts": c.ts, "author": c.author, "text": c.text, "request_id": c.request_id,
                     "asserted_phase": c.asserted_phase, "source": c.source,
                     "assessment": c.assessment} for c in a.claims],

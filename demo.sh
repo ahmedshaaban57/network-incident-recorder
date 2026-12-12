@@ -1,19 +1,49 @@
 #!/usr/bin/env sh
-# Reproducible demo: fresh database, import the fixture, print the timeline, write the report.
+# Reproducible demo.
+#   ./demo.sh            fresh demo.db: synthetic incident fixture + real lab capture, timelines,
+#                        reports in examples/, then the test suite
+#   ./demo.sh --record   same, but first records a NEW lab capture (needs root, tcpdump, tshark)
+#   ./demo.sh --serve    same, then starts the web viewer on http://127.0.0.1:8765/
 set -e
 cd "$(dirname "$0")"
 DB=demo.db
+NIR="python3 -m nir --db $DB"
+LAB=fixtures/lab-capture
 rm -f "$DB"
-SCOPE="--branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z"
+step() { echo; echo "\$ $*"; "$@"; }
 
-echo "\$ python3 -m nir --db $DB import fixtures/incident-2026-12-10/*.jsonl"
-python3 -m nir --db "$DB" import fixtures/incident-2026-12-10/*.jsonl
+if [ "$1" = "--record" ]; then
+  step lab/run_capture.sh lab/out
+  LAB=lab/out
+fi
+
+echo "=== 1. Synthetic incident: three requests, out-of-order events, a duplicate, a lost DNS start ==="
+SCOPE="--branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z"
+step $NIR import fixtures/incident-2026-12-10/claims.jsonl fixtures/incident-2026-12-10/client_trace.jsonl \
+     fixtures/incident-2026-12-10/proxy.jsonl fixtures/incident-2026-12-10/resolver.jsonl
+step $NIR timeline $SCOPE
+step $NIR report $SCOPE --title "Incident report: branch-north payments-api, 2026-12-10" --out examples/incident-report.md
+
 echo
-echo "\$ python3 -m nir --db $DB timeline $SCOPE"
-python3 -m nir --db "$DB" timeline $SCOPE
+echo "=== 2. Real capture: curl 8.5.0 against lab DNS/HTTP servers, seen by tcpdump AND by curl itself ==="
+mkdir -p build
+if command -v tshark >/dev/null 2>&1; then
+  step python3 -m nir convert pcap $LAB/capture.pcap --branch lab --service lab-web --out build/lab-pcap.jsonl
+else
+  echo "(tshark not installed: skipping the pcap source; curl timings are still imported)"
+fi
+for f in $LAB/curl-*.json; do
+  case "$f" in *.meta.json) continue ;; esac
+  step python3 -m nir convert curl "$f" --branch lab --service lab-web --out "build/$(basename "$f" .json).jsonl"
+done
+step $NIR import build/*.jsonl
+step $NIR timeline --branch lab --service lab-web
+step $NIR report --branch lab --service lab-web --title "Lab capture: curl + packet capture" --out examples/lab-report.md
+
 echo
-echo "\$ python3 -m nir --db $DB report $SCOPE --title 'Incident report: branch-north payments-api, 2026-12-10' --out examples/incident-report.md"
-python3 -m nir --db "$DB" report $SCOPE --title "Incident report: branch-north payments-api, 2026-12-10" --out examples/incident-report.md
-echo
-echo "\$ python3 -m unittest discover -s tests"
-python3 -m unittest discover -s tests
+echo "=== 3. Tests ==="
+step python3 -m unittest discover -s tests
+
+if [ "$1" = "--serve" ]; then
+  step $NIR serve
+fi

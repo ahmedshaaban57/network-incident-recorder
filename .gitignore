@@ -1,3 +1,5 @@
 demo.db
 *.db
 __pycache__/
+build/
+lab/out/

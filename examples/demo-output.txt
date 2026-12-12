@@ -1,4 +1,6 @@
-$ python3 -m nir --db demo.db import fixtures/incident-2026-12-10/*.jsonl
+=== 1. Synthetic incident: three requests, out-of-order events, a duplicate, a lost DNS start ===
+
+$ python3 -m nir --db demo.db import fixtures/incident-2026-12-10/claims.jsonl fixtures/incident-2026-12-10/client_trace.jsonl fixtures/incident-2026-12-10/proxy.jsonl fixtures/incident-2026-12-10/resolver.jsonl
 fixtures/incident-2026-12-10/claims.jsonl: 0 events, 2 claims, 0 duplicates ignored, 0 out of order, 0 rejected
 fixtures/incident-2026-12-10/client_trace.jsonl: 5 events, 0 claims, 1 duplicates ignored, 1 out of order, 0 rejected
 fixtures/incident-2026-12-10/proxy.jsonl: 13 events, 0 claims, 0 duplicates ignored, 4 out of order, 0 rejected
@@ -6,38 +8,38 @@ fixtures/incident-2026-12-10/resolver.jsonl: 1 events, 0 claims, 0 duplicates ig
 
 $ python3 -m nir --db demo.db timeline --branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z
 Scope: branch=branch-north service=payments-api window=2026-12-10T08:55:00Z .. 2026-12-10T09:10:00Z
-Thresholds: dns>100ms, tcp>100ms, app>1000ms
+Thresholds: dns>100ms, tcp>100ms, tls>200ms, app>1000ms, transfer>1000ms
 
-request           dns        tcp        app  observed delay starts in
-req-001      2140 ms*      32 ms     230 ms  DNS resolution
-req-002         18 ms      31 ms   3200 ms*  Application response
-req-003       unknown      32 ms     245 ms  (none observed)
-(* = exceeds threshold)
+request           dns        tcp        tls        app   transfer  observed delay starts in
+req-001      2140 ms*      32 ms          -     230 ms          -  DNS resolution
+req-002         18 ms      31 ms          -   3200 ms*          -  Application response (to first byte)
+req-003       unknown      32 ms          -     245 ms          -  (none observed)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded)
 
 == req-001 ==
-  +       0ms 2026-12-10T09:00:00.000Z  dns start via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:4 [arrived out of order]
-  +    2140ms 2026-12-10T09:00:02.140Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:5
-  +    2150ms 2026-12-10T09:00:02.150Z  tcp start via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:4 [arrived out of order]
-  +    2182ms 2026-12-10T09:00:02.182Z  tcp end   via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:5
-  +    2190ms 2026-12-10T09:00:02.190Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:6
-  +    2420ms 2026-12-10T09:00:02.420Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:7
+  +     0.0ms 2026-12-10T09:00:00.000Z  dns      start   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:4 [arrived out of order]
+  +  2140.0ms 2026-12-10T09:00:02.140Z  dns      end     via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:5
+  +  2150.0ms 2026-12-10T09:00:02.150Z  tcp      start   via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:4 [arrived out of order]
+  +  2182.0ms 2026-12-10T09:00:02.182Z  tcp      end     via conn_id c-101 -> req-001 fixtures/incident-2026-12-10/proxy.jsonl:5
+  +  2190.0ms 2026-12-10T09:00:02.190Z  app      start   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:6
+  +  2420.0ms 2026-12-10T09:00:02.420Z  app      end     via request_id               fixtures/incident-2026-12-10/proxy.jsonl:7
   Finding: Observed delay starts in DNS resolution: 2140 ms (threshold 100 ms), from 2026-12-10T09:00:00.000Z [fixtures/incident-2026-12-10/client_trace.jsonl:4] to 2026-12-10T09:00:02.140Z [fixtures/incident-2026-12-10/client_trace.jsonl:5].
 
 == req-002 ==
-  +       0ms 2026-12-10T09:01:00.000Z  dns start via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:6
-  +      18ms 2026-12-10T09:01:00.018Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:3
-  +      20ms 2026-12-10T09:01:00.020Z  tcp start via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:9 [arrived out of order]
-  +      51ms 2026-12-10T09:01:00.051Z  tcp end   via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:8
-  +      55ms 2026-12-10T09:01:00.055Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:10
-  +    3255ms 2026-12-10T09:01:03.255Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:3
-  Finding: Observed delay starts in Application response: 3200 ms (threshold 1000 ms), from 2026-12-10T09:01:00.055Z [fixtures/incident-2026-12-10/proxy.jsonl:10] to 2026-12-10T09:01:03.255Z [fixtures/incident-2026-12-10/proxy.jsonl:3].
+  +     0.0ms 2026-12-10T09:01:00.000Z  dns      start   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:6
+  +    18.0ms 2026-12-10T09:01:00.018Z  dns      end     via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:3
+  +    20.0ms 2026-12-10T09:01:00.020Z  tcp      start   via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:9 [arrived out of order]
+  +    51.0ms 2026-12-10T09:01:00.051Z  tcp      end     via conn_id c-102 -> req-002 fixtures/incident-2026-12-10/proxy.jsonl:8
+  +    55.0ms 2026-12-10T09:01:00.055Z  app      start   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:10
+  +  3255.0ms 2026-12-10T09:01:03.255Z  app      end     via request_id               fixtures/incident-2026-12-10/proxy.jsonl:3
+  Finding: Observed delay starts in Application response (to first byte): 3200 ms (threshold 1000 ms), from 2026-12-10T09:01:00.055Z [fixtures/incident-2026-12-10/proxy.jsonl:10] to 2026-12-10T09:01:03.255Z [fixtures/incident-2026-12-10/proxy.jsonl:3].
 
 == req-003 ==
-  +       0ms 2026-12-10T09:02:00.025Z  dns end   via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:7
-  +       5ms 2026-12-10T09:02:00.030Z  tcp start via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:12 [arrived out of order]
-  +      37ms 2026-12-10T09:02:00.062Z  tcp end   via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:13
-  +      40ms 2026-12-10T09:02:00.065Z  app start via request_id               fixtures/incident-2026-12-10/proxy.jsonl:14
-  +     285ms 2026-12-10T09:02:00.310Z  app end   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:11
+  +     0.0ms 2026-12-10T09:02:00.025Z  dns      end     via request_id               fixtures/incident-2026-12-10/client_trace.jsonl:7
+  +     5.0ms 2026-12-10T09:02:00.030Z  tcp      start   via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:12 [arrived out of order]
+  +    37.0ms 2026-12-10T09:02:00.062Z  tcp      end     via conn_id c-103 -> req-003 fixtures/incident-2026-12-10/proxy.jsonl:13
+  +    40.0ms 2026-12-10T09:02:00.065Z  app      start   via request_id               fixtures/incident-2026-12-10/proxy.jsonl:14
+  +   285.0ms 2026-12-10T09:02:00.310Z  app      end     via request_id               fixtures/incident-2026-12-10/proxy.jsonl:11
   dns: unknown - no dns start event
   Finding: No measured phase exceeded its threshold, but DNS resolution is unknown (no dns start event). A delay there cannot be ruled out.
 
@@ -58,12 +60,197 @@ req-003       unknown      32 ms     245 ms  (none observed)
   2026-12-10T09:06:00.000Z payments-oncall: "req-002 was slow because the payments backend stalled" [fixtures/incident-2026-12-10/claims.jsonl:3]
     check: req-002: consistent, app observed 3200 ms. Timing consistency does not establish cause.
 
-$ python3 -m nir --db demo.db report --branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z --title 'Incident report: branch-north payments-api, 2026-12-10' --out examples/incident-report.md
+$ python3 -m nir --db demo.db report --branch branch-north --service payments-api --since 2026-12-10T08:55:00Z --until 2026-12-10T09:10:00Z --title Incident report: branch-north payments-api, 2026-12-10 --out examples/incident-report.md
 wrote examples/incident-report.md
 
+=== 2. Real capture: curl 8.5.0 against lab DNS/HTTP servers, seen by tcpdump AND by curl itself ===
+
+$ python3 -m nir convert pcap fixtures/lab-capture/capture.pcap --branch lab --service lab-web --out build/lab-pcap.jsonl
+wrote 44 events to build/lab-pcap.jsonl
+
+$ python3 -m nir convert curl fixtures/lab-capture/curl-lab-001.json --branch lab --service lab-web --out build/curl-lab-001.jsonl
+wrote 9 events to build/curl-lab-001.jsonl
+
+$ python3 -m nir convert curl fixtures/lab-capture/curl-lab-002.json --branch lab --service lab-web --out build/curl-lab-002.jsonl
+wrote 9 events to build/curl-lab-002.jsonl
+
+$ python3 -m nir convert curl fixtures/lab-capture/curl-lab-003.json --branch lab --service lab-web --out build/curl-lab-003.jsonl
+wrote 9 events to build/curl-lab-003.jsonl
+
+$ python3 -m nir convert curl fixtures/lab-capture/curl-lab-004-005.json --branch lab --service lab-web --out build/curl-lab-004-005.jsonl
+wrote 16 events to build/curl-lab-004-005.jsonl
+
+$ python3 -m nir --db demo.db import build/curl-lab-001.jsonl build/curl-lab-002.jsonl build/curl-lab-003.jsonl build/curl-lab-004-005.jsonl build/lab-pcap.jsonl
+build/curl-lab-001.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/curl-lab-002.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/curl-lab-003.jsonl: 9 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/curl-lab-004-005.jsonl: 16 events, 0 claims, 0 duplicates ignored, 0 out of order, 0 rejected
+build/lab-pcap.jsonl: 43 events, 0 claims, 1 duplicates ignored, 4 out of order, 0 rejected
+
+$ python3 -m nir --db demo.db timeline --branch lab --service lab-web
+Scope: branch=lab service=lab-web window=-inf .. +inf
+Thresholds: dns>100ms, tcp>100ms, tls>200ms, app>1000ms, transfer>1000ms
+
+request           dns        tcp        tls        app   transfer  observed delay starts in
+lab-001      ~801 ms*     0.0 ms    skipped     2.0 ms     0.1 ms  DNS resolution
+lab-002       ~0.4 ms     0.0 ms    skipped   1501 ms*     0.1 ms  Application response (to first byte)
+lab-003     ~1002 ms*     0.0 ms    skipped     0.9 ms     0.0 ms  DNS resolution
+lab-004       ~0.4 ms     0.0 ms    skipped     101 ms     0.0 ms  (none observed)
+lab-005       skipped    skipped    skipped     101 ms      44 ms  (none observed)
+(* exceeds threshold, ~ joined by inference, ! sources disagree, skipped = phase not performed, - = not recorded)
+
+== lab-001 ==
+  +     0.0ms 2026-12-12T01:39:57.676048Z  dns      start   via request_id               build/curl-lab-001.jsonl:3 [curl]
+  +    15.5ms 2026-12-12T01:39:57.691570Z  dns      start   via request_id (inferred)    build/lab-pcap.jsonl:11 [pcap:capture.pcap] [arrived out of order]
+             join note: DNS slow-dns.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns.lab.test and SYN frame 3
+  +   801.5ms 2026-12-12T01:39:58.477507Z  dns      end     via request_id               build/curl-lab-001.jsonl:4 [curl]
+  +   801.5ms 2026-12-12T01:39:58.477507Z  tcp      start   via request_id               build/curl-lab-001.jsonl:5 [curl]
+  +   801.6ms 2026-12-12T01:39:58.477627Z  tcp      end     via request_id               build/curl-lab-001.jsonl:6 [curl]
+  +   801.6ms 2026-12-12T01:39:58.477627Z  tls      skipped via request_id               build/curl-lab-001.jsonl:7 [curl]
+  +   801.6ms 2026-12-12T01:39:58.477662Z  app      start   via request_id               build/curl-lab-001.jsonl:8 [curl]
+  +   803.7ms 2026-12-12T01:39:58.479733Z  app      end     via request_id               build/curl-lab-001.jsonl:9 [curl]
+  +   803.7ms 2026-12-12T01:39:58.479733Z  transfer start   via request_id               build/curl-lab-001.jsonl:10 [curl]
+  +   803.7ms 2026-12-12T01:39:58.479794Z  transfer end     via request_id               build/curl-lab-001.jsonl:11 [curl]
+  +   816.3ms 2026-12-12T01:39:58.492303Z  dns      end     via request_id (inferred)    build/lab-pcap.jsonl:12 [pcap:capture.pcap]
+             join note: DNS slow-dns.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns.lab.test and SYN frame 3
+  +   816.7ms 2026-12-12T01:39:58.492767Z  tcp      start   via request_id               build/lab-pcap.jsonl:4 [pcap:capture.pcap]
+  +   816.7ms 2026-12-12T01:39:58.492779Z  tcp      end     via request_id               build/lab-pcap.jsonl:5 [pcap:capture.pcap]
+  +   816.8ms 2026-12-12T01:39:58.492846Z  tls      skipped via request_id               build/lab-pcap.jsonl:6 [pcap:capture.pcap]
+  +   816.8ms 2026-12-12T01:39:58.492846Z  app      start   via request_id               build/lab-pcap.jsonl:7 [pcap:capture.pcap]
+  +   818.8ms 2026-12-12T01:39:58.494847Z  app      end     via request_id               build/lab-pcap.jsonl:8 [pcap:capture.pcap]
+  +   818.8ms 2026-12-12T01:39:58.494847Z  transfer start   via request_id               build/lab-pcap.jsonl:9 [pcap:capture.pcap]
+  +   818.8ms 2026-12-12T01:39:58.494897Z  transfer end     via request_id               build/lab-pcap.jsonl:10 [pcap:capture.pcap]
+  dns: also observed by curl: 801.5 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  tls: not performed - cleartext HTTP on TCP stream 0
+  app: also observed by curl: 2.1 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 801 ms (threshold 100 ms), from 2026-12-12T01:39:57.691570Z [build/lab-pcap.jsonl:11] to 2026-12-12T01:39:58.492303Z [build/lab-pcap.jsonl:12], source pcap:capture.pcap. Part of this evidence was joined by inference, not by an identifier: DNS slow-dns.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to slow-dns.lab.test and SYN frame 3.
+
+== lab-002 ==
+  +     0.0ms 2026-12-12T01:39:58.800865Z  dns      start   via request_id               build/curl-lab-002.jsonl:3 [curl]
+  +     0.7ms 2026-12-12T01:39:58.801608Z  dns      end     via request_id               build/curl-lab-002.jsonl:4 [curl]
+  +     0.7ms 2026-12-12T01:39:58.801608Z  tcp      start   via request_id               build/curl-lab-002.jsonl:5 [curl]
+  +     0.9ms 2026-12-12T01:39:58.801720Z  tcp      end     via request_id               build/curl-lab-002.jsonl:6 [curl]
+  +     0.9ms 2026-12-12T01:39:58.801720Z  tls      skipped via request_id               build/curl-lab-002.jsonl:7 [curl]
+  +     0.9ms 2026-12-12T01:39:58.801760Z  app      start   via request_id               build/curl-lab-002.jsonl:8 [curl]
+  +     5.0ms 2026-12-12T01:39:58.805827Z  dns      start   via request_id (inferred)    build/lab-pcap.jsonl:20 [pcap:capture.pcap] [arrived out of order]
+             join note: DNS app.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app.lab.test and SYN frame 17
+  +     5.3ms 2026-12-12T01:39:58.806204Z  dns      end     via request_id (inferred)    build/lab-pcap.jsonl:21 [pcap:capture.pcap]
+             join note: DNS app.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to app.lab.test and SYN frame 17
+  +     5.5ms 2026-12-12T01:39:58.806376Z  tcp      start   via request_id               build/lab-pcap.jsonl:13 [pcap:capture.pcap]
+  +     5.5ms 2026-12-12T01:39:58.806386Z  tcp      end     via request_id               build/lab-pcap.jsonl:14 [pcap:capture.pcap]
+  +     5.6ms 2026-12-12T01:39:58.806458Z  tls      skipped via request_id               build/lab-pcap.jsonl:15 [pcap:capture.pcap]
+  +     5.6ms 2026-12-12T01:39:58.806458Z  app      start   via request_id               build/lab-pcap.jsonl:16 [pcap:capture.pcap]
+  +  1502.0ms 2026-12-12T01:40:00.302815Z  app      end     via request_id               build/curl-lab-002.jsonl:9 [curl]
+  +  1502.0ms 2026-12-12T01:40:00.302815Z  transfer start   via request_id               build/curl-lab-002.jsonl:10 [curl]
+  +  1502.0ms 2026-12-12T01:40:00.302881Z  transfer end     via request_id               build/curl-lab-002.jsonl:11 [curl]
+  +  1506.5ms 2026-12-12T01:40:00.307376Z  app      end     via request_id               build/lab-pcap.jsonl:17 [pcap:capture.pcap]
+  +  1506.5ms 2026-12-12T01:40:00.307376Z  transfer start   via request_id               build/lab-pcap.jsonl:18 [pcap:capture.pcap]
+  +  1506.6ms 2026-12-12T01:40:00.307462Z  transfer end     via request_id               build/lab-pcap.jsonl:19 [pcap:capture.pcap]
+  dns: also observed by curl: 0.7 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  tls: not performed - cleartext HTTP on TCP stream 1
+  app: also observed by curl: 1501.1 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: Observed delay starts in Application response (to first byte): 1501 ms (threshold 1000 ms), from 2026-12-12T01:39:58.806458Z [build/lab-pcap.jsonl:16] to 2026-12-12T01:40:00.307376Z [build/lab-pcap.jsonl:17], source pcap:capture.pcap.
+
+== lab-003 ==
+  +     0.0ms 2026-12-12T01:40:00.612180Z  dns      start   via request_id               build/curl-lab-003.jsonl:3 [curl]
+  +     6.1ms 2026-12-12T01:40:00.618293Z  dns      start   via request_id (inferred)    build/lab-pcap.jsonl:29 [pcap:capture.pcap] [arrived out of order]
+             join note: DNS drop-first.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first.lab.test and SYN frame 32
+  +  1002.7ms 2026-12-12T01:40:01.614908Z  dns      end     via request_id               build/curl-lab-003.jsonl:4 [curl]
+  +  1002.7ms 2026-12-12T01:40:01.614908Z  tcp      start   via request_id               build/curl-lab-003.jsonl:5 [curl]
+  +  1002.9ms 2026-12-12T01:40:01.615033Z  tcp      end     via request_id               build/curl-lab-003.jsonl:6 [curl]
+  +  1002.9ms 2026-12-12T01:40:01.615033Z  tls      skipped via request_id               build/curl-lab-003.jsonl:7 [curl]
+  +  1002.9ms 2026-12-12T01:40:01.615067Z  app      start   via request_id               build/curl-lab-003.jsonl:8 [curl]
+  +  1003.8ms 2026-12-12T01:40:01.615985Z  app      end     via request_id               build/curl-lab-003.jsonl:9 [curl]
+  +  1003.8ms 2026-12-12T01:40:01.615985Z  transfer start   via request_id               build/curl-lab-003.jsonl:10 [curl]
+  +  1003.9ms 2026-12-12T01:40:01.616037Z  transfer end     via request_id               build/curl-lab-003.jsonl:11 [curl]
+  +  1008.1ms 2026-12-12T01:40:01.620311Z  dns      end     via request_id (inferred)    build/lab-pcap.jsonl:31 [pcap:capture.pcap]
+             join note: DNS drop-first.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first.lab.test and SYN frame 32
+  +  1008.5ms 2026-12-12T01:40:01.620691Z  tcp      start   via request_id               build/lab-pcap.jsonl:22 [pcap:capture.pcap]
+  +  1008.5ms 2026-12-12T01:40:01.620706Z  tcp      end     via request_id               build/lab-pcap.jsonl:23 [pcap:capture.pcap]
+  +  1008.6ms 2026-12-12T01:40:01.620777Z  tls      skipped via request_id               build/lab-pcap.jsonl:24 [pcap:capture.pcap]
+  +  1008.6ms 2026-12-12T01:40:01.620777Z  app      start   via request_id               build/lab-pcap.jsonl:25 [pcap:capture.pcap]
+  +  1009.5ms 2026-12-12T01:40:01.621641Z  app      end     via request_id               build/lab-pcap.jsonl:26 [pcap:capture.pcap]
+  +  1009.5ms 2026-12-12T01:40:01.621641Z  transfer start   via request_id               build/lab-pcap.jsonl:27 [pcap:capture.pcap]
+  +  1009.5ms 2026-12-12T01:40:01.621688Z  transfer end     via request_id               build/lab-pcap.jsonl:28 [pcap:capture.pcap]
+  dns: also observed by curl: 1002.7 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  tls: not performed - cleartext HTTP on TCP stream 2
+  app: also observed by curl: 0.9 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: Observed delay starts in DNS resolution: 1002 ms (threshold 100 ms), from 2026-12-12T01:40:00.618293Z [build/lab-pcap.jsonl:29] to 2026-12-12T01:40:01.620311Z [build/lab-pcap.jsonl:31], source pcap:capture.pcap. Part of this evidence was joined by inference, not by an identifier: DNS drop-first.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to drop-first.lab.test and SYN frame 32.
+
+== lab-004 ==
+  +     0.0ms 2026-12-12T01:40:01.926754Z  dns      start   via request_id               build/curl-lab-004-005.jsonl:3 [curl]
+  +     0.9ms 2026-12-12T01:40:01.927669Z  dns      end     via request_id               build/curl-lab-004-005.jsonl:4 [curl]
+  +     0.9ms 2026-12-12T01:40:01.927669Z  tcp      start   via request_id               build/curl-lab-004-005.jsonl:5 [curl]
+  +     1.0ms 2026-12-12T01:40:01.927767Z  tcp      end     via request_id               build/curl-lab-004-005.jsonl:6 [curl]
+  +     1.0ms 2026-12-12T01:40:01.927767Z  tls      skipped via request_id               build/curl-lab-004-005.jsonl:7 [curl]
+  +     1.0ms 2026-12-12T01:40:01.927793Z  app      start   via request_id               build/curl-lab-004-005.jsonl:8 [curl]
+  +     5.8ms 2026-12-12T01:40:01.932552Z  dns      start   via request_id (inferred)    build/lab-pcap.jsonl:46 [pcap:capture.pcap] [arrived out of order]
+             join note: DNS reuse.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse.lab.test and SYN frame 46
+  +     6.2ms 2026-12-12T01:40:01.932970Z  dns      end     via request_id (inferred)    build/lab-pcap.jsonl:47 [pcap:capture.pcap]
+             join note: DNS reuse.lab.test joined by name and order: it matches the Host header and is the only lookup of that name between the previous connection to reuse.lab.test and SYN frame 46
+  +     6.5ms 2026-12-12T01:40:01.933208Z  tcp      start   via request_id               build/lab-pcap.jsonl:32 [pcap:capture.pcap]
+  +     6.5ms 2026-12-12T01:40:01.933219Z  tcp      end     via request_id               build/lab-pcap.jsonl:33 [pcap:capture.pcap]
+  +     6.5ms 2026-12-12T01:40:01.933273Z  tls      skipped via request_id               build/lab-pcap.jsonl:34 [pcap:capture.pcap]
+  +     6.5ms 2026-12-12T01:40:01.933273Z  app      start   via request_id               build/lab-pcap.jsonl:35 [pcap:capture.pcap]
+  +   101.9ms 2026-12-12T01:40:02.028693Z  app      end     via request_id               build/curl-lab-004-005.jsonl:9 [curl]
+  +   101.9ms 2026-12-12T01:40:02.028693Z  transfer start   via request_id               build/curl-lab-004-005.jsonl:10 [curl]
+  +   102.0ms 2026-12-12T01:40:02.028754Z  transfer end     via request_id               build/curl-lab-004-005.jsonl:11 [curl]
+  +   107.3ms 2026-12-12T01:40:02.034063Z  app      end     via request_id               build/lab-pcap.jsonl:36 [pcap:capture.pcap]
+  +   107.3ms 2026-12-12T01:40:02.034063Z  transfer start   via request_id               build/lab-pcap.jsonl:37 [pcap:capture.pcap]
+  +   107.4ms 2026-12-12T01:40:02.034112Z  transfer end     via request_id               build/lab-pcap.jsonl:38 [pcap:capture.pcap]
+  dns: also observed by curl: 0.9 ms (agrees)
+  tcp: also observed by curl: 0.1 ms (agrees)
+  tls: not performed - cleartext HTTP on TCP stream 3
+  app: also observed by curl: 100.9 ms (agrees)
+  transfer: also observed by curl: 0.1 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== lab-005 ==
+  +     0.0ms 2026-12-12T01:40:02.028836Z  dns      skipped via request_id               build/curl-lab-004-005.jsonl:12 [curl]
+  +     0.0ms 2026-12-12T01:40:02.028836Z  tcp      skipped via request_id               build/curl-lab-004-005.jsonl:13 [curl]
+  +     0.0ms 2026-12-12T01:40:02.028836Z  tls      skipped via request_id               build/curl-lab-004-005.jsonl:14 [curl]
+  +     0.0ms 2026-12-12T01:40:02.028836Z  app      start   via request_id               build/curl-lab-004-005.jsonl:15 [curl]
+  +     6.0ms 2026-12-12T01:40:02.034875Z  tcp      skipped via request_id               build/lab-pcap.jsonl:39 [pcap:capture.pcap]
+  +     6.0ms 2026-12-12T01:40:02.034875Z  dns      skipped via request_id               build/lab-pcap.jsonl:40 [pcap:capture.pcap]
+  +     6.0ms 2026-12-12T01:40:02.034875Z  tls      skipped via request_id               build/lab-pcap.jsonl:41 [pcap:capture.pcap]
+  +     6.0ms 2026-12-12T01:40:02.034875Z  app      start   via request_id               build/lab-pcap.jsonl:42 [pcap:capture.pcap]
+  +   100.8ms 2026-12-12T01:40:02.129603Z  app      end     via request_id               build/curl-lab-004-005.jsonl:16 [curl]
+  +   100.8ms 2026-12-12T01:40:02.129603Z  transfer start   via request_id               build/curl-lab-004-005.jsonl:17 [curl]
+  +   106.6ms 2026-12-12T01:40:02.135413Z  app      end     via request_id               build/lab-pcap.jsonl:43 [pcap:capture.pcap]
+  +   106.6ms 2026-12-12T01:40:02.135413Z  transfer start   via request_id               build/lab-pcap.jsonl:44 [pcap:capture.pcap]
+  +   144.8ms 2026-12-12T01:40:02.173616Z  transfer end     via request_id               build/curl-lab-004-005.jsonl:18 [curl]
+  +   150.6ms 2026-12-12T01:40:02.179483Z  transfer end     via request_id               build/lab-pcap.jsonl:45 [pcap:capture.pcap]
+  dns: not performed - connection reused: no lookup needed for this request
+  tcp: not performed - connection reused: TCP stream 3 was opened at frame 46 for an earlier request
+  tls: not performed - cleartext HTTP on TCP stream 3
+  app: also observed by curl: 100.8 ms (agrees)
+  transfer: also observed by curl: 44.0 ms (agrees)
+  Finding: No phase exceeded its threshold.
+
+== Not joined (ambiguous) ==
+  none
+
+== Data quality ==
+  duplicates ignored: 1
+    build/lab-pcap.jsonl:30 duplicates build/lab-pcap.jsonl:29 (payload differs): frame 30 retransmission of query frame 29; clock not restarted
+  events that arrived out of order: 4
+  clock offset: curl is -5.7 ms vs pcap:capture.pcap (median of 36 shared edges, range -15.5..-4.6 ms); durations are measured within one source and are not affected
+  rejected lines: 0
+
+$ python3 -m nir --db demo.db report --branch lab --service lab-web --title Lab capture: curl + packet capture --out examples/lab-report.md
+wrote examples/lab-report.md
+
+=== 3. Tests ===
+
 $ python3 -m unittest discover -s tests
-....................
+....................................
 ----------------------------------------------------------------------
-Ran 20 tests in 0.174s
+Ran 36 tests in 0.783s
 
 OK
