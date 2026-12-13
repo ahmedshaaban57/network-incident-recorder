@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import datetime
 from decimal import Decimal
 
@@ -39,13 +40,13 @@ def epoch(iso):
 
 
 def db_from(tmp, batches):
-    conn = store.connect(os.path.join(tmp, "b.db"))
-    for name, evs in batches:
-        p = os.path.join(tmp, name + ".jsonl")
-        with open(p, "w", encoding="utf-8") as fh:
-            write_jsonl(evs, fh)
-        importer.import_file(conn, p)
-    return {t.request_id: t for t in analyse(conn, "b", "web").requests}
+    with closing(store.connect(os.path.join(tmp, "b.db"))) as conn:
+        for name, evs in batches:
+            p = os.path.join(tmp, name + ".jsonl")
+            with open(p, "w", encoding="utf-8") as fh:
+                write_jsonl(evs, fh)
+            importer.import_file(conn, p)
+        return {t.request_id: t for t in analyse(conn, "b", "web").requests}
 
 
 class Base(unittest.TestCase):

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import html
 import json
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
@@ -112,7 +113,8 @@ def page_index(db: str, q: dict) -> str:
         body.append("<section>No events imported yet. Run <code>python3 -m nir --db FILE import ...</code>.</section>")
         return _wrap("".join(body))
     try:
-        a = analyse(store.connect(db), branch, service, since or None, until or None)
+        with closing(store.connect(db)) as conn:
+            a = analyse(conn, branch, service, since or None, until or None)
     except ValueError as exc:
         body.append(f"<section class='amb'>Bad input: {esc(exc)}</section>")
         return _wrap("".join(body))
@@ -218,7 +220,8 @@ def make_handler(db: str):
                 if u.path in ("/api/timeline", "/report.md"):
                     if not q.get("branch") or not q.get("service"):
                         return self._send(400, "text/plain", "branch and service are required\n")
-                    a = analyse(store.connect(db), q["branch"], q["service"], q.get("since"), q.get("until"))
+                    with closing(store.connect(db)) as conn:
+                        a = analyse(conn, q["branch"], q["service"], q.get("since"), q.get("until"))
                     if u.path == "/api/timeline":
                         return self._send(200, "application/json", report.render_json(a))
                     return self._send(200, "text/markdown; charset=utf-8", report.render_markdown(a))

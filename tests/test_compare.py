@@ -71,8 +71,8 @@ class K6Shortcoming(unittest.TestCase):
 
     def test_start_reconstruction_matches_k6_clock(self):
         # the scenario logged Date.now() before each request; our start = point time - phases
-        starts = {json.loads(l)["request_id"]: json.loads(l)["started_ms"]
-                  for l in open(os.path.join(CMP, "k6-timings.jsonl"))}
+        with open(os.path.join(CMP, "k6-timings.jsonl"), encoding="utf-8") as fh:
+            starts = {json.loads(l)["request_id"]: json.loads(l)["started_ms"] for l in fh}
         for rid, t in self.req.items():
             self.assertLess(abs(t.first_us / 1000 - starts[rid]), 5, rid)
 
@@ -118,7 +118,8 @@ class GoDnsRetry(unittest.TestCase):
         self.assertIn("agrees", c.reason)
         bb = next(t for t in self.a.requests if any(e.host == "drop-first-bbe.lab.test" and
                                                     e.observer.startswith("pcap") for e in t.events))
-        prom = open(os.path.join(CMP, "bbe-003.prom")).read()
+        with open(os.path.join(CMP, "bbe-003.prom"), encoding="utf-8") as fh:
+            prom = fh.read()
         resolve_ms = float(re.search(r'phase="resolve"\} (\S+)', prom).group(1)) * 1000
         self.assertLess(abs(bb.phases["dns"].duration_ms - resolve_ms), 5)
         self.assertEqual(self.req["bbe-003"].phases["dns"].status, "observed")

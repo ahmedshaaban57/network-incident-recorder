@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from contextlib import closing
 
 from . import importer, report, store
 from .schema import PHASES
@@ -76,8 +77,12 @@ def main(argv=None) -> int:
         from .web import serve
         serve(args.db, args.host, args.port)
         return 0
-    conn = store.connect(args.db)
+    # Windows cannot delete or move a database file that is still open, so always close it.
+    with closing(store.connect(args.db)) as conn:
+        return _run(args, conn)
 
+
+def _run(args, conn) -> int:
     if args.cmd == "import":
         rc = 0
         for f in args.files:

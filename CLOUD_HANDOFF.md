@@ -20,13 +20,13 @@ frame. Owner: Ahmed.
 | Private GitHub repo | `https://github.com/ahmedshaaban57/network-incident-recorder` (see PROJECT_STATUS.md for whether the push is done) |
 | Branches | `master` = verified checkpoints; `cloud-dev` = ongoing cloud work (the laptop sync follows this one) |
 | Cloud project folder (Claude project) | `/mnt/project-files/network-incident-recorder/` (has `.git`; mount drops exec bits, so run `sh demo.sh`, not `./demo.sh`) |
-| Laptop | Windows, intended clone at `C:\Users\Asus\Desktop\Ahmed\network-incident-recorder` (not cloned yet) |
+| Laptop | Windows, clone at `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (since 2026-12-13, branch `cloud-dev`). `..\Reports` holds copies of the report files; `..\Backups` holds bundles |
 
 ## How to run and test
 
 ```sh
-python3 -m unittest discover -s tests     # 77 tests; 12 skip without tshark
-sudo apt-get install -y tshark            # makes all 77 run
+python3 -m unittest discover -s tests     # 88 tests; 18 skip without tshark on PATH
+sudo apt-get install -y tshark            # makes all 88 run
 sh demo.sh                                # fresh demo.db, all datasets, reports in examples/, runs tests
 sh demo.sh --serve                        # plus web viewer on http://127.0.0.1:8765/
 python3 -m nir --db demo.db timeline --branch branch-north --service payments-api \

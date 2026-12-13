@@ -8,6 +8,8 @@ Updated: 2026-12-12 ~14:45Z (backup/handoff session).
 - Tests: `python3 -m unittest discover -s tests` -> **77 ran, 77 OK** with TShark 4.2.2 installed
   (re-run 2026-12-12 14:4xZ in the cloud). Without TShark, 12 of them skip.
 - Fixed on `cloud-dev` 2026-12-12: UnicodeEncodeError on non-ASCII (Arabic) text (audit finding); now 79 tests.
+- 2026-12-13, on Ahmed's Windows 11 laptop (Python 3.13): 88 ran, 88 OK with TShark 4.6.10 on PATH;
+  88 ran, 18 skipped without it.
 - Full audit: `PROJECT_AUDIT.md`; competitor table: `COMPETITOR_COMPARISON.md`; roadmap:
   `DEVELOPMENT_ROADMAP.md`; beginner guides: `BEGINNER_GUIDE_EN.md`, `BEGINNER_GUIDE_AR.md`.
 
@@ -18,7 +20,7 @@ Updated: 2026-12-12 ~14:45Z (backup/handoff session).
 | Cloud project folder `/mnt/project-files/network-incident-recorder/` with full git history | yes |
 | Private GitHub repo `ahmedshaaban57/network-incident-recorder` | see `PROGRESS.md` (pending Ahmed creating the empty repo; Claude sessions here cannot create repos) |
 | Branches | `master` (checkpoints), `cloud-dev` (ongoing work) |
-| Laptop clone | not yet; steps in `SYNC_README.md` |
+| Laptop clone | yes, 2026-12-13: `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder`; no `origin` until the GitHub repo exists |
 
 ## Windows sync kit
 

@@ -12,7 +12,7 @@ Cloud work is pushed to the **`cloud-dev`** branch; `master` holds verified chec
 Needs [Git for Windows](https://git-scm.com/download/win) and, to run the app, Python 3.10+.
 
 ```bat
-cd %USERPROFILE%\Desktop\Ahmed
+cd "%USERPROFILE%\Desktop\Projects\Network Incident Recorder"
 git clone https://github.com/ahmedshaaban57/network-incident-recorder.git
 cd network-incident-recorder
 git switch cloud-dev

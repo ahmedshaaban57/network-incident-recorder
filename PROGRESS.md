@@ -55,6 +55,12 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - Fixes: nir/adapters/har.py (browser-made rules), nir/adapters/pcap.py (repeated id => `<id>~n`). tests/test_browser.py (9 tests; 4 failed and 1 errored before the fix). demo.sh section 3c.
    - Final: `sh demo.sh` rc=0; tests 88 ran, 88 OK. Not run on Windows; Firefox and DevTools "Save as HAR" not tested.
 
+10. (2026-12-13) First run on Ahmed's Windows laptop:
+   - Before: 88 ran, 4 errors (WinError 32: the SQLite file was still open when the temp folder was removed), 18 skipped.
+   - Fix: nir/cli.py and nir/web.py now close the database after every command and page request; tests/test_browser.py closes its own. tests/test_compare.py closes its fixture files.
+   - After: 88 ran, 88 OK with TShark 4.6.10 on PATH (it is in C:\Program Files\Wireshark, not on PATH by default); without it 88 ran, OK, 18 skipped. `nir import` and the web viewer were tried on Windows and work.
+   - Not tried on Windows: demo.sh, START_PROJECT.bat, SYNC_NOW.bat, the Scheduled Task.
+
 ## Possible next work (not started)
 - OpenTelemetry span importer.
 - Firefox / Chrome DevTools HAR export (only Playwright's writer is verified).
