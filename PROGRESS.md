@@ -61,6 +61,11 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - After: 88 ran, 88 OK with TShark 4.6.10 on PATH (it is in C:\Program Files\Wireshark, not on PATH by default); without it 88 ran, OK, 18 skipped. `nir import` and the web viewer were tried on Windows and work.
    - Not tried on Windows: demo.sh, START_PROJECT.bat, SYNC_NOW.bat, the Scheduled Task.
 
+11. (2026-12-13) GitHub and laptop sync:
+   - Pushed `master` and `cloud-dev` to the private GitHub repo; a fresh clone had the same tree as the laptop.
+   - nir-sync.ps1 failed under Windows PowerShell 5.1: `$PSScriptRoot` is empty in a `param()` default with `-File`. Moved into the body.
+   - After the fix, with local changes it stops with SKIPPED and changes nothing.
+
 ## Possible next work (not started)
 - OpenTelemetry span importer.
 - Firefox / Chrome DevTools HAR export (only Playwright's writer is verified).

@@ -18,16 +18,17 @@ Updated: 2026-12-12 ~14:45Z (backup/handoff session).
 | Item | State |
 |---|---|
 | Cloud project folder `/mnt/project-files/network-incident-recorder/` with full git history | yes |
-| Private GitHub repo `ahmedshaaban57/network-incident-recorder` | see `PROGRESS.md` (pending Ahmed creating the empty repo; Claude sessions here cannot create repos) |
+| Private GitHub repo `ahmedshaaban57/network-incident-recorder` | yes, since 2026-12-13: `master` and `cloud-dev` |
 | Branches | `master` (checkpoints), `cloud-dev` (ongoing work) |
-| Laptop clone | yes, 2026-12-13: `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder`; no `origin` until the GitHub repo exists |
+| Laptop clone | yes, 2026-12-13: `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (branch `cloud-dev`, `origin` = the GitHub repo) |
 
 ## Windows sync kit
 
 `SYNC_NOW.bat`, `CHECK_STATUS.bat`, `START_PROJECT.bat`, `scripts/windows/nir-sync.ps1`,
 `install-sync-task.ps1`, `uninstall-sync-task.ps1`, `SYNC_README.md`.
 
-**Not tested on Windows.** What was tested: all three `.ps1` files parse in PowerShell 7.7.1, and
+**2026-12-13, Windows 11, PowerShell 5.1:** `nir-sync.ps1` failed at first (an empty `$PSScriptRoot` in a
+`param()` default); fixed, then run by hand (see `PROGRESS.md` item 11). Earlier, what was tested: all three `.ps1` files parse in PowerShell 7.7.1, and
 `nir-sync.ps1` was run on Linux PowerShell 7.7.1 (with `Test-NetConnection` stubbed, since it is
 Windows-only) against a throwaway local remote in 8 cases: up to date, behind (fast-forwarded),
 uncommitted changes (skipped, file untouched), diverged (skipped, local commit kept), wrong

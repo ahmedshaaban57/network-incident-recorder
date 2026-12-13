@@ -1,8 +1,7 @@
 # Syncing this project to your Windows laptop
 
-> **Not tested on Windows.** These scripts were written in a Linux cloud session and could not be
-> run on Windows there. Run `SYNC_NOW.bat` once by hand and read its output before relying on the
-> Scheduled Task.
+> `nir-sync.ps1` was first run on Windows on 2026-12-13 and works there after one fix. Results are in
+> `PROGRESS.md` item 11. Sync only downloads: commits made on the laptop must be pushed with `git push`.
 
 The cloud copy lives in the private GitHub repo `ahmedshaaban57/network-incident-recorder`.
 Cloud work is pushed to the **`cloud-dev`** branch; `master` holds verified checkpoints.

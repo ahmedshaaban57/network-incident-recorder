@@ -13,7 +13,7 @@
   - Logs to .nir-sync\sync.log, writes .nir-sync\last-success.txt and .nir-sync\status.txt.
   - A lock file prevents two runs at once.
 
-  NOT TESTED ON WINDOWS: written and syntax-reviewed in a Linux cloud session.
+  Run on Windows 11 with PowerShell 5.1 on 2026-12-13.
 
 .PARAMETER RepoPath   Project folder (default: the repo containing this script).
 .PARAMETER Branch     Remote branch to follow (default: cloud-dev).
@@ -21,13 +21,15 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$RepoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
+    [string]$RepoPath,
     [string]$Branch = 'cloud-dev',
     [string]$ExpectedRemote = 'github.com[:/]ahmedshaaban57/network-incident-recorder(\.git)?$',
     [switch]$Quiet
 )
 
 $ErrorActionPreference = 'Stop'
+# Not a param() default: $PSScriptRoot is still empty there in Windows PowerShell 5.1 with -File.
+if (-not $RepoPath) { $RepoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
 $stateDir = Join-Path $RepoPath '.nir-sync'
 New-Item -ItemType Directory -Force -Path $stateDir | Out-Null
 $logFile  = Join-Path $stateDir 'sync.log'

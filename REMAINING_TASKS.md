@@ -4,10 +4,9 @@ Ordered. Take the first unchecked item. Mark it done in this file and in `PROGRE
 
 ## Backup and handoff
 
-- [ ] Push `master` and `cloud-dev` to the private repo `ahmedshaaban57/network-incident-recorder`.
-      Blocked until Ahmed creates the empty private repo (Claude sessions here cannot create repos).
+- [x] (2026-12-13) Pushed `master` and `cloud-dev` to the private repo `ahmedshaaban57/network-incident-recorder`.
 - [x] (2026-12-13) Project copied to the laptop from the cloud bundle.
-- [ ] Add `origin` on the laptop and run `SYNC_NOW.bat` once, after the GitHub repo exists.
+- [x] (2026-12-13) `origin` added on the laptop and the sync script run there.
 - [ ] Optional: install the sync Scheduled Task (Ahmed; `scripts\windows\install-sync-task.ps1`).
 
 ## Development
