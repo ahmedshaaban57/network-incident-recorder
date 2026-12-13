@@ -65,6 +65,8 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - Pushed `master` and `cloud-dev` to the private GitHub repo; a fresh clone had the same tree as the laptop.
    - nir-sync.ps1 failed under Windows PowerShell 5.1: `$PSScriptRoot` is empty in a `param()` default with `-File`. Moved into the body.
    - After the fix, with local changes it stops with SKIPPED and changes nothing.
+   - Also run: already current gives UP TO DATE; a clone one commit behind gives UPDATED (fast-forward).
+   - The Scheduled Task is not installed, and START_PROJECT.bat has not been run on Windows.
 
 ## Possible next work (not started)
 - OpenTelemetry span importer.
