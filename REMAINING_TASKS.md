@@ -18,14 +18,22 @@ audit findings: `PROJECT_AUDIT.md`. Stage 1 (v0.3) first:
        and outputs are written in `nir/cli.py`, and `sys.stdout.reconfigure(encoding="utf-8")`.
        Add a test with an Arabic claim. (START_PROJECT.bat sets `PYTHONUTF8=1` as a stopgap.)
 2. [x] (done 2026-12-13) Fix the `ResourceWarning` the audit reports (database handles; see PROGRESS.md item 10).
-3. [ ] Ask Ahmed to confirm that "branch" means a network site (README says so; unconfirmed).
-4. [ ] CI on `windows-latest` and `ubuntu-latest` (GitHub Actions, free tier for private repos
-       has limited minutes: ask Ahmed before enabling) running the 88 tests.
-5. [ ] Stage 2 items in roadmap order: viewer upload, browser HAR under REA, OpenTelemetry
-       importer, TLS timing, wheel/installer.
+3. [x] (2026-12-14) Ahmed confirmed: "branch" means a network site.
+4. [x] (2026-12-14, approved by Ahmed) CI on Windows and Ubuntu (.github/workflows/tests.yml); green.
+5. Stage 2 items:
+   - [x] viewer upload + `nir add` (2026-12-14)
+   - [x] browser HAR under REA (2026-12-12, Playwright/Chrome only)
+   - [x] OpenTelemetry importer (2026-12-14, REA O1-O3)
+   - [x] TLS timing (2026-12-14, REA L1-L2)
+   - [x] installer: INSTALL.bat + `pip install` wheel (2026-12-14). A single .exe (PyInstaller) is
+         not done: INSTALL.bat needs Python, which the laptop has.
+6. [ ] Next (Stage 2 leftovers / Stage 3): Firefox and DevTools-exported HAR under REA; HTTP/2 in
+       TLS; Windows `pktmon` captures under REA (needs the laptop); per-branch collector (dumpcap
+       ring buffer or live Zeek); baselines per branch.
 
 ## Pending local tasks (need Ahmed's Windows laptop)
 
-- Test `SYNC_NOW.bat`, `CHECK_STATUS.bat`, `START_PROJECT.bat` and the Scheduled Task on Windows.
-  They were only simulated on Linux PowerShell 7 (see `PROJECT_STATUS.md`).
+- Run `INSTALL.bat` on the laptop (CI ran it on a clean GitHub `windows-latest` runner; green), then
+  `START_PROJECT.bat` and the upload form with a real Wireshark capture.
+- Test `CHECK_STATUS.bat` and the Scheduled Task on Windows (`SYNC_NOW.bat` worked on 2026-12-13).
 - Any REA capability that needs his local Windows environment (none identified yet).

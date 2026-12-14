@@ -68,7 +68,33 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - Also run: already current gives UP TO DATE; a clone one commit behind gives UPDATED (fast-forward).
    - The Scheduled Task is not installed, and START_PROJECT.bat has not been run on Windows.
 
+12. (2026-12-14, thread "Finish incident recorder for laptop use") v0.3:
+   - Ahmed confirmed: "branch" = network site. Ahmed approved GitHub Actions CI.
+   - TLS handshake timing from pcaps (ClientHello -> handshake-completing Finished, TLS 1.3 and 1.2),
+     `--tls-keylog` (SSLKEYLOGFILE) to read HTTPS; without keys app/transfer stay unknown.
+     Lab lab/run_tls_capture.sh; REA calls 24-27; findings L1 (TLS 1.3 session tickets look like
+     the first response byte), L2 (curl's TLS time includes client setup before ClientHello).
+     tests/test_tls.py (10; the L1 test fails before the fix).
+   - OpenTelemetry importer (`nir convert otel`, OTLP/JSON): request_id = W3C trace id; phases from
+     Go otelhttptrace spans; SERVER spans as a separate observer. pcap now takes the trace id from
+     `traceparent`, so traces and the wire join exactly. Lab tools/otel-lab (Go 1.26.0, otel
+     v1.48.0, contrib v0.73.0; receiver is ours using the Collector's pdata encoder, labelled);
+     REA calls 28-32; findings O1-O3. tests/test_otel.py (7).
+   - One-step `nir add FILE|FOLDER|ZIP` and the viewer's "Add evidence" upload form (auto-detect,
+     per-run token, same-origin check, size limit; evidence kept in `<db>.evidence/`, gitignored).
+     tests/test_ingest.py (15). importer: no crash for evidence on another Windows drive.
+   - Windows: INSTALL.bat (scripts/windows/install.ps1: Python check, .venv, pip install -e,
+     NIR_TSHARK), NIR.bat, START_PROJECT.bat serves incidents.db.
+   - CI (.github/workflows/tests.yml): Ubuntu Python 3.10/3.13 with tshark, Windows (Python from
+     `py -3`, Wireshark 4.6.10 via choco) running INSTALL.bat -RunTests and NIR.bat. CI found and we
+     fixed: the installer's Python probe failed under Windows PowerShell 5.1 (quotes dropped), and
+     Windows checkouts turned evidence logs into CRLF (SHA mismatch) -> evidence/** and fixtures/** -text.
+     Final: all three CI jobs green; Windows 120 ran, 120 OK, 0 skipped.
+   - Local: `sh demo.sh` rc=0 (new sections 3d TLS, 3e OpenTelemetry); 120 ran, 120 OK.
+   - Not done: Ahmed's own laptop run of INSTALL.bat (CI ran it on a clean Windows Server), the
+     Scheduled Task, HTTP/2, Firefox/DevTools HAR, the Collector binary itself.
+
 ## Possible next work (not started)
-- OpenTelemetry span importer.
 - Firefox / Chrome DevTools HAR export (only Playwright's writer is verified).
-- Zeek on a live interface during a fresh lab run (`--record`), and TLS (ssl.log) timing.
+- Zeek on a live interface during a fresh lab run (`--record`), and Zeek ssl.log TLS timing.
+- HTTP/2 inside TLS (needs keys); Windows pktmon captures (Windows-only, needs the laptop).
