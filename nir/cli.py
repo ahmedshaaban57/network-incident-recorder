@@ -49,6 +49,7 @@ def main(argv=None) -> int:
     conv.add_argument("--out", help="output .jsonl (default: stdout)")
     conv.add_argument("--started-at", help="curl only: epoch seconds or ISO time the run started")
     conv.add_argument("--request-id", action="append", help="curl only: request id per transfer")
+    conv.add_argument("--tls-keylog", help="pcap only: SSLKEYLOGFILE written by the client, to read HTTPS")
 
     srv = sub.add_parser("serve", help="local web viewer for timelines")
     srv.add_argument("--host", default="127.0.0.1")
@@ -114,8 +115,9 @@ def _convert(args) -> int:
     from .adapters.common import write_jsonl
     if args.kind == "pcap":
         from .adapters import pcap
-        events, meta = pcap.convert(args.file, args.branch, args.service)
-        header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}",
+        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog)
+        header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}"
+                  + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
                   "frame numbers in 'detail' refer to the pcap above"]
     elif args.kind == "k6":

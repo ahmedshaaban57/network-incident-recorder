@@ -333,3 +333,55 @@ loopback, Playwright's HAR writer only (Chrome DevTools "Save as HAR" and Firefo
 * **Decision:** no new rule. The T3 chaining already measures 1011 ms, which agrees with the
   HAR's `dns 1009.152`.
 * **Test:** `B4ChromeDnsRetry`.
+
+## TLS timing: curl 8.5.0 (OpenSSL 3.0.13) over HTTPS, TLS 1.3 and 1.2 (findings L1-L2)
+
+Lab: `lab/run_tls_capture.sh` (REA call 24, `capture_process_scenario`, exit 0) records
+`evidence/lab-tls/`: `tls.pcap` (tcpdump), curl `--write-out %{json}` per run, and
+`tls-keylog.txt` (SSLKEYLOGFILE from curl). The certificate and key are made per run and deleted;
+only the session keys of this throwaway lab run are kept so the capture can be decrypted. Requests:
+`tls-001` TLS 1.3, `tls-002` server stalls 600 ms inside the handshake (SNI callback),
+`tls-003` TLS 1.2 (`--tls-max 1.2`), `tls-004`/`tls-005` two transfers on one TLS connection.
+REA call 25 lists every TLS record and SYN as TShark decodes it **without** keys (REA's
+`inspect_packet_capture` has no key-log input); call 26 lists the DNS transactions.
+
+How nir measures TLS from a pcap: start = ClientHello; end = the later of the client's and the
+server's ChangeCipherSpec/Finished flight after ServerHello. For TLS 1.3 that is the client's
+Finished (frames 10, 29, 72 in call 25); for a full TLS 1.2 handshake it is the server's Finished
+(frame 51). Later requests on the same TLS connection get `tls skipped`.
+
+### L1: after a TLS 1.3 handshake, session tickets look like the first response bytes
+
+* **Observed (REA call 25):** on stream 3 the request goes out in frame 73; the server then sends
+  frame 74 (+0.01 ms) and frame 76 (+44 ms), each one 282-byte record with opaque type 23
+  (application data), before the response record in frame 78 (+101 ms, the server waits 100 ms).
+  Stream 0 shows the same with frame 12.
+* **Non-REA check (TShark 4.2.2 with the lab key log):** frames 12, 74 and 76 decrypt to
+  handshake type 4 (NewSessionTicket); the HTTP response starts in frames 14 and 78.
+* **Effect:** "first server payload after the request" (the rule used for cleartext HTTP, T2)
+  gives a TTFB of 0.01 ms instead of 101 ms on an encrypted stream.
+* **Decision:** with `--tls-keylog`, only decrypted application-data records count as response
+  bytes. Without keys, nir reports TCP, TLS and DNS (joined by the ClientHello SNI) for each TLS
+  connection and leaves app and transfer `unknown`, rather than report a wrong TTFB. A slow
+  handshake is still found without keys (`tls-002`: 602 ms).
+* **Test:** `test_tls.py::TlsWithKeys::test_session_ticket_is_not_the_first_response_byte` (fails
+  before the fix), `TlsWithoutKeys` (3 tests).
+
+### L2: curl's TLS time starts at TCP connect, before the ClientHello is sent
+
+* **Observed:** curl's TLS phase is `time_appconnect - time_connect`. For `tls-001` that is
+  5.5 ms; the wire handshake (ClientHello frame 6 to client Finished frame 10, call 25) is 3.0 ms.
+  The ClientHello leaves 2.4 ms after the SYN-ACK (frames 4 and 6). `tls-003`: curl 3.8 ms, wire
+  1.8 ms, gap 1.9 ms. In an earlier, unrecorded trial run (non-REA) the gap on the first transfer
+  was 7 ms, which looks like the client loading its CA file.
+* **Decision:** no change; both numbers are kept as separate sources and agree within the roadmap
+  tolerance of max(5 ms, 10%). Read curl's TLS figure as "client TLS setup + handshake"; the pcap
+  figure is the handshake on the wire.
+* **Test:** `test_tls.py::TlsWithKeys::test_agrees_with_curl_within_tolerance`.
+
+### Limits (honest)
+
+* HTTP/2 inside TLS is not decoded (the lab forces `--http1.1`); browsers and curl use h2 by
+  default, so with keys an h2 connection still yields only TCP/TLS/DNS.
+* TLS 1.3 0-RTT and QUIC/HTTP3 were not tested.
+* REA could not decrypt; the decrypted view is TShark with the key log (non-REA).
