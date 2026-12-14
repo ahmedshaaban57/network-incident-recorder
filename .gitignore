@@ -24,3 +24,4 @@ venv/
 *.pcapng
 captures/
 private/
+tools/otel-lab/bin/

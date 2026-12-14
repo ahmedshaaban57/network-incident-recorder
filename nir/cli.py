@@ -42,8 +42,8 @@ def main(argv=None) -> int:
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
     imp.add_argument("files", nargs="+")
 
-    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek"))
+    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek, otel) to schema-v1 JSONL")
+    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek", "otel"))
     conv.add_argument("file", help="input file (zeek: directory holding conn/dns/http logs)")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
@@ -168,6 +168,12 @@ def _convert(args) -> int:
                   + ", ".join(f"{v} sha256={meta['sha256'][k]}" for k, v in meta["logs"].items()),
                   f"{meta['requests']} HTTP request(s), {meta['dns_rows']} dns.log row(s); "
                   "'detail' cites the log line"]
+    elif args.kind == "otel":
+        from .adapters import otel
+        events, meta = otel.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from OTLP/JSON traces {meta['otel']} sha256={meta['sha256']}",
+                  f"{meta['spans']} spans in {meta['traces']} traces; {meta['requests']} HTTP client request(s), "
+                  f"{meta['server_spans']} server span(s); request_id = W3C trace id"]
     elif args.kind == "har":
         from .adapters import har
         events, meta = har.convert(args.file, args.branch, args.service)

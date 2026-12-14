@@ -385,3 +385,51 @@ Finished (frames 10, 29, 72 in call 25); for a full TLS 1.2 handshake it is the 
   default, so with keys an h2 connection still yields only TCP/TLS/DNS.
 * TLS 1.3 0-RTT and QUIC/HTTP3 were not tested.
 * REA could not decrypt; the decrypted view is TShark with the key log (non-REA).
+
+## OpenTelemetry: Go SDK v1.48.0, otelhttp + otelhttptrace v0.73.0, OTLP/JSON (findings O1-O3)
+
+Lab: `lab/run_otel_capture.sh` (REA call 28, `capture_process_scenario`, exit 0) records
+`evidence/lab-otel/`: `otel.pcap` (tcpdump) and `otel-traces.jsonl`. A Go client
+(`tools/otel-lab/client`) wraps its transport with otelhttp and otelhttptrace; a Go server
+(`tools/otel-lab/server`) uses otelhttp's handler; both export over OTLP/HTTP to
+`tools/otel-lab/receiver`, which writes each export request as one line with the Collector's pdata
+`ptrace.JSONMarshaler` (the encoder the Collector's file exporter uses). **The receiver is ours,
+not the Collector binary.** REA call 29 (`inspect_go_binary`) confirms what the client was built
+with: go1.26.0, otel v1.48.0, otelhttp/otelhttptrace v0.73.0, proto/otlp v1.11.0. Calls 30/31 list
+the DNS and HTTP packets; every request carries `Traceparent: 00-<trace id>-<span id>-01`.
+
+How nir reads it (`nir/adapters/otel.py`): request_id = trace id; dns/tcp/tls from the
+`http.dns`/`http.connect`/`http.tls` spans; reused connections from `http.getconn`
+(`http.conn.reused=true`); app = end of `http.send` to start of `http.receive`; the SERVER span is a
+separate observer. The pcap converter now takes the trace id from `traceparent` when there is no
+`X-Request-ID`, so wire and traces join **exactly**, not by inference. All six requests agree with
+the wire within max(5 ms, 10%), including the 1001 ms DNS lookup where the first A query was lost.
+
+### O1: no span covers the wait for the server
+
+* **Observed (otel-traces.jsonl; non-REA reading of the spans):** for `/delay/1500` the client spans
+  are `http.send` 12.8 ms after start and `http.receive` 1516.4 ms after start; nothing covers the
+  1.5 s between them. In a trace viewer the slow part is a gap. The SERVER span (1500.9 ms) is the
+  only span that shows it. Source (`clienttrace.go` v0.73.0, non-REA): `http.receive` starts at
+  `GotFirstResponseByte`.
+* **Decision:** nir derives app from the two span edges; it agrees with the wire (1501 ms).
+
+### O2: `http.receive` ends when the connection goes back to the pool
+
+* **Source reading (non-REA):** `putIdleConn` ends `http.receive`. In the lab (keep-alive on, body
+  read) it agrees with the wire (0.1 ms). With keep-alive off or an unread body that hook may never
+  run, so the span would not be exported and transfer stays `unknown`. Not tested in the lab.
+
+### O3: where OpenTelemetry is better than TShark
+
+* The `http.dns` span measures what the application waited for: 1001.3 ms when the A query was
+  lost and the Go resolver retried with a new id. TShark times that retry alone
+  (`dns.time 0.000377`, REA call 30 frame 38: finding T3). The OTel span needs no chaining rule.
+
+### Limits (honest)
+
+* Only Go's otelhttptrace span names are mapped. Clients without sub-spans (most auto-instrumented
+  Java, Python, .NET HttpClient) give one CLIENT span that is not split (`meta["unsplit"]`).
+* The OpenTelemetry Collector binary itself was not run; only its pdata JSON encoder.
+* Several HTTP client requests in one trace are named `<trace id>-<span id>`; a pcap cannot tell
+  them apart by `traceparent` alone and repeats get `~2` (rule B3).

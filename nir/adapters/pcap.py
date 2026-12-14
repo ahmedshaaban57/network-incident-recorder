@@ -64,6 +64,20 @@ def _vals(r: dict, key: str) -> list:
     return [str(x) for x in v] if isinstance(v, list) else [str(v)]
 
 
+def _request_ids(lines) -> set:
+    """X-Request-ID values; without one, the trace id of a W3C traceparent header (OpenTelemetry)."""
+    xr = {l.split(":", 1)[1].strip() for l in lines if l.lower().startswith("x-request-id:")}
+    if xr:
+        return xr
+    out = set()
+    for l in lines:
+        if l.lower().startswith("traceparent:"):
+            parts = l.split(":", 1)[1].strip().split("-")
+            if len(parts) >= 4 and len(parts[1]) == 32:
+                out.add(parts[1].lower())
+    return out
+
+
 def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None) -> list[dict]:
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
@@ -225,7 +239,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     for sid in streams:
         for reqn in streams[sid]["requests"]:
             lines = by_frame[reqn].get("http.request.line") or []
-            vals = {l.split(":", 1)[1].strip() for l in lines if l.lower().startswith("x-request-id:")}
+            vals = _request_ids(lines)
             if len(vals) == 1:
                 id_seen.setdefault(vals.pop(), []).append(reqn)
     for rid0, frames in id_seen.items():
@@ -258,8 +272,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             for i, reqn in enumerate(st["requests"]):
                 req = by_frame[reqn]
                 lines = req.get("http.request.line") or []
-                ids = sorted({l.split(":", 1)[1].strip() for l in lines
-                              if l.lower().startswith("x-request-id:")})
+                ids = sorted(_request_ids(lines))
                 corr = None
                 if len(ids) == 1 and reqn in repeat_name:
                     rid, first = repeat_name[reqn]
