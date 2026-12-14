@@ -25,3 +25,6 @@ venv/
 captures/
 private/
 tools/otel-lab/bin/
+# Evidence you add with `nir add` or the viewer upload (may hold real captures): never upload
+*.db.evidence/
+*.db-journal
