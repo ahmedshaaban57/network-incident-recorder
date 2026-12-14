@@ -14,6 +14,9 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 Set-Location $root
 $env:PYTHONUTF8 = '1'
+# Native programs (python, pip) report through exit codes; Windows PowerShell 5.1 would turn
+# their stderr output into terminating errors under 'Stop'.
+$ErrorActionPreference = 'Continue'
 
 function Say($msg, $color = 'Gray') { Write-Host $msg -ForegroundColor $color }
 
@@ -25,9 +28,14 @@ $candidates = @(
 )
 foreach ($c in $candidates) {
     if (-not (Get-Command $c.Exe -ErrorAction SilentlyContinue)) { continue }
-    $pyArgs = $c.Pre + @('-c', 'import sys; print("%d.%d" % sys.version_info[:2])')
-    try { $ver = (& $c.Exe @pyArgs 2>$null | Select-Object -First 1) } catch { continue }
-    if ($LASTEXITCODE -eq 0 -and $ver -and ([version]$ver -ge [version]'3.10')) { $py = $c; break }
+    # No double quotes inside the -c code: Windows PowerShell 5.1 drops them when calling programs.
+    $pyArgs = $c.Pre + @('-c', 'import sys; print(sys.version_info[0] * 100 + sys.version_info[1])')
+    $out = (& $c.Exe @pyArgs 2>$null) -join ''
+    if ($LASTEXITCODE -eq 0 -and $out -match '^\d+$' -and [int]$out -ge 310) {
+        $ver = '{0}.{1}' -f [math]::Floor([int]$out / 100), ([int]$out % 100)
+        $py = $c
+        break
+    }
 }
 if (-not $py) {
     Say 'Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH"), then run INSTALL.bat again.' Red

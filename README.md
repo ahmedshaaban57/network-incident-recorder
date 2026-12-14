@@ -1,7 +1,8 @@
 # nir: offline network incident recorder
 
 Answers the on-call question **"Where did the delay start?"** for one branch, service and time
-window. It imports evidence (its own event files, packet captures, curl timing output), rebuilds
+window. It imports evidence (its own event files, packet captures incl. HTTPS with or without TLS keys,
+curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces), rebuilds
 each request's timeline, and reports observed durations for **DNS resolution, TCP connect, TLS,
 application response (time to first byte) and response transfer**. Every number traces back to
 a `file:line` of evidence, and through that to a pcap frame number where there is one.
@@ -15,7 +16,7 @@ Requirements: Python 3.10+ (standard library only). TShark 4.x is needed only fo
 captures (`apt-get install tshark`). Node 22+ is needed only to re-run the REA analysis.
 
 ```sh
-sh demo.sh           # fresh demo.db, all demo datasets + upstream comparison, reports in examples/, 54 tests
+sh demo.sh           # fresh demo.db, all demo datasets + upstream comparison, reports in examples/, runs the tests
 sh demo.sh --serve   # same, then open http://127.0.0.1:8765/ for the web viewer
 sh demo.sh --record  # records a NEW lab capture first (root + tcpdump + tshark)
 ```
@@ -27,7 +28,21 @@ The generated reports are [`examples/incident-report.md`](examples/incident-repo
 curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0, TShark 4.2.2 and nir, including where the
 upstream tools do better). Research and license notes: [`RESEARCH.md`](RESEARCH.md).
 
-## A realistic workflow
+**Windows laptop:** double-click `INSTALL.bat` once, then `START_PROJECT.bat` and use the
+**Add evidence** box in the viewer, or `NIR.bat --db incidents.db add FILES... --branch B --service S`.
+Step by step: [`BEGINNER_GUIDE_EN.md`](BEGINNER_GUIDE_EN.md) section 4a /
+[`BEGINNER_GUIDE_AR.md`](BEGINNER_GUIDE_AR.md) (Egyptian Arabic).
+
+## The one-step way
+
+```sh
+# detect, convert and import in one go (files, folders or .zip); copies kept in incidents.db.evidence/
+python3 -m nir --db incidents.db add capture.pcapng tls-keys.txt browser.har traces.jsonl \
+        --branch branch-north --service payments-api
+python3 -m nir --db incidents.db serve     # the viewer has an "Add evidence" upload form too
+```
+
+## A realistic workflow (step by step)
 
 ```sh
 # 1. Convert whatever evidence you have into the event schema (one JSONL file each)
@@ -38,6 +53,8 @@ python3 -m nir convert har      mitmproxy.har  --branch ... --service ... --out 
 python3 -m nir convert k6       k6-out.json    --branch ... --service ... --out k6.jsonl    # k6 --out json
 python3 -m nir convert blackbox probe.prom     --branch ... --service ... --out bbe.jsonl   # blackbox_exporter /probe
 python3 -m nir convert zeek     zeek-logs/     --branch ... --service ... --out zeek.jsonl  # dir with conn/dns/http.log (TSV or JSON)
+python3 -m nir convert otel     traces.jsonl   --branch ... --service ... --out otel.jsonl  # OTLP/JSON (Collector file exporter)
+python3 -m nir convert pcap https.pcapng --tls-keylog keys.txt --branch ... --service ... --out tls.jsonl  # SSLKEYLOGFILE
 # 2. Import (idempotent; duplicates and bad lines are recorded, never silently dropped)
 python3 -m nir --db incidents.db import pcap.jsonl curl.jsonl app-events.jsonl claims.jsonl
 # 3. Ask the question

@@ -30,6 +30,13 @@ jobs:
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tshark
           tshark --version | head -1
+          # Some Ubuntu images confine tshark with AppArmor, which then refuses to read files in
+          # the workspace ("You don't have permission to read the file"). Unload such profiles.
+          ls /etc/apparmor.d | grep -i -E 'shark|dumpcap' || true
+          for p in /etc/apparmor.d/*shark* /etc/apparmor.d/*dumpcap*; do
+            [ -f "$p" ] && sudo apparmor_parser -R "$p" && echo "unloaded $p" || true
+          done
+          tshark -r evidence/lab/capture.pcap -c 1 > /dev/null && echo "tshark can read workspace files"
       - name: Install nir (wheel) and check the command
         run: |
           python -m pip install --disable-pip-version-check .

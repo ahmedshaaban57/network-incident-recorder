@@ -85,6 +85,25 @@ py -m nir --db demo.db serve
 
 **Stop it:** click the PowerShell window and press **Ctrl+C**.
 
+## 4a. The easy way (new in v0.3): INSTALL.bat, then add your own evidence
+
+Your laptop copy is in `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` and updates itself from GitHub (`SYNC_NOW.bat`).
+
+1. **Install once.** Double-click `INSTALL.bat` in that folder.
+   *What it does:* finds Python, makes a private `.venv` folder for nir, installs nir there, and finds Wireshark's TShark in `C:\Program Files\Wireshark` (it saves `NIR_TSHARK` for you, so you don't need to change PATH).
+   *You should see* green lines ending with `nir is installed.` If you see red text, copy it to Claude.
+2. **Start the viewer.** Double-click `START_PROJECT.bat`. Your browser opens **http://127.0.0.1:8765/**. The page is empty the first time: that is normal (`START_PROJECT.bat demo.db` shows the example incident instead).
+3. **Add evidence without typing commands.** In the **Add evidence** box: type the **Branch** (the site, e.g. `cairo-office`) and the **Service** (e.g. `payments-api`), then drop your files on the dashed box and press **Upload and import**. It recognises pcap/pcapng (Wireshark), HAR (browser DevTools: Network tab, *Export HAR*; note that only Playwright-made HARs are verified so far), curl JSON, k6 JSON, blackbox output, Zeek logs, OpenTelemetry OTLP JSON traces, nir JSONL and `.zip` files of these.
+   *You should see* a table: each file, what it was detected as, and how many events were imported. Click **Show the timeline**.
+4. **The same from PowerShell** (in the project folder):
+   ```powershell
+   .\NIR.bat --db incidents.db add "C:\captures\slow.pcapng" --branch cairo-office --service payments-api
+   .\NIR.bat --db incidents.db timeline --branch cairo-office --service payments-api
+   ```
+   *What it does:* the first line detects, converts and imports the capture; the second prints where the delay started.
+5. **HTTPS captures.** Without keys nir still measures DNS, TCP and the **TLS handshake** (so a slow handshake is found), but the server response time stays `unknown`, because encrypted data can't be read. To get it too, record the browser's TLS keys: in PowerShell run `$env:SSLKEYLOGFILE = "$HOME\Desktop\tls-keys.txt"`, close every Chrome/Edge window first, then start the browser **from that same PowerShell window** (`start chrome`), reproduce the problem while Wireshark captures, then upload the capture **and** `tls-keys.txt` together. Keep that key file private and delete it afterwards: anyone with it can read that capture.
+6. Your uploaded files and their converted copies are kept next to the database in `incidents.db.evidence\` so every number in a report still points at a real file. That folder is never uploaded to GitHub (`.gitignore`).
+
 ## 5. Tomorrow (restart)
 
 Open PowerShell, then:
