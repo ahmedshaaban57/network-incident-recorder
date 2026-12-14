@@ -168,7 +168,8 @@ class Upload(unittest.TestCase):
             with self.opener.open(req) as r:
                 return r.status, r.read().decode()
         except urllib.error.HTTPError as e:
-            return e.code, e.read().decode()
+            with e:
+                return e.code, e.read().decode()
 
     def fixture_files(self):
         out = []
