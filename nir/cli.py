@@ -36,7 +36,8 @@ def _utf8_stdio() -> None:
 def main(argv=None) -> int:
     _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nir", description="Offline network incident recorder")
-    ap.add_argument("--db", default="incidents.db", help="SQLite database path")
+    ap.add_argument("--db", default=os.environ.get("NIR_DB") or "incidents.db",
+                    help="SQLite database path (default: $NIR_DB, else incidents.db)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
@@ -59,10 +60,15 @@ def main(argv=None) -> int:
     add.add_argument("--service", required=True)
     add.add_argument("--started-at", help="curl/blackbox only: when the run started (epoch or ISO with zone)")
 
-    srv = sub.add_parser("serve", help="local web viewer for timelines")
-    srv.add_argument("--host", default="127.0.0.1")
-    srv.add_argument("--port", type=int, default=8765)
-    srv.add_argument("--max-upload-mb", type=int, default=200, help="largest upload accepted by the viewer")
+    for name, hlp in (("serve", "local web viewer for timelines"),
+                      ("dashboard", "same as serve, and opens the browser on the right address")):
+        srv = sub.add_parser(name, help=hlp)
+        srv.add_argument("--host", default="127.0.0.1")
+        srv.add_argument("--port", type=int, default=8765,
+                         help="first port to try; if another program uses it, the next free one is used")
+        srv.add_argument("--max-upload-mb", type=int, default=200, help="largest upload accepted by the viewer")
+        srv.add_argument("--open", action="store_true", default=(name == "dashboard"),
+                         help="open the dashboard in the default browser")
 
     for name in ("timeline", "report", "summary"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
@@ -83,9 +89,13 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     if args.cmd == "convert":
         return _convert(args)
-    if args.cmd == "serve":
+    if args.cmd in ("serve", "dashboard"):
         from .web import serve
-        serve(args.db, args.host, args.port, args.max_upload_mb)
+        try:
+            serve(args.db, args.host, args.port, args.max_upload_mb, open_browser=args.open)
+        except OSError as exc:
+            print(f"nir: cannot start the dashboard: {exc}", file=sys.stderr)
+            return 1
         return 0
     # Windows cannot delete or move a database file that is still open, so always close it.
     with closing(store.connect(args.db)) as conn:

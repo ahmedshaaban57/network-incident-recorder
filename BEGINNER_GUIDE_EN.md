@@ -79,7 +79,7 @@ fixtures/incident-2026-12-10/resolver.jsonl: 1 events, 0 claims, 0 duplicates ig
 py -m nir --db demo.db serve
 ```
 *What it does:* starts the local web viewer.
-*You should see:* `nir viewer on http://127.0.0.1:8765/  (database demo.db; Ctrl-C to stop)`. **This means it started successfully.** The window now stays busy; that is normal.
+*You should see:* `nir dashboard on http://127.0.0.1:8765/  (database ...demo.db; Ctrl-C to stop)`. **This means it started successfully.** The window now stays busy; that is normal.
 
 **Open the interface:** open your browser and go to **http://127.0.0.1:8765/**. Choose `branch-north / payments-api` and press the button. You will see three requests with waterfall bars.
 
@@ -272,7 +272,9 @@ py -m unittest discover -s tests
 | `tshark not found` | TShark not installed or not on PATH | set `$env:NIR_TSHARK` as in Demo 3 |
 | `already imported (same sha256), skipped` | you imported the same file twice | normal; nothing to fix |
 | browser says "can't reach" | viewer not running | run `serve` again and keep the window open |
-| `address already in use` | viewer already running elsewhere | close the other window, or `serve --port 8766` and open `http://127.0.0.1:8766/` |
+| The page shows only one line of text, e.g. "Open the dashboard with: dir3 dashboard" | ANOTHER program (not nir) is using port 8765 | use `START_PROJECT.bat` or `NIR.bat dashboard`: nir now sees the port is taken, moves to 8766 (or the next free one), prints the real address and opens it for you |
+| `no free port in 8765-8784` | 20 ports in a row are taken | close the other programs, or `NIR.bat dashboard --port 9000` |
+| dashboard is empty after `NIR.bat add ...` | data went to a different database | update: `NIR.bat` now always uses `incidents.db` in the project folder, the same file `START_PROJECT.bat` shows |
 | import prints `rejected ...` and exit code 1 | a line is invalid (for example a time without timezone) | read the reason printed; fix that line |
 | `sh demo.sh` doesn't work | it is a Linux script | use the commands in this guide instead |
 

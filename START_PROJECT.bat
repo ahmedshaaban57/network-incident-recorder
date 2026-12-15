@@ -12,14 +12,14 @@ set "PY=python"
 where py >nul 2>nul && set "PY=py -3"
 if exist "%~dp0.venv\Scripts\python.exe" set PY="%~dp0.venv\Scripts\python.exe"
 %PY% -m nir --help >nul 2>nul || (echo Python 3.10+ is required: https://www.python.org/downloads/  then run INSTALL.bat & pause & exit /b 1)
-set "DB=incidents.db"
+set "DB=%~dp0incidents.db"
 if not "%~1"=="" set "DB=%~1"
-if /i "%DB%"=="demo.db" if not exist demo.db (
+if /i "%~1"=="demo.db" if not exist demo.db (
   echo Creating demo.db from the synthetic incident fixture...
   %PY% -m nir --db demo.db add fixtures\incident-2026-12-10 --branch branch-north --service payments-api
 )
-echo Starting the viewer on %DB% at http://127.0.0.1:8765/  (Ctrl+C to stop)
+echo Starting the nir dashboard on %DB%  (Ctrl+C or close this window to stop)
+echo If port 8765 is taken by another program, nir picks the next free port and opens THAT address.
 echo Use the "Add evidence" box on the page to upload pcap, HAR, OTLP JSON and other files.
-start "" http://127.0.0.1:8765/
-%PY% -m nir --db "%DB%" serve --host 127.0.0.1 --port 8765
+%PY% -m nir --db "%DB%" dashboard --host 127.0.0.1 --port 8765
 pause

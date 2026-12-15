@@ -81,7 +81,7 @@ fixtures/incident-2026-12-10/resolver.jsonl: 1 events, 0 claims, 0 duplicates ig
 py -m nir --db demo.db serve
 ```
 *بيعمل إيه:* بيشغّل صفحة العرض.
-*المفروض تشوف:* `nir viewer on http://127.0.0.1:8765/  (database demo.db; Ctrl-C to stop)`. **ده معناه إنه اشتغل بنجاح.** الشباك هيفضل مشغول، وده طبيعي.
+*المفروض تشوف:* `nir dashboard on http://127.0.0.1:8765/  (database ...demo.db; Ctrl-C to stop)`. **ده معناه إنه اشتغل بنجاح.** الشباك هيفضل مشغول، وده طبيعي.
 
 **افتح الواجهة:** افتح المتصفح وروح على **http://127.0.0.1:8765/**. اختار `branch-north / payments-api` ودوس الزرار. هتشوف 3 requests ومعاهم أعمدة waterfall (كل عمود بيوري كل مرحلة أخدت قد إيه).
 
@@ -274,7 +274,9 @@ py -m unittest discover -s tests
 | `tshark not found` | TShark مش متسطب أو الويندوز مش عارف مكانه | اكتب `$env:NIR_TSHARK` زي التجربة 3 |
 | `already imported (same sha256), skipped` | استوردت نفس الملف مرتين | طبيعي، مفيش حاجة تتصلح |
 | المتصفح بيقول "can't reach" | صفحة العرض مش شغالة | شغّل `serve` تاني وسيب الشباك مفتوح |
-| `address already in use` | العرض شغال في شباك تاني | اقفل الشباك التاني، أو `serve --port 8766` وافتح `http://127.0.0.1:8766/` |
+| الصفحة فيها سطر واحد بس، مثلاً "Open the dashboard with: dir3 dashboard" | برنامج **تاني** (مش nir) شغال على البورت 8765 | استخدم `START_PROJECT.bat` أو `NIR.bat dashboard`: nir دلوقتي بيعرف إن البورت مشغول، بيروح على 8766 (أو أول بورت فاضي)، بيطبع العنوان الصح ويفتحهولك لوحده |
+| `no free port in 8765-8784` | 20 بورت ورا بعض مشغولين | اقفل البرامج التانية، أو `NIR.bat dashboard --port 9000` |
+| الصفحة فاضية بعد `NIR.bat add ...` | الداتا راحت لقاعدة بيانات تانية | حدّث المشروع: `NIR.bat` دلوقتي دايماً بيستخدم `incidents.db` اللي في فولدر المشروع، نفس الملف اللي `START_PROJECT.bat` بيعرضه |
 | الاستيراد بيطبع `rejected ...` | فيه سطر غلط (مثلاً وقت من غير timezone) | اقرا السبب المكتوب وصلّح السطر |
 | `sh demo.sh` مش شغال | ده script لـ Linux | استخدم الأوامر اللي في الدليل ده |
 
