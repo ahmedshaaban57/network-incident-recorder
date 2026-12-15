@@ -2,3 +2,7 @@
 *.ps1 text eol=crlf
 *.sh  text eol=lf
 *.pcap binary
+# Evidence and fixtures are cited by SHA-256 and line number: keep them byte-exact on every OS
+# (Windows Git would otherwise turn LF into CRLF on checkout).
+evidence/** -text
+fixtures/** -text

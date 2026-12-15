@@ -1,11 +1,19 @@
 """Local, offline web viewer: `python3 -m nir --db FILE serve` then open http://127.0.0.1:8765/
 
-Read-only. Binds to 127.0.0.1 by default and loads no external assets.
+Binds to 127.0.0.1 by default and loads no external assets. The only thing that writes is the
+"Add evidence" form (POST /upload): it needs a per-run token embedded in the page, refuses other
+origins and bodies over --max-upload-mb, and hands the files to nir.ingest (same as `nir add`).
 """
 from __future__ import annotations
 
+import email.parser
+import email.policy
 import html
 import json
+import os
+import secrets
+import shutil
+import tempfile
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -36,6 +44,8 @@ th{font-size:12px;color:#555;font-weight:600}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:middle}
 code{font:12px ui-monospace,Menlo,Consolas,monospace;background:#f1f3f6;padding:0 3px;border-radius:3px}
 details summary{cursor:pointer;color:#2f6fde}
+.drop{flex:1 1 100%;border:2px dashed #9aa6b8;border-radius:6px;padding:18px;text-align:center;color:#555;background:#fafbfc}
+.drop input{border:0;margin-top:6px}.ok{color:#1d7a35}.err{color:#b3261e;font-weight:600}
 """
 
 
@@ -93,7 +103,38 @@ def _waterfall(t) -> str:
     return "".join(out)
 
 
-def page_index(db: str, q: dict) -> str:
+def _upload_form(token: str, branch: str, service: str) -> str:
+    return f"""<form method="post" action="/upload" enctype="multipart/form-data" style="margin-top:14px">
+      <input type="hidden" name="token" value="{esc(token)}">
+      <label>Branch (site)<input name="branch" required value="{esc(branch)}" placeholder="cairo-office"></label>
+      <label>Service<input name="service" required value="{esc(service)}" placeholder="payments-api"></label>
+      <label>Started at (curl/blackbox only)<input name="started_at" placeholder="2026-12-10T09:00:00+02:00"></label>
+      <label class="drop">Add evidence: drop files here or click to choose (pcap/pcapng, HAR, curl JSON, k6 JSON,
+        blackbox probe, Zeek logs, OTLP JSON traces, nir JSONL, TLS key log, or a .zip of them)
+        <input type="file" name="files" multiple required></label>
+      <button>Upload and import</button></form>"""
+
+
+def page_upload_result(items, branch: str, service: str) -> str:
+    rows = []
+    for it in items:
+        if it.error:
+            status = f"<span class='err'>{esc(it.error)}</span>"
+        elif it.kind in ("keylog", "sidecar", "ignored"):
+            status = f"<span class='muted'>{esc(it.note)}</span>"
+        else:
+            status = (f"<span class='ok'>{it.events} events, {it.claims} claims</span>, {it.duplicates} duplicates "
+                      f"ignored, {it.rejects} rejected" + (f"<br><span class='muted'>{esc(it.note)}</span>" if it.note else ""))
+            for m in it.reject_messages[:20]:
+                status += f"<br><span class='err'>rejected {esc(m)}</span>"
+        rows.append(f"<tr><td><code>{esc(it.name)}</code></td><td>{esc(it.kind or '?')}</td><td>{status}</td></tr>")
+    qs = urlencode({"branch": branch, "service": service})
+    return _wrap(f"<section><h2>Upload result</h2><table><tr><th>file</th><th>detected as</th><th>result</th></tr>"
+                 f"{''.join(rows)}</table><p><a href='/?{esc(qs)}'>Show the timeline for {esc(branch)} / {esc(service)}</a>"
+                 f" · <a href='/'>Back</a></p></section>")
+
+
+def page_index(db: str, q: dict, token: str = "") -> str:
     scopes = _scopes(db)
     branch = q.get("branch") or (scopes[0][0] if scopes else "")
     service = q.get("service") or (scopes[0][1] if scopes else "")
@@ -109,8 +150,11 @@ def page_index(db: str, q: dict) -> str:
       <label>Since (ISO, with zone)<input name="since" value="{esc(since)}" placeholder="2026-12-10T08:55:00Z"></label>
       <label>Until<input name="until" value="{esc(until)}" placeholder="2026-12-10T09:10:00Z"></label>
       <button>Show timeline</button></form>"""]
+    if token:
+        body.append(_upload_form(token, branch, service))
     if not scopes:
-        body.append("<section>No events imported yet. Run <code>python3 -m nir --db FILE import ...</code>.</section>")
+        body.append("<section>No events imported yet. Add evidence with the form above, or run "
+                    "<code>nir --db FILE add ...</code>.</section>")
         return _wrap("".join(body))
     try:
         with closing(store.connect(db)) as conn:
@@ -199,7 +243,26 @@ def _wrap(body: str) -> str:
             f"<p>Where did the delay start? Offline, evidence-first timelines.</p></header><main>{body}</main></html>")
 
 
-def make_handler(db: str):
+def parse_multipart(ctype: str, body: bytes) -> tuple[dict, list]:
+    """Return (fields, files) from a multipart/form-data body; files are (filename, bytes)."""
+    msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
+        b"Content-Type: " + ctype.encode("latin-1") + b"\r\nMIME-Version: 1.0\r\n\r\n" + body)
+    if not msg.is_multipart():
+        raise ValueError("expected multipart/form-data")
+    fields, files = {}, []
+    for part in msg.iter_parts():
+        name = part.get_param("name", header="content-disposition")
+        filename = part.get_filename()
+        data = part.get_payload(decode=True) or b""
+        if filename is not None:
+            if filename:
+                files.append((filename, data))
+        elif name:
+            fields[name] = data.decode("utf-8", "replace").strip()
+    return fields, files
+
+
+def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, ctype, body: str):
             data = body.encode()
@@ -216,7 +279,7 @@ def make_handler(db: str):
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             try:
                 if u.path == "/":
-                    return self._send(200, "text/html; charset=utf-8", page_index(db, q))
+                    return self._send(200, "text/html; charset=utf-8", page_index(db, q, token))
                 if u.path in ("/api/timeline", "/report.md"):
                     if not q.get("branch") or not q.get("service"):
                         return self._send(400, "text/plain", "branch and service are required\n")
@@ -231,14 +294,63 @@ def make_handler(db: str):
             except ValueError as exc:
                 return self._send(400, "text/plain", f"bad request: {exc}\n")
 
+        def do_POST(self):
+            u = urlparse(self.path)
+            if u.path != "/upload" or not token:
+                return self._send(404, "text/plain", "not found\n")
+            origin = self.headers.get("Origin")
+            if origin and urlparse(origin).netloc != self.headers.get("Host"):
+                return self._send(403, "text/plain", "upload refused: request came from another site\n")
+            try:
+                length = int(self.headers.get("Content-Length") or "")
+            except ValueError:
+                return self._send(411, "text/plain", "Content-Length required\n")
+            if length > max_upload:
+                if length <= 4 * max_upload:  # drain it so the browser can show the message
+                    left = length
+                    while left > 0:
+                        chunk = self.rfile.read(min(left, 1 << 20))
+                        if not chunk:
+                            break
+                        left -= len(chunk)
+                self.close_connection = True
+                return self._send(413, "text/plain",
+                                  f"upload too large ({length} bytes; limit {max_upload} bytes, see --max-upload-mb)\n")
+            body = self.rfile.read(length)
+            try:
+                fields, files = parse_multipart(self.headers.get("Content-Type", ""), body)
+            except ValueError as exc:
+                return self._send(400, "text/plain", f"bad upload: {exc}\n")
+            if not secrets.compare_digest(fields.get("token", ""), token):
+                return self._send(403, "text/plain", "upload refused: reload the page and try again\n")
+            branch, service = fields.get("branch", ""), fields.get("service", "")
+            if not branch or not service or not files:
+                return self._send(400, "text/plain", "branch, service and at least one file are required\n")
+            from . import ingest
+            tmp = tempfile.mkdtemp(prefix="nir-upload-")
+            try:
+                paths = []
+                for i, (name, data) in enumerate(files):
+                    p = os.path.join(tmp, f"{i}-{ingest.safe_name(name)}")
+                    with open(p, "wb") as fh:
+                        fh.write(data)
+                    paths.append((name, p))
+                with closing(store.connect(db)) as conn:
+                    items = ingest.add_files(conn, db, paths, branch, service, fields.get("started_at") or None)
+            except (ValueError, OSError) as exc:
+                return self._send(400, "text/plain", f"upload failed: {exc}\n")
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service))
+
         def log_message(self, *args):
             pass
 
     return Handler
 
 
-def serve(db: str, host: str = "127.0.0.1", port: int = 8765) -> None:
-    srv = ThreadingHTTPServer((host, port), make_handler(db))
+def serve(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200) -> None:
+    srv = ThreadingHTTPServer((host, port), make_handler(db, secrets.token_urlsafe(16), max_upload_mb << 20))
     print(f"nir viewer on http://{host}:{port}/  (database {db}; Ctrl-C to stop)", flush=True)
     try:
         srv.serve_forever()

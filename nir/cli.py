@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from contextlib import closing
 
@@ -41,18 +42,27 @@ def main(argv=None) -> int:
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
     imp.add_argument("files", nargs="+")
 
-    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek"))
+    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek, otel) to schema-v1 JSONL")
+    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek", "otel"))
     conv.add_argument("file", help="input file (zeek: directory holding conn/dns/http logs)")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
     conv.add_argument("--out", help="output .jsonl (default: stdout)")
     conv.add_argument("--started-at", help="curl only: epoch seconds or ISO time the run started")
     conv.add_argument("--request-id", action="append", help="curl only: request id per transfer")
+    conv.add_argument("--tls-keylog", help="pcap only: SSLKEYLOGFILE written by the client, to read HTTPS")
+
+    add = sub.add_parser("add", help="detect, convert and import evidence files in one step "
+                                     "(pcap, HAR, curl, k6, blackbox, Zeek logs, OTLP JSON, nir JSONL, .zip)")
+    add.add_argument("files", nargs="+")
+    add.add_argument("--branch", required=True, help="network branch (site/location)")
+    add.add_argument("--service", required=True)
+    add.add_argument("--started-at", help="curl/blackbox only: when the run started (epoch or ISO with zone)")
 
     srv = sub.add_parser("serve", help="local web viewer for timelines")
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8765)
+    srv.add_argument("--max-upload-mb", type=int, default=200, help="largest upload accepted by the viewer")
 
     for name in ("timeline", "report", "summary"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
@@ -75,7 +85,7 @@ def main(argv=None) -> int:
         return _convert(args)
     if args.cmd == "serve":
         from .web import serve
-        serve(args.db, args.host, args.port)
+        serve(args.db, args.host, args.port, args.max_upload_mb)
         return 0
     # Windows cannot delete or move a database file that is still open, so always close it.
     with closing(store.connect(args.db)) as conn:
@@ -83,6 +93,26 @@ def main(argv=None) -> int:
 
 
 def _run(args, conn) -> int:
+    if args.cmd == "add":
+        from . import ingest
+        missing = [f for f in args.files if not os.path.exists(f)]
+        if missing:
+            print("not found: " + ", ".join(missing), file=sys.stderr)
+            return 2
+        files = []
+        for f in args.files:
+            if os.path.isdir(f):  # e.g. a folder of Zeek logs
+                files += [(n, os.path.join(f, n)) for n in sorted(os.listdir(f))
+                          if os.path.isfile(os.path.join(f, n))]
+            else:
+                files.append((os.path.basename(f), f))
+        items = ingest.add_files(conn, args.db, files, args.branch, args.service, args.started_at)
+        for it in items:
+            print(it.line())
+            for m in it.reject_messages:
+                print("  rejected " + m)
+        print(f"copies and converted files kept in {os.path.dirname(items[0].jsonl) if items and items[0].jsonl else os.path.abspath(args.db) + '.evidence'}")
+        return int(any(it.error or it.rejects for it in items))
     if args.cmd == "import":
         rc = 0
         for f in args.files:
@@ -114,8 +144,9 @@ def _convert(args) -> int:
     from .adapters.common import write_jsonl
     if args.kind == "pcap":
         from .adapters import pcap
-        events, meta = pcap.convert(args.file, args.branch, args.service)
-        header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}",
+        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog)
+        header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}"
+                  + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
                   "frame numbers in 'detail' refer to the pcap above"]
     elif args.kind == "k6":
@@ -137,6 +168,12 @@ def _convert(args) -> int:
                   + ", ".join(f"{v} sha256={meta['sha256'][k]}" for k, v in meta["logs"].items()),
                   f"{meta['requests']} HTTP request(s), {meta['dns_rows']} dns.log row(s); "
                   "'detail' cites the log line"]
+    elif args.kind == "otel":
+        from .adapters import otel
+        events, meta = otel.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from OTLP/JSON traces {meta['otel']} sha256={meta['sha256']}",
+                  f"{meta['spans']} spans in {meta['traces']} traces; {meta['requests']} HTTP client request(s), "
+                  f"{meta['server_spans']} server span(s); request_id = W3C trace id"]
     elif args.kind == "har":
         from .adapters import har
         events, meta = har.convert(args.file, args.branch, args.service)

@@ -50,3 +50,21 @@ call 20-inspect_web_network_capture-chrome-har.json inspect_web_network_capture 
 call 21-inspect_packet_capture-browser-dns.json inspect_packet_capture "{\"path\":\"$BL/browser.pcap\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.retransmission\",\"dns.retransmit_request_in\",\"dns.response_to\"],\"match_limit\":null}"
 call 22-inspect_packet_capture-browser-tcp-http.json inspect_packet_capture "{\"path\":\"$BL/browser.pcap\",\"display_filter\":\"(tcp.flags.syn==1) || http || tcp.flags.fin==1\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.srcport\",\"tcp.dstport\",\"tcp.flags.syn\",\"tcp.flags.ack\",\"tcp.flags.fin\",\"http.host\",\"http.request.uri\",\"http.response.code\",\"http.time\",\"http.request_in\"],\"match_limit\":null}"
 call 23-inspect_packet_capture-browser-request-ids.json inspect_packet_capture "{\"path\":\"$BL/browser.pcap\",\"display_filter\":\"http.request\",\"fields\":[\"frame.number\",\"tcp.stream\",\"http.host\",\"http.request.uri\",\"http.request.line\"],\"match_limit\":null}"
+# --- TLS timing: curl 8.5.0 (OpenSSL 3.0.13) over HTTPS, TLS 1.3 and 1.2, tcpdump ground truth ---
+TL="$ROOT/evidence/lab-tls"
+if [ "$RERUN_TLS" = "1" ] || [ ! -f "$TL/tls.pcap" ]; then  # re-records evidence/lab-tls (new timings)
+  call 24-capture_process_scenario-tls.json capture_process_scenario "{\"executable\":\"/bin/sh\",\"arguments\":[\"$ROOT/lab/run_tls_capture.sh\",\"$TL\"],\"working_directory\":\"$ROOT\",\"terminal\":{\"columns\":300,\"rows\":60,\"scrollback\":2000},\"timeout_ms\":120000,\"idle_timeout_ms\":60000}"
+fi
+call 25-inspect_packet_capture-tls-handshake.json inspect_packet_capture "{\"path\":\"$TL/tls.pcap\",\"display_filter\":\"tls || tcp.flags.syn==1\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.srcport\",\"tcp.flags.syn\",\"tcp.flags.ack\",\"tcp.len\",\"tls.record.content_type\",\"tls.record.opaque_type\",\"tls.record.length\",\"tls.handshake.type\",\"tls.handshake.extensions.supported_version\",\"tls.handshake.extensions_server_name\"],\"match_limit\":null}"
+call 26-inspect_packet_capture-tls-dns.json inspect_packet_capture "{\"path\":\"$TL/tls.pcap\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.response_to\"],\"match_limit\":null}"
+call 27-search_guidance-tls.json search_guidance '{"query":"tls handshake timing","limit":5}'
+# --- OpenTelemetry: Go SDK 1.48.0 + otelhttp/otelhttptrace 0.73.0 (tools/otel-lab), OTLP JSON ---
+OL="$ROOT/evidence/lab-otel"
+OB="$ROOT/tools/otel-lab/bin"
+if [ "$RERUN_OTEL" = "1" ] && [ -x "$OB/client" ]; then  # re-records evidence/lab-otel (new timings)
+  call 28-capture_process_scenario-otel.json capture_process_scenario "{\"executable\":\"/bin/sh\",\"arguments\":[\"$ROOT/lab/run_otel_capture.sh\",\"$OL\"],\"working_directory\":\"$ROOT\",\"terminal\":{\"columns\":300,\"rows\":60,\"scrollback\":2000},\"timeout_ms\":120000,\"idle_timeout_ms\":60000}"
+fi
+[ -x "$OB/client" ] && call 29-inspect_go_binary-otel-client.json inspect_go_binary "{\"path\":\"$OB/client\",\"detail\":\"complete\"}"
+call 30-inspect_packet_capture-otel-dns.json inspect_packet_capture "{\"path\":\"$OL/otel.pcap\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.retransmission\",\"dns.response_to\"],\"match_limit\":null}"
+call 31-inspect_packet_capture-otel-tcp-http.json inspect_packet_capture "{\"path\":\"$OL/otel.pcap\",\"display_filter\":\"(tcp.flags.syn==1) || http || (tcp.srcport==8081 && tcp.len>0)\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.srcport\",\"tcp.flags.syn\",\"tcp.flags.ack\",\"tcp.len\",\"http.request.uri\",\"http.host\",\"http.request.line\",\"http.response.code\",\"http.time\",\"http.request_in\"],\"match_limit\":null}"
+call 32-search_guidance-opentelemetry.json search_guidance '{"query":"opentelemetry traces","limit":5}'

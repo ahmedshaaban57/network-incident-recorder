@@ -42,7 +42,10 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
     with open(path, "rb") as fh:
         data = fh.read()
     sha = hashlib.sha256(data).hexdigest()
-    rel = os.path.relpath(path)
+    try:
+        rel = os.path.relpath(path)
+    except ValueError:  # Windows: the file is on another drive than the working folder
+        rel = os.path.abspath(path)
     result = ImportResult(path=rel)
     if conn.execute("SELECT 1 FROM sources WHERE sha256 = ?", (sha,)).fetchone():
         result.skipped_already_imported = True

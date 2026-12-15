@@ -59,3 +59,4 @@ class WebViewer(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as cm:
             self.get("/api/timeline?branch=a&service=b&since=yesterday")
         self.assertEqual(cm.exception.code, 400)
+        cm.exception.close()

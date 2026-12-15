@@ -43,3 +43,10 @@ on its own terms.
 | Side-by-side comparison report generator | Own tooling | - | `tools/compare_upstream.py` -> `examples/upstream-comparison.md` |
 | Local web viewer with waterfalls (stdlib, 127.0.0.1, CSP, escaped) | Own design | - | `test_web.py` (4 tests) |
 | Isolated capture lab (namespace, lab DNS/HTTP, tcpdump, mitmproxy) | Own tooling to produce upstream evidence | - | used by `./demo.sh --record` |
+| pcap TLS phase: ClientHello -> later of client/server Finished flight (TLS 1.3 and 1.2); reuse => skipped | Own rule, checked against **REA call 25** | `evidence/lab-tls/` | `test_tls.py::TlsWithKeys` (7 tests) |
+| HTTPS without keys: TCP/TLS/DNS(SNI) only, app unknown; with `--tls-keylog` only decrypted app-data counts as response | **REA L1** (call 25 + non-REA decryption) | same | `test_session_ticket_is_not_the_first_response_byte`, `TlsWithoutKeys` (3) |
+| curl TLS vs wire TLS kept as separate sources (curl includes pre-ClientHello setup) | **REA L2** (calls 24, 25) | same | `test_agrees_with_curl_within_tolerance` |
+| OpenTelemetry OTLP/JSON importer (trace id = request id; otelhttptrace phases; SERVER span observer) | **REA O1-O3** (calls 28-31) | `evidence/lab-otel/` | `test_otel.py` (7 tests) |
+| pcap request id from W3C `traceparent` when there is no X-Request-ID | REA call 31 (header on the wire) | same | `OtelAgainstWire` |
+| `nir add` + viewer "Add evidence" upload (auto-detect, zip, key logs, sidecars) | Own design (roadmap Stage 2) | - | `test_ingest.py` (15 tests) |
+| Windows installer (INSTALL.bat), NIR.bat, CI on Windows + Ubuntu | Own tooling; run on a real Windows runner | `.github/workflows/tests.yml` | CI job `windows` |

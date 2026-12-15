@@ -1,0 +1,6 @@
+200 http://fast.lab.test:8081/delay/0
+200 http://slow-dns-otel.lab.test:8081/delay/0
+200 http://app.lab.test:8081/delay/1500
+200 http://drop-first-otel.lab.test:8081/delay/0
+200 http://reuse.lab.test:8081/delay/100
+200 http://reuse.lab.test:8081/delay/100

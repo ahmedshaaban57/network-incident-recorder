@@ -333,3 +333,103 @@ loopback, Playwright's HAR writer only (Chrome DevTools "Save as HAR" and Firefo
 * **Decision:** no new rule. The T3 chaining already measures 1011 ms, which agrees with the
   HAR's `dns 1009.152`.
 * **Test:** `B4ChromeDnsRetry`.
+
+## TLS timing: curl 8.5.0 (OpenSSL 3.0.13) over HTTPS, TLS 1.3 and 1.2 (findings L1-L2)
+
+Lab: `lab/run_tls_capture.sh` (REA call 24, `capture_process_scenario`, exit 0) records
+`evidence/lab-tls/`: `tls.pcap` (tcpdump), curl `--write-out %{json}` per run, and
+`tls-keylog.txt` (SSLKEYLOGFILE from curl). The certificate and key are made per run and deleted;
+only the session keys of this throwaway lab run are kept so the capture can be decrypted. Requests:
+`tls-001` TLS 1.3, `tls-002` server stalls 600 ms inside the handshake (SNI callback),
+`tls-003` TLS 1.2 (`--tls-max 1.2`), `tls-004`/`tls-005` two transfers on one TLS connection.
+REA call 25 lists every TLS record and SYN as TShark decodes it **without** keys (REA's
+`inspect_packet_capture` has no key-log input); call 26 lists the DNS transactions.
+
+How nir measures TLS from a pcap: start = ClientHello; end = the later of the client's and the
+server's ChangeCipherSpec/Finished flight after ServerHello. For TLS 1.3 that is the client's
+Finished (frames 10, 29, 72 in call 25); for a full TLS 1.2 handshake it is the server's Finished
+(frame 51). Later requests on the same TLS connection get `tls skipped`.
+
+### L1: after a TLS 1.3 handshake, session tickets look like the first response bytes
+
+* **Observed (REA call 25):** on stream 3 the request goes out in frame 73; the server then sends
+  frame 74 (+0.01 ms) and frame 76 (+44 ms), each one 282-byte record with opaque type 23
+  (application data), before the response record in frame 78 (+101 ms, the server waits 100 ms).
+  Stream 0 shows the same with frame 12.
+* **Non-REA check (TShark 4.2.2 with the lab key log):** frames 12, 74 and 76 decrypt to
+  handshake type 4 (NewSessionTicket); the HTTP response starts in frames 14 and 78.
+* **Effect:** "first server payload after the request" (the rule used for cleartext HTTP, T2)
+  gives a TTFB of 0.01 ms instead of 101 ms on an encrypted stream.
+* **Decision:** with `--tls-keylog`, only decrypted application-data records count as response
+  bytes. Without keys, nir reports TCP, TLS and DNS (joined by the ClientHello SNI) for each TLS
+  connection and leaves app and transfer `unknown`, rather than report a wrong TTFB. A slow
+  handshake is still found without keys (`tls-002`: 602 ms).
+* **Test:** `test_tls.py::TlsWithKeys::test_session_ticket_is_not_the_first_response_byte` (fails
+  before the fix), `TlsWithoutKeys` (3 tests).
+
+### L2: curl's TLS time starts at TCP connect, before the ClientHello is sent
+
+* **Observed:** curl's TLS phase is `time_appconnect - time_connect`. For `tls-001` that is
+  5.5 ms; the wire handshake (ClientHello frame 6 to client Finished frame 10, call 25) is 3.0 ms.
+  The ClientHello leaves 2.4 ms after the SYN-ACK (frames 4 and 6). `tls-003`: curl 3.8 ms, wire
+  1.8 ms, gap 1.9 ms. In an earlier, unrecorded trial run (non-REA) the gap on the first transfer
+  was 7 ms, which looks like the client loading its CA file.
+* **Decision:** no change; both numbers are kept as separate sources and agree within the roadmap
+  tolerance of max(5 ms, 10%). Read curl's TLS figure as "client TLS setup + handshake"; the pcap
+  figure is the handshake on the wire.
+* **Test:** `test_tls.py::TlsWithKeys::test_agrees_with_curl_within_tolerance`.
+
+### Limits (honest)
+
+* HTTP/2 inside TLS is not decoded (the lab forces `--http1.1`); browsers and curl use h2 by
+  default, so with keys an h2 connection still yields only TCP/TLS/DNS.
+* TLS 1.3 0-RTT and QUIC/HTTP3 were not tested.
+* REA could not decrypt; the decrypted view is TShark with the key log (non-REA).
+
+## OpenTelemetry: Go SDK v1.48.0, otelhttp + otelhttptrace v0.73.0, OTLP/JSON (findings O1-O3)
+
+Lab: `lab/run_otel_capture.sh` (REA call 28, `capture_process_scenario`, exit 0) records
+`evidence/lab-otel/`: `otel.pcap` (tcpdump) and `otel-traces.jsonl`. A Go client
+(`tools/otel-lab/client`) wraps its transport with otelhttp and otelhttptrace; a Go server
+(`tools/otel-lab/server`) uses otelhttp's handler; both export over OTLP/HTTP to
+`tools/otel-lab/receiver`, which writes each export request as one line with the Collector's pdata
+`ptrace.JSONMarshaler` (the encoder the Collector's file exporter uses). **The receiver is ours,
+not the Collector binary.** REA call 29 (`inspect_go_binary`) confirms what the client was built
+with: go1.26.0, otel v1.48.0, otelhttp/otelhttptrace v0.73.0, proto/otlp v1.11.0. Calls 30/31 list
+the DNS and HTTP packets; every request carries `Traceparent: 00-<trace id>-<span id>-01`.
+
+How nir reads it (`nir/adapters/otel.py`): request_id = trace id; dns/tcp/tls from the
+`http.dns`/`http.connect`/`http.tls` spans; reused connections from `http.getconn`
+(`http.conn.reused=true`); app = end of `http.send` to start of `http.receive`; the SERVER span is a
+separate observer. The pcap converter now takes the trace id from `traceparent` when there is no
+`X-Request-ID`, so wire and traces join **exactly**, not by inference. All six requests agree with
+the wire within max(5 ms, 10%), including the 1001 ms DNS lookup where the first A query was lost.
+
+### O1: no span covers the wait for the server
+
+* **Observed (otel-traces.jsonl; non-REA reading of the spans):** for `/delay/1500` the client spans
+  are `http.send` 12.8 ms after start and `http.receive` 1516.4 ms after start; nothing covers the
+  1.5 s between them. In a trace viewer the slow part is a gap. The SERVER span (1500.9 ms) is the
+  only span that shows it. Source (`clienttrace.go` v0.73.0, non-REA): `http.receive` starts at
+  `GotFirstResponseByte`.
+* **Decision:** nir derives app from the two span edges; it agrees with the wire (1501 ms).
+
+### O2: `http.receive` ends when the connection goes back to the pool
+
+* **Source reading (non-REA):** `putIdleConn` ends `http.receive`. In the lab (keep-alive on, body
+  read) it agrees with the wire (0.1 ms). With keep-alive off or an unread body that hook may never
+  run, so the span would not be exported and transfer stays `unknown`. Not tested in the lab.
+
+### O3: where OpenTelemetry is better than TShark
+
+* The `http.dns` span measures what the application waited for: 1001.3 ms when the A query was
+  lost and the Go resolver retried with a new id. TShark times that retry alone
+  (`dns.time 0.000377`, REA call 30 frame 38: finding T3). The OTel span needs no chaining rule.
+
+### Limits (honest)
+
+* Only Go's otelhttptrace span names are mapped. Clients without sub-spans (most auto-instrumented
+  Java, Python, .NET HttpClient) give one CLIENT span that is not split (`meta["unsplit"]`).
+* The OpenTelemetry Collector binary itself was not run; only its pdata JSON encoder.
+* Several HTTP client requests in one trace are named `<trace id>-<span id>`; a pcap cannot tell
+  them apart by `traceparent` alone and repeats get `~2` (rule B3).

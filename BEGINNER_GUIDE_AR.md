@@ -87,6 +87,25 @@ py -m nir --db demo.db serve
 
 **تقفله إزاي:** اضغط على شباك PowerShell ودوس **Ctrl+C**.
 
+## 4أ. الطريقة السهلة (جديد في v0.3): INSTALL.bat وبعدين ضيف الأدلة بتاعتك
+
+نسختك على اللابتوب في `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` وبتتحدّث لوحدها من GitHub (`SYNC_NOW.bat`).
+
+1. **التثبيت مرة واحدة.** دوس دبل كليك على `INSTALL.bat` في الفولدر ده.
+   *بيعمل إيه:* بيدوّر على Python، يعمل فولدر خاص اسمه `.venv` لـ nir، يسطّب nir جوّاه، ويلاقي TShark بتاع Wireshark في `C:\Program Files\Wireshark` (وبيحفظ `NIR_TSHARK` عشان متحتاجش تغيّر الـ PATH).
+   *المفروض تشوف* سطور خضرا آخرها `nir is installed.` لو ظهر كلام أحمر، انسخه وابعته لـ Claude.
+2. **شغّل الواجهة.** دبل كليك على `START_PROJECT.bat`. المتصفح هيفتح على **http://127.0.0.1:8765/**. أول مرة الصفحة هتبقى فاضية وده طبيعي (`START_PROJECT.bat demo.db` بيوريك مثال جاهز).
+3. **ضيف الأدلة من غير ما تكتب أوامر.** في خانة **Add evidence**: اكتب الـ **Branch** (يعني الموقع/الفرع، مثلاً `cairo-office`) والـ **Service** (مثلاً `payments-api`)، وبعدين اسحب الملفات وارميها على المربع المتقطّع ودوس **Upload and import**. بيتعرّف على pcap/pcapng (Wireshark)، وHAR (من المتصفح: DevTools ثم Network ثم *Export HAR*؛ خد بالك إن لحد دلوقتي ملفات HAR اللي اتعملت بـ Playwright بس هي اللي اتجربت)، وcurl JSON، وk6 JSON، وblackbox، ولوجات Zeek، وOpenTelemetry OTLP JSON، وملفات nir JSONL، وملفات `.zip` فيها أي حاجة من دول.
+   *المفروض تشوف* جدول فيه كل ملف، اتعرف إنه إيه، واتضاف منه كام event. دوس **Show the timeline**.
+4. **نفس الكلام من PowerShell** (وإنت جوّه فولدر المشروع):
+   ```powershell
+   .\NIR.bat --db incidents.db add "C:\captures\slow.pcapng" --branch cairo-office --service payments-api
+   .\NIR.bat --db incidents.db timeline --branch cairo-office --service payments-api
+   ```
+   *بيعمل إيه:* السطر الأول بيتعرّف على الـ capture ويحوّله ويضيفه، والتاني بيقولك التأخير بدأ فين.
+5. **الـ captures بتاعة HTTPS.** من غير مفاتيح، nir برضه بيقيس DNS وTCP و**الـ TLS handshake** (يعني لو الـ handshake بطيء هيبان)، بس وقت رد السيرفر هيفضل `unknown` لأن الداتا متشفّرة. لو عايزه كمان، خلّي المتصفح يسجّل مفاتيح الـ TLS: في PowerShell اكتب `$env:SSLKEYLOGFILE = "$HOME\Desktop\tls-keys.txt"`، واقفل كل شبابيك Chrome/Edge الأول، وبعدين افتح المتصفح **من نفس شباك PowerShell ده** (`start chrome`)، واعمل المشكلة تاني وWireshark شغّال، وبعدين ارفع الـ capture **ومعاه** `tls-keys.txt` مع بعض. خلّي ملف المفاتيح ده سرّي وامسحه بعدها: أي حد معاه يقدر يقرا الـ capture ده.
+6. الملفات اللي بترفعها ونسخها المتحوّلة بتتحفظ جنب الداتابيز في `incidents.db.evidence\` عشان كل رقم في التقرير يفضل بيشاور على ملف موجود فعلاً. الفولدر ده عمره ما بيترفع على GitHub (`.gitignore`).
+
 ## 5. بكرة (تشغيل تاني)
 
 افتح PowerShell واكتب:

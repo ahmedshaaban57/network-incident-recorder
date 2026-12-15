@@ -25,7 +25,7 @@ frame. Owner: Ahmed.
 ## How to run and test
 
 ```sh
-python3 -m unittest discover -s tests     # 88 tests; 18 skip without tshark on PATH
+python3 -m unittest discover -s tests     # 120 tests; the pcap ones skip without tshark on PATH
 sudo apt-get install -y tshark            # makes all 88 run
 sh demo.sh                                # fresh demo.db, all datasets, reports in examples/, runs tests
 sh demo.sh --serve                        # plus web viewer on http://127.0.0.1:8765/
@@ -39,7 +39,10 @@ Python 3.10+, standard library only (SQLite). Node 22+ only to re-run REA.
 
 - `nir/` core: `cli.py` (import, convert, timeline, report, summary, serve), store (SQLite),
   timeline reconstruction, `web.py` (viewer).
-- `nir/adapters/`: `pcap.py` (TShark), `curl.py`, `har.py`, `k6.py`, `blackbox.py`, `zeek.py`.
+- `nir/adapters/`: `pcap.py` (TShark, TLS, `--tls-keylog`), `curl.py`, `har.py`, `k6.py`, `blackbox.py`,
+  `zeek.py`, `otel.py` (OTLP/JSON). `nir/ingest.py`: auto-detect + `nir add` + viewer upload.
+- Windows: `INSTALL.bat` (`scripts/windows/install.ps1`), `NIR.bat`; CI `.github/workflows/tests.yml`
+  (Ubuntu + Windows, approved by Ahmed). `tools/otel-lab/` Go lab (`sh tools/otel-lab/build.sh`).
 - `docs/SCHEMA.md` event schema v1.1; `docs/FEATURES.md` feature traceability;
   `docs/UPSTREAM_FINDINGS.md` REA and non-REA findings.
 - `fixtures/` synthetic incident + loopback lab capture; `evidence/` upstream outputs and REA

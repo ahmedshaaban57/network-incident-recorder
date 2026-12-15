@@ -1,5 +1,49 @@
 # Morning report: nir, the offline network incident recorder
 
+## Update 2026-12-14: v0.3 (TLS, OpenTelemetry, upload, Windows installer, CI)
+
+**Honest status by roadmap stage** (`DEVELOPMENT_ROADMAP.md`):
+
+| Stage | Status |
+|---|---|
+| 1. MVP hardening (v0.3) | Done: Unicode fix, Windows file locks, "branch" confirmed by Ahmed, CI on Windows + Ubuntu (green). |
+| 2. Alpha (v0.5) | Done: viewer upload + `nir add`, TLS timing (REA L1-L2), OpenTelemetry importer (REA O1-O3), INSTALL.bat + wheel. Left: Firefox / DevTools-exported HAR under REA, HTTP/2 inside TLS, a single `.exe`. |
+| 3. Beta (v0.8) | Not started: per-branch collector (always-on capture), baselines, pilot on a real network. |
+| 4. Stable (v1.0) | Not started. |
+
+**What it means for the laptop:** the full suite (120 tests, none skipped) passes on a clean GitHub
+Windows runner with Wireshark 4.6.10, *including* `INSTALL.bat` and `NIR.bat`. CI found two
+Windows-only bugs that are now fixed (the installer could not detect Python under Windows
+PowerShell 5.1; Git turned evidence logs into CRLF and broke their SHA-256). Not yet done on
+Ahmed's own laptop: run `INSTALL.bat`, then `START_PROJECT.bat` and upload a real capture.
+
+**New:**
+- HTTPS pcaps: the TLS handshake is measured with or without keys, so a slow handshake is found
+  either way. With the browser's SSLKEYLOGFILE the server response time is measured too. Without
+  keys it stays `unknown`, because TLS 1.3 session tickets look like the first response byte
+  (finding L1, REA call 25). curl's TLS time includes local setup before the ClientHello (L2).
+- OpenTelemetry traces (OTLP JSON): request id = trace id, which is also in the `traceparent`
+  header, so traces and pcaps now join exactly. Where OTel is better: its DNS span already
+  includes a Go resolver's retry, which TShark's `dns.time` misses (O3).
+- `nir add` and the viewer's **Add evidence** box: drop pcap/HAR/curl/k6/Zeek/OTLP/zip files, no
+  commands. `INSTALL.bat`, `NIR.bat`; `START_PROJECT.bat` now opens your own `incidents.db`.
+
+**Next upstream apps to analyse with REA** (in order of value for the laptop):
+1. Chrome/Edge DevTools "Export HAR" and Firefox HAR (only Playwright's HAR writer is verified).
+2. Windows `pktmon` (built into Windows; `pktmon etl2pcap`) and Wireshark's `dumpcap` ring buffer
+   on Windows: needs the laptop, so it is a pending local task.
+3. HTTP/2 inside TLS (browsers' default), with a key log.
+4. The OpenTelemetry Collector binary itself, plus a non-Go instrumentation (Java/.NET/Python).
+5. Zeek on a live interface with `ssl.log` for TLS timing without keys.
+
+**Tests:** 120 run, 120 OK locally (TShark 4.2.2) and on Windows CI (TShark 4.6.10); `sh demo.sh`
+exit 0 with new sections 3d (TLS) and 3e (OpenTelemetry). REA calls 24-32 are in
+`evidence/rea-7.1.0/`; findings in `docs/UPSTREAM_FINDINGS.md`.
+
+**بالمصري باختصار:** المرحلة 1 و2 خلصوا تقريباً. البرنامج دلوقتي بيقيس الـ TLS في الـ HTTPS، وبيقرا
+OpenTelemetry، وتقدر ترفع الملفات من المتصفح من غير أوامر، وفي `INSTALL.bat` للتسطيب. الـ tests كلها
+(120) نجحت على Windows نظيف في GitHub. فاضل تشغّل `INSTALL.bat` على اللابتوب بتاعك وتجرّب capture حقيقي.
+
 ## Update 2026-12-12 (after "continue"): Zeek importer
 
 nir now reads Zeek 9.0.2 logs (`nir convert zeek DIR`, TSV or JSON `conn.log`/`dns.log`/`http.log`).

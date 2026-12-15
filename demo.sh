@@ -11,6 +11,7 @@ DB=demo.db
 NIR="python3 -m nir --db $DB"
 LAB=fixtures/lab-capture
 rm -f "$DB"
+rm -rf "$DB.evidence"
 rm -rf build   # section 2 imports build/*.jsonl, so stale files from an earlier run must go
 step() { echo; echo "\$ $*"; "$@"; }
 
@@ -89,6 +90,24 @@ fi
 step $NIR import build/browser-*.jsonl
 step $NIR summary --branch lab-browser --service lab-web
 step $NIR timeline --branch lab-browser --service lab-web
+
+echo
+echo "=== 3d. HTTPS: curl 8.5.0 over TLS 1.3/1.2 incl. a 600 ms handshake stall (REA calls 24-27) ==="
+echo "    one-step 'nir add': without the key log, then with it (findings L1, L2)"
+if command -v tshark >/dev/null 2>&1; then
+  step $NIR add evidence/lab-tls/tls.pcap --branch lab-tls --service no-keys
+  step $NIR timeline --branch lab-tls --service no-keys
+  step $NIR add evidence/lab-tls/tls.pcap evidence/lab-tls/tls-keylog.txt --branch lab-tls --service with-keys
+  step $NIR summary --branch lab-tls --service with-keys
+fi
+
+echo
+echo "=== 3e. OpenTelemetry: Go otelhttp/otelhttptrace 0.73.0 spans (OTLP JSON) + the wire (REA calls 28-32) ==="
+step $NIR add evidence/lab-otel/otel-traces.jsonl --branch lab-otel --service go-client
+if command -v tshark >/dev/null 2>&1; then
+  step $NIR add evidence/lab-otel/otel.pcap --branch lab-otel --service go-client
+fi
+step $NIR summary --branch lab-otel --service go-client
 
 echo
 echo "=== 4. Tests ==="
