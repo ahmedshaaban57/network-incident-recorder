@@ -13,7 +13,10 @@ import json
 import os
 import secrets
 import shutil
+import socket
+import sys
 import tempfile
+import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
@@ -289,7 +292,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                         return self._send(200, "application/json", report.render_json(a))
                     return self._send(200, "text/markdown; charset=utf-8", report.render_markdown(a))
                 if u.path == "/healthz":
-                    return self._send(200, "application/json", json.dumps({"ok": True}))
+                    return self._send(200, "application/json", json.dumps({"ok": True, "app": "nir"}))
                 return self._send(404, "text/plain", "not found\n")
             except ValueError as exc:
                 return self._send(400, "text/plain", f"bad request: {exc}\n")
@@ -349,10 +352,51 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
     return Handler
 
 
-def serve(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200) -> None:
-    srv = ThreadingHTTPServer((host, port), make_handler(db, secrets.token_urlsafe(16), max_upload_mb << 20))
-    print(f"nir viewer on http://{host}:{port}/  (database {db}; Ctrl-C to stop)", flush=True)
+class ViewerServer(ThreadingHTTPServer):
+    """Refuses a port that another program is already listening on.
+
+    Python's HTTPServer sets SO_REUSEADDR. On Windows that lets a second program bind the same
+    port as a running one, and the browser keeps reaching the old program (seen in the field: an
+    unrelated "dir3" tool answered http://127.0.0.1:8765 while nir printed that it was serving).
+    SO_EXCLUSIVEADDRUSE makes Windows report the conflict instead.
+    """
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def bind(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200,
+         tries: int = 20) -> ViewerServer:
+    """Bind the viewer on `port`, or on the next free port up to `tries` ports above it."""
+    handler = make_handler(db, secrets.token_urlsafe(16), max_upload_mb << 20)
+    last = None
+    for p in range(port, port + max(1, tries)):
+        try:
+            return ViewerServer((host, p), handler)
+        except OSError as exc:  # port in use (or not allowed): try the next one
+            last = exc
+            if port == 0:
+                break
+    raise OSError(f"no free port in {port}-{port + max(1, tries) - 1} on {host}: {last}")
+
+
+def serve(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200,
+          open_browser: bool = False, tries: int = 20) -> None:
+    srv = bind(db, host, port, max_upload_mb, tries)
+    real = srv.server_address[1]
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{real}/"
+    if real != port:
+        print(f"Port {port} is already used by another program, so nir uses port {real} instead.",
+              file=sys.stderr, flush=True)
+    print(f"nir dashboard on {url}  (database {os.path.abspath(db)}; Ctrl-C to stop)", flush=True)
+    if open_browser:
+        webbrowser.open(url)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        srv.server_close()
