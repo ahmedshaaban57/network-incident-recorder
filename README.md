@@ -1,7 +1,8 @@
 # nir: offline network incident recorder
 
 Answers the on-call question **"Where did the delay start?"** for one branch, service and time
-window. It imports evidence (its own event files, packet captures incl. HTTPS with or without TLS keys,
+window. It imports evidence (its own event files, packet captures incl. HTTPS with or without TLS keys and
+QUIC/HTTP3 handshakes,
 curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces), rebuilds
 each request's timeline, and reports observed durations for **DNS resolution, TCP connect, TLS,
 application response (time to first byte) and response transfer**. Every number traces back to

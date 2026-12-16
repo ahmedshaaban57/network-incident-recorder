@@ -48,5 +48,6 @@ on its own terms.
 | curl TLS vs wire TLS kept as separate sources (curl includes pre-ClientHello setup) | **REA L2** (calls 24, 25) | same | `test_agrees_with_curl_within_tolerance` |
 | OpenTelemetry OTLP/JSON importer (trace id = request id; otelhttptrace phases; SERVER span observer) | **REA O1-O3** (calls 28-31) | `evidence/lab-otel/` | `test_otel.py` (7 tests) |
 | pcap request id from W3C `traceparent` when there is no X-Request-ID | REA call 31 (header on the wire) | same | `OtelAgainstWire` |
+| pcap QUIC/HTTP3: tls = first client Initial -> client Finished (decrypted with a key log, else last client Handshake packet before its first 1-RTT packet); tcp skipped; app/transfer unknown | **REA Q1-Q4** (calls 33-36 + non-REA decryption) | `evidence/lab-quic/` | `test_quic.py` (14 tests) |
 | `nir add` + viewer "Add evidence" upload (auto-detect, zip, key logs, sidecars) | Own design (roadmap Stage 2) | - | `test_ingest.py` (15 tests) |
 | Windows installer (INSTALL.bat), NIR.bat, CI on Windows + Ubuntu | Own tooling; run on a real Windows runner | `.github/workflows/tests.yml` | CI job `windows` |

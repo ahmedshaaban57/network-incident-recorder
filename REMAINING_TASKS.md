@@ -25,6 +25,9 @@ audit findings: `PROJECT_AUDIT.md`. Stage 1 (v0.3) first:
    - [x] browser HAR under REA (2026-12-12, Playwright/Chrome only)
    - [x] OpenTelemetry importer (2026-12-14, REA O1-O3)
    - [x] TLS timing (2026-12-14, REA L1-L2)
+   - [ ] QUIC/HTTP3 handshake timing in pcaps (2026-12-16, REA Q1-Q4; PR open, not merged).
+         Left: HTTP/3 app/transfer with a key log (needs an HTTP/3 + QPACK decoder), a Chrome
+         capture with SSLKEYLOGFILE to confirm Q1 on Chrome, TShark 4.6 on the QUIC lab (CI).
    - [x] installer: INSTALL.bat + `pip install` wheel (2026-12-14). A single .exe (PyInstaller) is
          not done: INSTALL.bat needs Python, which the laptop has.
 6. [ ] Next (Stage 2 leftovers / Stage 3): Firefox and DevTools-exported HAR under REA; HTTP/2 in

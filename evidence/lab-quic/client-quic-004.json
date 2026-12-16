@@ -1,0 +1,1 @@
+{"host": "slow-dns.lab.test", "path": "/delay/0", "zero_rtt_attempted": false, "dns_start": 1797427906.798683, "dns_end": 1797427907.1014926, "connect_start": 1797427907.1014936, "handshake_done": 1797427907.1686797, "early_data_accepted": false, "session_resumed": false, "request_sent": 1797427907.1694036, "first_byte": 1797427907.2240713, "done": 1797427907.2824907}

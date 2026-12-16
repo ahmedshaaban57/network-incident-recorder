@@ -1,5 +1,16 @@
 # Morning report: nir, the offline network incident recorder
 
+## Update 2026-12-16: QUIC / HTTP/3 handshakes in pcaps (PR open, not merged)
+
+- A pcap with QUIC traffic (Chrome uses HTTP/3 for Google services, claude.ai and many others)
+  now gives one entry per QUIC connection: DNS (joined by SNI, marked `~`), `tcp skipped`, and
+  `tls` = the QUIC handshake. `app` stays `unknown`: everything after the handshake is
+  encrypted (finding Q2). Findings Q1-Q4 in `docs/UPSTREAM_FINDINGS.md`, REA calls 33-36.
+- Verified in the lab against decrypted packets (key log) and the client's own clock. On
+  Ahmed's real capture: 16 QUIC connections, handshakes 53-137 ms; the exact Finished packet is
+  inferred there (no Chrome key log), with at most 5.3 ms of spread.
+- Tests: 137 run, 137 OK locally (TShark 4.2.2).
+
 ## Update 2026-12-14: v0.3 (TLS, OpenTelemetry, upload, Windows installer, CI)
 
 **Honest status by roadmap stage** (`DEVELOPMENT_ROADMAP.md`):

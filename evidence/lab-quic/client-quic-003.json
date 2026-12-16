@@ -1,0 +1,1 @@
+{"host": "lost-initial.lab.test", "path": "/delay/0", "zero_rtt_attempted": false, "dns_start": 1797427905.2683563, "dns_end": 1797427905.270454, "connect_start": 1797427905.2704546, "handshake_done": 1797427905.5391107, "early_data_accepted": false, "session_resumed": false, "request_sent": 1797427905.5396814, "first_byte": 1797427905.593752, "done": 1797427905.6519747}

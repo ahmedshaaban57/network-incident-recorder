@@ -1,0 +1,1 @@
+{"host": "app-slow.lab.test", "path": "/delay/300", "zero_rtt_attempted": false, "dns_start": 1797427903.68352, "dns_end": 1797427903.6858401, "connect_start": 1797427903.6858406, "handshake_done": 1797427903.7509968, "early_data_accepted": false, "session_resumed": false, "request_sent": 1797427903.751942, "first_byte": 1797427904.106957, "done": 1797427904.161828}

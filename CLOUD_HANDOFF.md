@@ -25,7 +25,7 @@ frame. Owner: Ahmed.
 ## How to run and test
 
 ```sh
-python3 -m unittest discover -s tests     # 120 tests; the pcap ones skip without tshark on PATH
+python3 -m unittest discover -s tests     # 137 tests; the pcap ones skip without tshark on PATH
 sudo apt-get install -y tshark            # makes all 88 run
 sh demo.sh                                # fresh demo.db, all datasets, reports in examples/, runs tests
 sh demo.sh --serve                        # plus web viewer on http://127.0.0.1:8765/
