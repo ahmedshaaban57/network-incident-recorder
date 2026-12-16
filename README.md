@@ -2,7 +2,7 @@
 
 Answers the on-call question **"Where did the delay start?"** for one branch, service and time
 window. It imports evidence (its own event files, packet captures incl. HTTPS with or without TLS keys,
-curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces), rebuilds
+curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces, Sysmon Event 3/22), rebuilds
 each request's timeline, and reports observed durations for **DNS resolution, TCP connect, TLS,
 application response (time to first byte) and response transfer**. Every number traces back to
 a `file:line` of evidence, and through that to a pcap frame number where there is one.
@@ -54,6 +54,7 @@ python3 -m nir convert k6       k6-out.json    --branch ... --service ... --out 
 python3 -m nir convert blackbox probe.prom     --branch ... --service ... --out bbe.jsonl   # blackbox_exporter /probe
 python3 -m nir convert zeek     zeek-logs/     --branch ... --service ... --out zeek.jsonl  # dir with conn/dns/http.log (TSV or JSON)
 python3 -m nir convert otel     traces.jsonl   --branch ... --service ... --out otel.jsonl  # OTLP/JSON (Collector file exporter)
+python3 -m nir convert sysmon   sysmon.xml     --branch ... --service ... --out sysmon.jsonl # Sysmon Event 3/22 (XML, JSON, EVTX on Windows); see docs/SYSMON.md
 python3 -m nir convert pcap https.pcapng --tls-keylog keys.txt --branch ... --service ... --out tls.jsonl  # SSLKEYLOGFILE
 # 2. Import (idempotent; duplicates and bad lines are recorded, never silently dropped)
 python3 -m nir --db incidents.db import pcap.jsonl curl.jsonl app-events.jsonl claims.jsonl

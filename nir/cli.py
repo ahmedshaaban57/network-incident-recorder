@@ -43,8 +43,8 @@ def main(argv=None) -> int:
     imp = sub.add_parser("import", help="import JSON-Lines event/claim files")
     imp.add_argument("files", nargs="+")
 
-    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek, otel) to schema-v1 JSONL")
-    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek", "otel"))
+    conv = sub.add_parser("convert", help="convert upstream output (pcap, curl, har, k6, blackbox, zeek, otel, sysmon) to schema-v1 JSONL")
+    conv.add_argument("kind", choices=("pcap", "curl", "har", "k6", "blackbox", "zeek", "otel", "sysmon"))
     conv.add_argument("file", help="input file (zeek: directory holding conn/dns/http logs)")
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
@@ -54,7 +54,7 @@ def main(argv=None) -> int:
     conv.add_argument("--tls-keylog", help="pcap only: SSLKEYLOGFILE written by the client, to read HTTPS")
 
     add = sub.add_parser("add", help="detect, convert and import evidence files in one step "
-                                     "(pcap, HAR, curl, k6, blackbox, Zeek logs, OTLP JSON, nir JSONL, .zip)")
+                                     "(pcap, HAR, curl, k6, blackbox, Zeek logs, OTLP JSON, Sysmon, nir JSONL, .zip)")
     add.add_argument("files", nargs="+")
     add.add_argument("--branch", required=True, help="network branch (site/location)")
     add.add_argument("--service", required=True)
@@ -184,6 +184,14 @@ def _convert(args) -> int:
         header = [f"converted by nir from OTLP/JSON traces {meta['otel']} sha256={meta['sha256']}",
                   f"{meta['spans']} spans in {meta['traces']} traces; {meta['requests']} HTTP client request(s), "
                   f"{meta['server_spans']} server span(s); request_id = W3C trace id"]
+    elif args.kind == "sysmon":
+        from .adapters import sysmon
+        from .ingest import sysmon_note
+        events, meta = sysmon.convert(args.file, args.branch, args.service)
+        header = [f"converted by nir from Sysmon export {meta['sysmon']} sha256={meta['sha256']}",
+                  sysmon_note(meta) + "; 'detail' cites the record (line/item and EventRecordID)"]
+        for n in meta["notes"]:
+            print("note: " + n, file=sys.stderr)
     elif args.kind == "har":
         from .adapters import har
         events, meta = har.convert(args.file, args.branch, args.service)
