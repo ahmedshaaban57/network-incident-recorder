@@ -30,3 +30,5 @@ tools/otel-lab/bin/
 *.db-journal
 tests/hard/results/*.json
 !tests/hard/results/summary.json
+tests/hard/results/lab/
+tests/hard/results/data/
