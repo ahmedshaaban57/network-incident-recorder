@@ -1,0 +1,111 @@
+{
+ "parts": {
+  "lab": {
+   "status": "DONE",
+   "reason": null,
+   "engine": "tun",
+   "quick": false,
+   "seconds": 229,
+   "counts": {
+    "pass": 57,
+    "fail": 19,
+    "not_run": 12,
+    "total": 88
+   },
+   "scenarios": {
+    "base": {
+     "pass": 8,
+     "fail": 0,
+     "not_run": 0,
+     "total": 8
+    },
+    "dns300": {
+     "pass": 8,
+     "fail": 0,
+     "not_run": 0,
+     "total": 8
+    },
+    "rtt250": {
+     "pass": 5,
+     "fail": 3,
+     "not_run": 0,
+     "total": 8
+    },
+    "tls400": {
+     "pass": 5,
+     "fail": 3,
+     "not_run": 0,
+     "total": 8
+    },
+    "ttfb800": {
+     "pass": 8,
+     "fail": 0,
+     "not_run": 0,
+     "total": 8
+    },
+    "synloss": {
+     "pass": 5,
+     "fail": 3,
+     "not_run": 0,
+     "total": 8
+    },
+    "dataloss": {
+     "pass": 0,
+     "fail": 5,
+     "not_run": 3,
+     "total": 8
+    },
+    "dataloss-rto": {
+     "pass": 0,
+     "fail": 5,
+     "not_run": 3,
+     "total": 8
+    },
+    "loss5": {
+     "pass": 5,
+     "fail": 0,
+     "not_run": 3,
+     "total": 8
+    },
+    "combo": {
+     "pass": 8,
+     "fail": 0,
+     "not_run": 0,
+     "total": 8
+    },
+    "https-nokeys": {
+     "pass": 5,
+     "fail": 0,
+     "not_run": 3,
+     "total": 8
+    }
+   },
+   "relay_overhead": {
+    "phases_ms": {
+     "dns": 0.7519721984863281,
+     "tcp": 0.16808509826660156,
+     "app": 0.9500980377197266,
+     "transfer": 6.84204101564223e-05
+    },
+    "relay_latency_us_median": 51.7,
+    "relay_latency_us_p95_max": 161.2,
+    "relay_latency_us_max": 161.2,
+    "runs": 5
+   },
+   "tools": {
+    "tshark": "TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).",
+    "tcpdump": "tcpdump version 4.99.4",
+    "curl": "curl 8.5.0",
+    "suricata": "This is Suricata version 7.0.3 RELEASE",
+    "zeek": "9.0.2 (chroot /home/user/upstream/zeek-9.0.2/rootfs)",
+    "node": "v22.23.5",
+    "python": "Python 3.13.18"
+   }
+  }
+ },
+ "updated": "2026-12-20T23:20:11Z",
+ "machine": {
+  "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+  "python": "3.13.18"
+ }
+}

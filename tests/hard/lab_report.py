@@ -5,6 +5,7 @@
 import json
 import os
 import statistics
+from collections import Counter
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,16 +58,18 @@ def med(vals):
 
 def phase_table(runs, scn):
     ok = [r for r in runs if r["status"] in ("PASS", "FAIL")]
-    rows = ["| phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR-curl/HAR disagreements |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |", "|---|---|---|---|---|---|---|---|---|"]
     for p in PHASES:
         nir = [(r["nir"]["chosen"]["phases"][p]["duration_ms"] if r["nir"]["chosen"] and r["nir"]["chosen"]["phases"][p]["status"] == "observed" else None) for r in ok]
         tsh = [r["tshark"].get(p) for r in ok]
         cur = [r.get("curl", {}).get(p) for r in ok if r["client"] == "curl"]
         har = [r.get("har", {}).get(p) for r in ok if r["client"] == "chrome"]
         dis = sum(1 for r in ok for d in r.get("disagreements", []) if d["phase"] == p)
+        stat = Counter(r["nir"]["chosen"]["phases"][p]["status"] for r in ok if r["nir"]["chosen"])
+        stat = ", ".join(f"{k} {v}" for k, v in sorted(stat.items()))
         inj = scn["inject"].get(p, "")
         truth = f"{inj + scn['base'].get(p, 0):.0f}" if inj != "" else ""
-        rows.append(f"| {p} | {inj} | {truth} | {med(nir)} | {med(tsh)} | {med(cur)} | {med(har)} | {dis} |")
+        rows.append(f"| {p} | {inj} | {truth} | {med(nir)} | {med(tsh)} | {med(cur)} | {med(har)} | {stat} | {dis} |")
     return "\n".join(rows)
 
 
