@@ -4,7 +4,7 @@
 # iproute2, and K6=/path/to/k6, BBE=/path/to/blackbox_exporter.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-compare}"
+OUT="${1:-$HERE/out/compare}"
 mkdir -p "$OUT"
 rm -f "$OUT"/*
 exec unshare -mn sh "$HERE/compare_inner.sh" "$HERE" "$OUT" "${K6:-k6}" "${BBE:-blackbox_exporter}"

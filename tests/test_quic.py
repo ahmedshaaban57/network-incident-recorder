@@ -1,6 +1,6 @@
 """QUIC / HTTP/3 handshake timing from pcaps: aioquic 1.9.3 client and server (lab only).
 
-REA side (real REA 7.1.0 calls, evidence/rea-7.1.0/):
+REA side (real REA 7.1.0 calls, docs/evidence/rea-7.1.0/):
   33 capture_process_scenario ran lab/run_quic_capture.sh (exit 0) and recorded evidence/lab-quic/.
   34 inspect_packet_capture: REA's TShark view of every QUIC datagram in quic.pcap, without keys
      (REA has no key-log input), i.e. what an on-call engineer sees.

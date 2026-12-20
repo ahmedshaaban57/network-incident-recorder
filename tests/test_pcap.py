@@ -1,6 +1,6 @@
 """Acceptance tests that check our pcap importer against the REA findings.
 
-The REA side comes from the recorded MCP transcripts in evidence/rea-7.1.0 (real calls to
+The REA side comes from the recorded MCP transcripts in docs/evidence/rea-7.1.0 (real calls to
 rea-agents 7.1.0, which ran TShark under its own sandbox). Our side runs our own converter
 (nir.adapters.pcap, its own tshark invocation and pairing logic) on the same capture file.
 """

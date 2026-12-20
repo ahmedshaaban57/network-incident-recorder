@@ -1,6 +1,6 @@
 """Acceptance tests for browser-made HARs: Playwright 1.66.0 recordHar with Chrome 158.
 
-REA side (real REA 7.1.0 calls, evidence/rea-7.1.0/):
+REA side (real REA 7.1.0 calls, docs/evidence/rea-7.1.0/):
   19 capture_process_scenario ran lab/run_browser_capture.sh (exit 0) and recorded
      evidence/lab-browser/ (chrome.har, browser.pcap).
   20 inspect_web_network_capture decoded chrome.har losslessly.
@@ -26,7 +26,7 @@ HAR = os.path.join(LAB, "chrome.har")
 
 
 def rea_har():
-    with open(os.path.join(ROOT, "evidence", "rea-7.1.0",
+    with open(os.path.join(ROOT, "docs", "evidence", "rea-7.1.0",
                            "20-inspect_web_network_capture-chrome-har.json")) as fh:
         d = json.load(fh)
     assert d["server_info"]["version"] == "7.1.0"

@@ -7,8 +7,8 @@ HAVE_TSHARK = shutil.which("tshark") is not None or bool(os.environ.get("NIR_TSH
 
 
 def rea_packets(name):
-    """Packets returned by a recorded REA MCP call (evidence/rea-7.1.0/<name>)."""
-    with open(os.path.join(ROOT, "evidence", "rea-7.1.0", name)) as fh:
+    """Packets returned by a recorded REA MCP call (docs/evidence/rea-7.1.0/<name>)."""
+    with open(os.path.join(ROOT, "docs", "evidence", "rea-7.1.0", name)) as fh:
         d = json.load(fh)
     resp = [m["msg"] for m in d["transcript"] if m["dir"] == "server->client"][-1]
     assert d["server_info"]["version"] == "7.1.0", d["server_info"]

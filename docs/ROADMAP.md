@@ -1,7 +1,7 @@
 # ROADMAP: make NIR ready for real use and for GitHub
 
 Written 2026-12-20 from Ahmed's overnight instructions (copied below word for word, apart from
-headings). It replaces the older root `DEVELOPMENT_ROADMAP.md`. Status of each phase is at the
+headings). It replaces the older `docs/archive/DEVELOPMENT_ROADMAP.md`. Status of each phase is at the
 bottom and in `docs/OVERNIGHT_REPORT.md`.
 
 ## Goal

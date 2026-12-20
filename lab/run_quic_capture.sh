@@ -9,7 +9,7 @@
 # throwaway run are kept (quic-keylog.txt). Every output file is overwritten on each run.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-quic}"
+OUT="${1:-$HERE/out/quic}"
 mkdir -p "$OUT"
 : > "$OUT/quic-keylog.txt"
 exec unshare -mn sh "$HERE/quic_inner.sh" "$HERE" "$OUT"

@@ -1,6 +1,6 @@
 # REA analysis report (Reverse Engineer Anything)
 
-Audit of commit `c164f92`, 2026-12-12. English first, then Egyptian Arabic. Source of every claim: the raw transcripts in `evidence/rea-7.0.0/` and `evidence/rea-7.1.0/`, `docs/UPSTREAM_FINDINGS.md`, and three new live calls I made during this audit. Nothing here is simulated.
+Audit of commit `c164f92`, 2026-12-12. English first, then Egyptian Arabic. Source of every claim: the raw transcripts in `docs/evidence/rea-7.0.0/` and `docs/evidence/rea-7.1.0/`, `docs/UPSTREAM_FINDINGS.md`, and three new live calls I made during this audit. Nothing here is simulated.
 
 تقرير عن استخدام REA في المشروع. الإنجليزي الأول وبعده المصري. كل كلمة هنا مصدرها ملفات التسجيل الأصلية في `evidence/` أو 3 نداءات حية أنا عملتها في المراجعة. مفيش حاجة متفبركة.
 
@@ -13,9 +13,9 @@ Audit of commit `c164f92`, 2026-12-12. English first, then Egyptian Arabic. Sour
 | Question | Answer | Evidence |
 |---|---|---|
 | Was REA installed? | **Yes.** `rea-agents` 7.1.0, MIT, `github.com/morluto/rea`, homepage `rea.tools`. Pinned exactly in `tools/rea/package.json` + `package-lock.json`. An earlier exploration used 7.0.0 outside the project. | `tools/rea/package.json`; I re-installed it with `npm ci` in this audit and `node_modules/rea-agents/package.json` reported version 7.1.0, license MIT |
-| Was REA connected to the Claude session? | **No, not as a connector.** No REA tools existed inside Claude in the build sessions or in this audit session (I searched the tool list; nothing). | `PROGRESS.md` ("No REA connector is available"); my tool search on 2026-12-12 |
+| Was REA connected to the Claude session? | **No, not as a connector.** No REA tools existed inside Claude in the build sessions or in this audit session (I searched the tool list; nothing). | `docs/archive/PROGRESS.md` ("No REA connector is available"); my tool search on 2026-12-12 |
 | Then how was it used? | Through `tools/rea_mcp.py`, a 90-line MCP client that starts `tools/rea/node_modules/.bin/rea mcp` as a local process and speaks MCP JSON-RPC over stdin/stdout. It saves the whole conversation (request + response) as JSON. `.mcp.json` registers the same server for a local Claude Code session in this folder. | `tools/rea_mcp.py`, `tools/rea_evidence.sh`, `.mcp.json` |
-| Did you actually use REA? | **Yes.** 25 recorded calls (6 on 7.0.0, 19 on 7.1.0) and 3 more live calls in this audit. Every transcript contains REA's `serverInfo` and REA evidence ids (`ev_...`). | `evidence/rea-7.*/` |
+| Did you actually use REA? | **Yes.** 25 recorded calls (6 on 7.0.0, 19 on 7.1.0) and 3 more live calls in this audit. Every transcript contains REA's `serverInfo` and REA evidence ids (`ev_...`). | `docs/evidence/rea-7.*/` |
 | Did REA write code? | **No.** All code was written by Claude. REA only analysed how other tools behave. | `docs/FEATURES.md` says the same |
 | How many REA tools exist? | 285 tools in 7.1.0 (`tools/list`, re-checked live in this audit). | `00-tools-list.json`, my live call |
 
@@ -122,7 +122,7 @@ The three audit calls were saved to the audit's scratch folder, not to `evidence
 |---|---|
 | **Actual REA reverse engineering** | the 25 recorded calls + 3 audit calls above: packet dissection through REA, HAR analysis, runtime capture of k6/blackbox/curl/Zeek runs, binary identity of k6, blackbox_exporter and Zeek |
 | **Direct source code inspection (non-REA)** | k6 v2.4.0 `lib/netext/dialer.go` and `httpext/tracer.go` (why DNS lands in `blocked`); mitmproxy 12.3.1 `addons/savehar.py` (why `wait` contains `connect`) |
-| **Documentation research (non-REA)** | `RESEARCH.md`: releases, licenses, user complaints (k6 issues, Wireshark Q&A, prometheus-users thread) |
+| **Documentation research (non-REA)** | `docs/evidence/RESEARCH.md`: releases, licenses, user complaints (k6 issues, Wireshark Q&A, prometheus-users thread) |
 | **The tools' own output (non-REA)** | curl `%{json}`, k6 JSON, blackbox `/probe`, Zeek logs, used as independent checks |
 | **Third-party libraries** | none in `nir` (Python standard library + SQLite). TShark is run as an external program |
 | **Independently developed** | the whole `nir` engine, schema, importer, viewer, converters, lab servers, REA client |
@@ -133,7 +133,7 @@ The three audit calls were saved to the audit's scratch folder, not to `evidence
 لازم نفرّق بين أنواع الأدلة:
 - **هندسة عكسية فعلية بـ REA:** الـ 25 نداء و3 نداءات المراجعة.
 - **قراءة كود مفتوح (مش REA):** كود k6 اللي بيشرح ليه الـ DNS بيروح في `blocked`، وكود mitmproxy اللي بيشرح ليه الـ wait فيه الـ connect.
-- **بحث في التوثيق (مش REA):** `RESEARCH.md` (النسخ والرخص وشكاوى المستخدمين).
+- **بحث في التوثيق (مش REA):** `docs/evidence/RESEARCH.md` (النسخ والرخص وشكاوى المستخدمين).
 - **مخرجات الأدوات نفسها (مش REA):** curl و k6 و blackbox و Zeek، استخدمناها عشان نتأكد بشكل مستقل.
 - **مكتبات خارجية:** مفيش في `nir`. TShark بيتشغّل كبرنامج منفصل.
 - **متطوّر بشكل مستقل:** محرك `nir` كله، والـ schema، والـ importer، والعرض، والمحوّلات، وسيرفرات المعمل، وبرنامج الاتصال بـ REA.

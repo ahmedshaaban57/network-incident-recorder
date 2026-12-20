@@ -17,7 +17,7 @@ CORE_PHASES = ("dns", "tcp", "app")
 # A composite span for sources that cannot separate DNS from TCP (e.g. mitmproxy's HAR,
 # finding M1). Used only when the separate phases are not measured.
 COMPOSITES = {"dns+tcp": ("dns", "tcp"),
-              # k6 "blocked": DNS plus any wait for a free connection (k6 v2.4.0, see RESEARCH.md)
+              # k6 "blocked": DNS plus any wait for a free connection (k6 v2.4.0, see docs/evidence/RESEARCH.md)
               "dns+wait": ("dns",)}
 ALL_PHASES = PHASES + tuple(COMPOSITES)
 EDGES = ("start", "end", "skipped")

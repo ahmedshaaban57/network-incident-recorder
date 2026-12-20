@@ -13,7 +13,7 @@ on its own terms.
 | Missing evidence = `unknown`, never estimated | Own design (brief) | - | `test_missing_dns_start_is_unknown_not_estimated` |
 | Joins only on request_id or a uniquely bound conn_id; everything else listed as ambiguous | Own design (brief) | - | `test_shared_connection_is_ambiguous`, `test_identifierless_resolver_event_reported_not_joined` |
 | Observed delay vs claimed cause; claims checked for consistency only | Own design (brief) | - | `test_claims_kept_separate_from_observations` |
-| DNS phase starts at the **first** query; retransmissions are duplicates | **REA T1** (TShark 4.2.2) | `evidence/rea-7.1.0/05-*` | `test_pcap.py::test_dns_retransmission_measured_from_first_query_agrees_with_rea` |
+| DNS phase starts at the **first** query; retransmissions are duplicates | **REA T1** (TShark 4.2.2) | `docs/evidence/rea-7.1.0/05-*` | `test_pcap.py::test_dns_retransmission_measured_from_first_query_agrees_with_rea` |
 | `skipped` edge + "not performed" status for reused connections | **REA C1** (curl 8.5.0) | `06-*`, curl `num_connects=0` | `test_reused_connection_has_no_tcp_phase_agrees_with_rea`, `test_curl.py::test_reused_connection_tcp_not_performed` |
 | Several X-Request-ID values => no ID picked; request named by stream position + ambiguity note | **REA C2** (curl 8.5.0 `-H` behaviour) | `06-*` | `test_conflicting_request_id_headers_reported` |
 | `app` = time to first byte, separate `transfer` phase | **REA T2 vs C3** (TShark `http.time` vs curl `time_starttransfer`) | `06-*`, `07-*` | `test_app_is_time_to_first_byte_and_transfer_is_separate` |

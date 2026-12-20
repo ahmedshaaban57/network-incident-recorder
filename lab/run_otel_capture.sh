@@ -7,7 +7,7 @@
 # the binaries from `sh tools/otel-lab/build.sh` (Go 1.26, fetched through the Go module proxy).
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-otel}"
+OUT="${1:-$HERE/out/otel}"
 BIN="${OTEL_LAB_BIN:-$HERE/../tools/otel-lab/bin}"
 mkdir -p "$OUT"
 rm -f "$OUT"/*

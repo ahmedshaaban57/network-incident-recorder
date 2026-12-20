@@ -27,7 +27,7 @@ LAB_TSV = os.path.join(Z, "lab")
 
 
 def rea_result(name):
-    with open(os.path.join(ROOT, "evidence", "rea-7.1.0", name)) as fh:
+    with open(os.path.join(ROOT, "docs", "evidence", "rea-7.1.0", name)) as fh:
         d = json.load(fh)
     assert d["server_info"]["version"] == "7.1.0"
     res = [m["msg"] for m in d["transcript"] if m["dir"] == "server->client"][-1]["result"]

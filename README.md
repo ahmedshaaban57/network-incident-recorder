@@ -26,12 +26,12 @@ The generated reports are [`examples/incident-report.md`](examples/incident-repo
 [`examples/lab-report.md`](examples/lab-report.md) and
 [`examples/upstream-comparison.md`](examples/upstream-comparison.md) (the same scenario run through
 curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0, TShark 4.2.2 and nir, including where the
-upstream tools do better). Research and license notes: [`RESEARCH.md`](RESEARCH.md).
+upstream tools do better). Research and license notes: [`RESEARCH.md`](docs/evidence/RESEARCH.md).
 
 **Windows laptop:** double-click `INSTALL.bat` once, then `START_PROJECT.bat` and use the
 **Add evidence** box in the viewer, or `NIR.bat --db incidents.db add FILES... --branch B --service S`.
-Step by step: [`BEGINNER_GUIDE_EN.md`](BEGINNER_GUIDE_EN.md) section 4a /
-[`BEGINNER_GUIDE_AR.md`](BEGINNER_GUIDE_AR.md) (Egyptian Arabic).
+Step by step: [`BEGINNER_GUIDE_EN.md`](docs/BEGINNER_GUIDE_EN.md) section 4a /
+[`BEGINNER_GUIDE_AR.md`](docs/BEGINNER_GUIDE_AR.md) (Egyptian Arabic).
 
 ## The one-step way
 
@@ -115,7 +115,7 @@ requests are included, so both sources can be compared.
 
 REA 7.1.0 is pinned in `tools/rea/package.json`. Install it with `(cd tools/rea && npm ci)`.
 `tools/rea_mcp.py` is a minimal MCP stdio client, and `tools/rea_evidence.sh` repeats every REA
-call behind the findings, writing the raw transcripts to `evidence/rea-7.1.0/`. `.mcp.json`
+call behind the findings, writing the raw transcripts to `docs/evidence/rea-7.1.0/`. `.mcp.json`
 registers the same server for a Claude Code session opened in this folder.
 
 ## Layout

@@ -20,7 +20,7 @@ CMP = os.path.join(ROOT, "evidence", "compare")
 
 
 def rea_k6_lines():
-    with open(os.path.join(ROOT, "evidence", "rea-7.1.0", "09-capture_process_scenario-upstream-compare.json")) as fh:
+    with open(os.path.join(ROOT, "docs", "evidence", "rea-7.1.0", "09-capture_process_scenario-upstream-compare.json")) as fh:
         d = json.load(fh)
     res = [m["msg"] for m in d["transcript"] if m["dir"] == "server->client"][-1]["result"]
     sc = res.get("structuredContent") or json.loads(res["content"][0]["text"])
