@@ -11,6 +11,7 @@ Time proximity is never used to join; it is only offered as a hint.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from dataclasses import dataclass, field
 
@@ -50,6 +51,7 @@ class Evidence:
     observer: str = "default"
     correlation: str | None = None
     join_key: str | None = None   # how it was attached to the request
+    caveat: str | None = None     # optional schema 1.2 field: a limit of the evidence (e.g. truncated capture)
 
     @property
     def ref(self) -> str:
@@ -133,15 +135,27 @@ class Analysis:
     claims: list = field(default_factory=list)
     out_of_order: int = 0
     clock_offsets: list = field(default_factory=list)
+    caveats: list = field(default_factory=list)   # (observer, text) of every event caveat in scope
+
+
+def _extended(row) -> dict:
+    """Optional fields newer than the database columns live only in the raw line."""
+    try:
+        rec = json.loads(row["raw"])
+    except ValueError:
+        return {}
+    return rec if isinstance(rec, dict) else {}
 
 
 def _evidence(row) -> Evidence:
+    ext = _extended(row)
     return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=row["phase"],
                     edge=row["edge"], request_id=row["request_id"], conn_id=row["conn_id"],
                     host=row["host"], detail=row["detail"],
                     source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
                     out_of_order=bool(row["out_of_order"]),
-                    observer=row["observer"] or "default", correlation=row["correlation"])
+                    observer=row["observer"] or "default", correlation=row["correlation"],
+                    caveat=ext.get("caveat"))
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
@@ -347,6 +361,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     analysis.out_of_order = sum(e.out_of_order for t in requests for e in t.events) + \
         sum(u.evidence.out_of_order for u in unjoined)
     analysis.clock_offsets = clock_offsets(requests)
+    analysis.caveats = sorted({(e.observer, e.caveat) for e in evs if e.caveat})
     _load_audit(conn, analysis, lo, hi)
     return analysis
 

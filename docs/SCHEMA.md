@@ -1,4 +1,4 @@
-# Event schema v1.1
+# Event schema v1.2
 
 Input files are **JSON Lines** (`.jsonl`): one JSON object per line. Blank lines and lines
 starting with `#` are ignored. Every other line is either imported or recorded as a reject
@@ -20,6 +20,7 @@ with its reason; nothing is dropped silently.
 | `detail` | no | string | free text from the source (answer, status code, frame number, ...), shown but never interpreted |
 | `observer` | no | string | which source saw it (`curl`, `pcap:<file>`, ...). Each observer is measured separately. |
 | `correlation` | no | string | set when the `request_id` was attached by inference rather than an identifier; explains how. Shown as `~`. |
+| `caveat` | no | string | (since 1.2) a limit of the evidence the source knows about, e.g. a capture that ends mid-packet. Listed under data quality in every report. It does not change a measurement: edges missing because of it simply leave the phase `unknown`. Kept in the raw line only (no database column); absent => the event hashes exactly as in 1.1. |
 
 Unknown fields are rejected so that typos (`requestid`) are caught instead of ignored.
 

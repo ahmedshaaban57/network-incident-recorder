@@ -78,6 +78,9 @@ Run commands from the folder you imported from, so the stored `file:line` refere
   so the delay is measured from the query that was lost (see REA finding T1).
 * **Missing means `unknown`.** A core phase without both edges is `unknown`, never estimated.
   A phase that provably didn't happen, such as TCP on a reused connection, is `skipped`.
+* **A truncated capture is read, not refused.** If TShark says the pcap was cut short, the packets
+  before the cut are converted and every event carries a caveat that the report lists. Phases
+  whose edge was after the cut stay `unknown`.
 * **No guessing on joins.** Records join exactly on `request_id`, or on a connection bound to
   one request. A DNS lookup seen only on the wire is joined by name and order **only** when
   that is unambiguous, and it is marked `~` (inferred). Everything else is listed under
