@@ -72,7 +72,7 @@ def tshark_measure(pcap, keylog=None):
     syns = [r for r in rows if _is_true(r, "tcp.flags.syn") and not _is_true(r, "tcp.flags.ack")]
     if not syns:
         return out, extra
-    syn = syns[0]
+    syn = syns[_request_stream(rows, syns)]
     stream = [r for r in rows if r["tcp.stream"] == syn["tcp.stream"]]
     client_port = syn["tcp.srcport"]
     from_server = lambda r: r["tcp.srcport"] != client_port
@@ -91,6 +91,17 @@ def tshark_measure(pcap, keylog=None):
     _tls(stream, from_server, out, extra)
     _http(stream, from_server, keylog, out, extra)
     return out, extra
+
+
+def _request_stream(rows, syns):
+    """Index into `syns` of the connection that carries the first HTTP request (a browser may open
+    spare connections); the first connection when no request is visible (HTTPS without keys)."""
+    req = next((r for r in rows if _has(r, "http.request")), None)
+    if req:
+        for i, s in enumerate(syns):
+            if s["tcp.stream"] == req["tcp.stream"]:
+                return i
+    return 0
 
 
 def _dns(rows, extra):
@@ -157,8 +168,9 @@ def har_measure(har_path, url_part):
     if not entries:
         return {p: None for p in PHASES}, {"entries": 0}
     t = entries[0]["timings"]
+    https = entries[0]["request"]["url"].startswith("https:")
     val = lambda k: t[k] if t.get(k, -1) is not None and t.get(k, -1) >= 0 else None
-    ssl, connect = val("ssl"), val("connect")
+    ssl, connect = (val("ssl") if https else None), val("connect")  # Playwright reports a bogus ssl value for http URLs
     tcp = None if connect is None else connect - (ssl or 0)
     out = {"dns": val("dns"), "tcp": tcp, "tls": ssl, "app": val("wait"), "transfer": val("receive")}
     return out, {"entries": len(entries), "raw_timings": t}

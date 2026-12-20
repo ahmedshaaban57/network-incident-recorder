@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """HTTP/1.1 keep-alive server for the capture lab. GET /delay/<ms> waits <ms> before answering; GET /bytes/<n> answers with n bytes (b"x").
-Usage: http_server.py [PORT [BIND]]"""
+Usage: http_server.py [PORT [BIND]]; LAB_NODELAY=1 disables Nagle and coalesces headers + body (hard-test lab)"""
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,6 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    if os.environ.get("LAB_NODELAY") == "1":
+        # hard-test lab: no Nagle hold-back (a small response would otherwise wait for the ACK of the
+        # previous small segment, e.g. a TLS session ticket, one RTT) and headers + body in one write
+        disable_nagle_algorithm = True
+        wbufsize = 1 << 16
 
     def do_GET(self):
         ms = 0

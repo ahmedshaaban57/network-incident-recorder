@@ -52,7 +52,7 @@ SCENARIOS = [
     Scenario("dataloss-rto", "EXTRA: first server data segment of a 100-byte response dropped (nothing behind it, so an RTO, not fast retransmit)",
              path="/bytes/100",
              rules=lambda r: [{"name": "data1", "dir": "s2c", "match": {"proto": "tcp", "min_payload": 1}, "drop_nth": [1]}],
-             chrome_n=0, chrome_skip="extra scenario, curl only", server_nir=True, thresholds={"app": 150, "transfer": 150}),
+             chrome_n=0, chrome_skip="extra scenario, curl only", server_nir=True, thresholds={"app": 50, "transfer": 50}),
     Scenario("loss5", "5% random loss both ways, 2 MB download, seed fixed", path="/bytes/2000000",
              rules=lambda r: [{"name": "loss5", "dir": "both", "loss_pct": 5}],
              chrome_n=0, chrome_skip="2 MB body; HAR timings add nothing to the loss question", server_nir=True),

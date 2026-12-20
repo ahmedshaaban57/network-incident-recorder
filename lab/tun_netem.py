@@ -4,8 +4,9 @@
 One TUN device is created inside the client network namespace (10.77.0.1/30) and one inside the
 server namespace (10.77.0.2/30). Everything the client sends to 10.77.0.2 is read from its TUN
 device, optionally delayed or dropped according to the rules, and written into the server's TUN
-device (and the reverse). Packets of one direction leave in the order they arrived (a delayed packet
-holds back the packets behind it, like netem without reordering).
+device (and the reverse). Packets of one flow (same direction, protocol and ports) leave in the order they arrived: a delayed packet holds back
+the later packets of its own flow, but not those of other flows (a delayed DNS answer must not hold back a
+SYN-ACK; the plan's "order within one direction" is kept per flow for this reason).
 
 Rules file (JSON):
   {"seed": 1, "rules": [
@@ -126,7 +127,7 @@ class Relay:
         self.rules, self.rng, self.log = rules, random.Random(seed), log
         self.counts = {}
         self.heaps = {C2S: [], S2C: []}
-        self.last_release = {C2S: 0.0, S2C: 0.0}
+        self.last_release = {}  # flow -> release time of its latest packet
         self.seq = 0
         self.plain = []  # relay latency (s) of packets that got no delay
         self.forwarded = {C2S: 0, S2C: 0}
@@ -163,8 +164,9 @@ class Relay:
         if drop:
             self.dropped[d] += 1
             return
-        release = max(now + delay, self.last_release[d])  # keep order within one direction
-        self.last_release[d] = release
+        flow = (d, info["proto"], info["sport"], info["dport"])
+        release = max(now + delay, self.last_release.get(flow, 0.0))  # keep the order of one flow
+        self.last_release[flow] = release
         self.seq += 1
         heapq.heappush(self.heaps[d], (release, self.seq, now, bool(names), pkt))
 

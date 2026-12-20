@@ -153,7 +153,7 @@ class Lab:
         self._start_captures()
 
     def _spawn(self, ns, *cmd, stderr_file=None):
-        p = subprocess.Popen(["ip", "netns", "exec", ns, *cmd], stdout=subprocess.DEVNULL,
+        p = subprocess.Popen(["ip", "netns", "exec", ns, *cmd], stdout=subprocess.DEVNULL, env=dict(os.environ, LAB_NODELAY="1"),
                              stderr=open(stderr_file, "w") if stderr_file else subprocess.DEVNULL, start_new_session=True)
         self.procs.append(p)
         return p

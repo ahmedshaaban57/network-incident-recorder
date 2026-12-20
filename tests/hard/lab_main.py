@@ -7,7 +7,7 @@ import sys
 import time
 
 from . import lab_judge, lab_nir, lab_oracles as oracles
-from .lab_engine import ROOT, Lab, Unsupported, choose_engine
+from .lab_engine import ROOT, Lab, Unsupported, choose_engine, have_netem
 from .lab_scenarios import SCENARIOS
 
 CHROME_JS = os.path.join(ROOT, "lab", "chrome_lab.mjs")
@@ -37,15 +37,6 @@ def run_client(scn, lab, client, rep):
         argv = ["node", CHROME_JS, url, lab.path("chrome.har")] + (["--insecure"] if scn.https else [])
         res = lab.run_client(argv, env=env, timeout=120)
     return res, url
-
-
-def tshark_both(lab, scn, keylog):
-    out, extra = oracles.tshark_measure(lab.caps["client"], keylog)
-    if scn.server_nir:
-        _, sextra = oracles.tshark_measure(lab.caps["server"], keylog)
-    else:
-        sextra = {}
-    return out, extra, sextra
 
 
 def one_run(scn, client, rep, engine, base, out_dir, quick):
@@ -86,7 +77,12 @@ def finish(rec, scn, client, rep, lab, res, url, base, out_dir):
     rec["nir_server"] = lab_nir.measure(spcap, os.path.join(art, "nir"), scn.id, keylog, scn.thresholds, tag="nir-server") if scn.server_nir else None
     rec["zeek"], zreason = oracles.zeek_run(cpcap, os.path.join(art, "zeek"))
     rec["suricata"], sreason = oracles.suricata_run(cpcap, os.path.join(art, "suricata"))
-    rec["oracle_not_run"] = {k: v for k, v in (("zeek", zreason), ("suricata", sreason)) if v}
+    reasons = [("zeek", zreason), ("suricata", sreason)]
+    if scn.server_nir:  # loss is invisible in the client capture: ask Zeek/Suricata about the server side too
+        rec["zeek_server"], zr = oracles.zeek_run(spcap, os.path.join(art, "zeek-server"))
+        rec["suricata_server"], sr = oracles.suricata_run(spcap, os.path.join(art, "suricata-server"))
+        reasons += [("zeek_server", zr), ("suricata_server", sr)]
+    rec["oracle_not_run"] = {k: v for k, v in reasons if v}
     return judge_run(rec, scn, client, base)
 
 
@@ -146,6 +142,8 @@ def run(args):
         reason = f"missing tools: {', '.join(missing)}" if missing else "needs root (network namespaces, TUN devices)"
         return {"part": "lab", "status": "NOT RUN", "reason": reason, "runs": []}
     engine = choose_engine(getattr(args, "engine", "auto"))
+    if engine == "netem" and not have_netem():
+        return {"part": "lab", "status": "NOT RUN", "reason": "--engine netem requested but this kernel has no sch_netem", "runs": []}
     wanted = getattr(args, "scenarios", None)
     runs, base = [], {}
     for scn in SCENARIOS:

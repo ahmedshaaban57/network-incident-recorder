@@ -95,7 +95,8 @@ def combo(scn, req, run):
 def data_loss(scn, req, run):
     tx = run["tshark_extra"]
     total = sum(v for k, v in run["tshark"].items() if k in ("app", "transfer") and v is not None)
-    out = [check("rto_in_phase", total >= 200, f"TShark app+transfer = {total:.1f} ms (expected >= 200 ms: one RTO)")]
+    need = 200 if scn.id == "dataloss" else 90  # plan: one RTO (200 ms); extra scenario: Linux tail-loss probe fires after ~100 ms
+    out = [check("rto_in_phase", total >= need, f"TShark app+transfer = {total:.1f} ms (expected >= {need} ms: one RTO / loss probe)")]
     out.append(retrans_check(run, "retransmission_noted_server_capture"))
     return out
 
