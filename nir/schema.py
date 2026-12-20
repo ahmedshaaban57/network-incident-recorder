@@ -6,6 +6,7 @@ validated here; invalid lines are rejected (and recorded) rather than guessed at
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 from datetime import datetime, timezone
 
@@ -39,12 +40,18 @@ class SchemaError(ValueError):
     pass
 
 
+_FRACTION = re.compile(r"\.(\d+)(?=[+-]\d\d:?\d\d$|$)")
+
+
 def parse_ts(value: str) -> int:
     """Parse an ISO-8601 timestamp that carries a timezone; return epoch microseconds."""
     if not isinstance(value, str):
         raise SchemaError("ts must be an ISO-8601 string")
+    # Python 3.10's fromisoformat only takes 3 or 6 fraction digits: pad or cut to 6 first
+    # (found by CI on 3.10: "...01.5Z" was rejected there and accepted on 3.11+).
+    text = _FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], value.strip().replace("Z", "+00:00").replace("z", "+00:00"))
     try:
-        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(text)
     except ValueError as exc:
         raise SchemaError(f"unparseable ts {value!r}") from exc
     if dt.tzinfo is None:
