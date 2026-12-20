@@ -52,6 +52,7 @@ class Evidence:
     correlation: str | None = None
     join_key: str | None = None   # how it was attached to the request
     caveat: str | None = None     # optional schema 1.2 field: a limit of the evidence (e.g. truncated capture)
+    gap: str | None = None        # optional schema 1.3 field: the capture is missing data inside this phase
 
     @property
     def ref(self) -> str:
@@ -155,7 +156,7 @@ def _evidence(row) -> Evidence:
                     source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
                     out_of_order=bool(row["out_of_order"]),
                     observer=row["observer"] or "default", correlation=row["correlation"],
-                    caveat=ext.get("caveat"))
+                    caveat=ext.get("caveat"), gap=ext.get("gap"))
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
@@ -184,10 +185,18 @@ def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     missing = [edge for edge, ev in (("start", res.start), ("end", res.end)) if ev is None]
     if missing:
         res.reason = f"no {phase} {' or '.join(missing)} event"
+        gaps = sorted({e.gap for e in (res.start, res.end) if e and e.gap})
+        if gaps:
+            res.reason += "; capture incomplete: " + "; ".join(gaps)
         return res
     if res.end.ts_us < res.start.ts_us:
         res.status = "ambiguous"
         res.reason = f"end ({res.end.ref}) precedes start ({res.start.ref})"
+        return res
+    gaps = sorted({e.gap for e in (res.start, res.end) if e.gap})
+    if gaps:   # the source says it missed data inside this phase: the two edges are not trustworthy
+        res.status = "ambiguous"
+        res.reason = "capture incomplete: " + "; ".join(gaps)
         return res
     res.status = "observed"
     res.duration_ms = (res.end.ts_us - res.start.ts_us) / 1000.0
