@@ -85,6 +85,11 @@ flagged as a disagreement, and all values are kept. The clock offset between obs
 (median over shared edges) is reported. It never changes a duration, because durations are
 computed within one observer.
 
+QUIC (HTTP/3) needs no schema change: a QUIC connection gives `tcp` `skipped` (there is no TCP),
+`tls` for the QUIC handshake (which is a TLS 1.3 handshake that also sets up the connection), and
+no `app`/`transfer` edges, so `app` is **unknown**. See findings Q1-Q4 in
+`docs/UPSTREAM_FINDINGS.md`.
+
 A phase is *slow* when its observed duration exceeds its threshold (defaults: dns 100 ms,
 tcp 100 ms, tls 200 ms, app 1000 ms, transfer 1000 ms; override with `--threshold app=500`). The **observed delay starts**
 in the slow phase with the earliest start time. If an earlier phase is unknown or ambiguous,

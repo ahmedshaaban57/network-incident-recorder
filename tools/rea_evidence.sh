@@ -68,3 +68,11 @@ fi
 call 30-inspect_packet_capture-otel-dns.json inspect_packet_capture "{\"path\":\"$OL/otel.pcap\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.retransmission\",\"dns.response_to\"],\"match_limit\":null}"
 call 31-inspect_packet_capture-otel-tcp-http.json inspect_packet_capture "{\"path\":\"$OL/otel.pcap\",\"display_filter\":\"(tcp.flags.syn==1) || http || (tcp.srcport==8081 && tcp.len>0)\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"tcp.stream\",\"tcp.srcport\",\"tcp.flags.syn\",\"tcp.flags.ack\",\"tcp.len\",\"http.request.uri\",\"http.host\",\"http.request.line\",\"http.response.code\",\"http.time\",\"http.request_in\"],\"match_limit\":null}"
 call 32-search_guidance-opentelemetry.json search_guidance '{"query":"opentelemetry traces","limit":5}'
+# --- QUIC / HTTP/3: aioquic 1.9.3 client and server (lab only), tcpdump ground truth, key log ---
+QL="$ROOT/evidence/lab-quic"
+if [ "$RERUN_QUIC" = "1" ] || [ ! -f "$QL/quic.pcap" ]; then  # re-records evidence/lab-quic (new timings)
+  call 33-capture_process_scenario-quic.json capture_process_scenario "{\"executable\":\"/bin/sh\",\"arguments\":[\"$ROOT/lab/run_quic_capture.sh\",\"$QL\"],\"working_directory\":\"$ROOT\",\"environment\":{\"QUIC_PY\":\"${QUIC_PY:-python3}\"},\"terminal\":{\"columns\":300,\"rows\":60,\"scrollback\":2000},\"timeout_ms\":120000,\"idle_timeout_ms\":60000}"
+fi
+call 34-inspect_packet_capture-quic-handshake.json inspect_packet_capture "{\"path\":\"$QL/quic.pcap\",\"display_filter\":\"quic\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"udp.srcport\",\"udp.dstport\",\"quic.connection.number\",\"quic.version\",\"quic.header_form\",\"quic.long.packet_type\",\"quic.crypto.offset\",\"tls.handshake.type\",\"tls.handshake.extensions_server_name\"],\"match_limit\":null}"
+call 35-inspect_packet_capture-quic-dns.json inspect_packet_capture "{\"path\":\"$QL/quic.pcap\",\"display_filter\":\"dns\",\"fields\":[\"frame.number\",\"frame.time_epoch\",\"dns.id\",\"dns.flags.response\",\"dns.qry.name\",\"dns.qry.type\",\"dns.time\",\"dns.response_to\"],\"match_limit\":null}"
+call 36-search_guidance-quic.json search_guidance '{"query":"quic http3","limit":5}'

@@ -383,8 +383,89 @@ Finished (frames 10, 29, 72 in call 25); for a full TLS 1.2 handshake it is the 
 
 * HTTP/2 inside TLS is not decoded (the lab forces `--http1.1`); browsers and curl use h2 by
   default, so with keys an h2 connection still yields only TCP/TLS/DNS.
-* TLS 1.3 0-RTT and QUIC/HTTP3 were not tested.
+* TLS 1.3 0-RTT over TCP was not tested. QUIC/HTTP3 (including 0-RTT): see findings Q1-Q4.
 * REA could not decrypt; the decrypted view is TShark with the key log (non-REA).
+
+## QUIC / HTTP/3: aioquic 1.9.3 client and server, TShark 4.2.2 (findings Q1-Q4)
+
+Why: a 20 s Chrome browsing capture from Ahmed's laptop (not committed) was about 79% QUIC by
+bytes, and nir showed none of it. Lab: `lab/run_quic_capture.sh` (REA call 33,
+`capture_process_scenario`, exit 0) records `evidence/lab-quic/`: `quic.pcap` (tcpdump),
+`quic-keylog.txt` (aioquic's SSLKEYLOGFILE-format secrets for this throwaway run) and
+`client-*.json` (the client's own clock). aioquic is a lab-only dependency
+(`lab/quic-requirements.txt`); nir does not import it. The lab kernel has no netem, so
+`lab/udp_delay_proxy.py` adds 25 ms each way; only the client side of the proxy is captured.
+Runs: `quic-001` new connection; `quic-002` server answers after 300 ms; `quic-003` the server
+ignores the first two client datagrams (the whole first Initial flight is lost); `quic-004` DNS
+answer after 300 ms; `quic-005` resumed session with 0-RTT data. REA call 34 lists every QUIC
+datagram as TShark decodes it **without** keys, call 35 the DNS transactions; call 36
+(`search_guidance "quic http3"`) has no matches, so REA has no bundled QUIC guidance.
+
+How nir measures a QUIC connection from a pcap: `tls` start = the client's first Initial packet;
+`tls` end = the client's Finished. `tcp` = skipped. `app` and `transfer` are not emitted (unknown).
+DNS is joined by SNI and order, as for TCP. Each connection is one entry named
+`<pcap>:quic<n>#1` (TShark's `quic.connection.number`). No schema change was needed.
+
+### Q1: without keys the client's Finished is not visible, but its packet is
+
+* **Observed (REA call 34):** TShark decrypts Initial packets without any key (their keys come from
+  the connection ID), so the ClientHello, SNI and ServerHello are visible. Handshake and 1-RTT
+  packets are opaque. In every lab connection the client sends a Handshake packet and then, 0.2 to
+  1.8 ms later, its first short-header (1-RTT) packet (frames 9/10, 47/48, 90/91, 129/130, 173/174).
+* **Ground truth (non-REA: TShark with `quic-keylog.txt`):** the decrypted Finished
+  (`tls.handshake.type` 20) is in exactly that Handshake packet for all five connections.
+* **Rule:** without keys, the end is the client's last Handshake packet sent before its first 1-RTT
+  packet. Chrome also sends ACK-only Handshake packets; when more than one client Handshake packet
+  follows the server's last Handshake packet, the `detail` names them and their spread. In
+  Ahmed's Chrome capture the spread was 0 to 5.3 ms on handshakes of 53 to 137 ms. **Not verified
+  with Chrome's own keys**: the capture has no key log.
+* **Tests:** `test_quic.py::QuicWithKeys::test_inferred_finished_is_the_decrypted_finished`,
+  `QuicWithoutKeys::test_handshake_edges_are_the_frames_rea_shows`, `test_finished_window_reported`.
+
+### Q2: app and transfer stay unknown for HTTP/3
+
+* **Observed (REA call 34, client-quic-002.json):** after the handshake both sides send only
+  short-header packets. The request, the 300 ms server wait, the response and the server's
+  NewSessionTicket (decrypted: frame 11 carries handshake type 4) are all in them. Without keys the
+  wire cannot tell a response byte from a ticket or an ACK (the same problem as L1, but worse:
+  even the record type is encrypted).
+* **Decision:** no `app` or `transfer` events. The 300 ms server wait of `quic-002` is reported as
+  `app unknown`, not moved into `tls` and not guessed. With a key log TShark 4.2.2 decrypts the
+  packets, but nir does not decode HTTP/3 (QPACK headers, stream frames) yet: still unknown.
+* **Tests:** `test_tcp_skipped_app_and_transfer_unknown`, `test_slow_server_is_not_blamed_on_anything`.
+
+### Q3: QUIC has no separate connect phase
+
+* **Source (RFC 9000 7, RFC 9001 4, non-REA):** the transport handshake and the TLS 1.3 handshake
+  are one exchange; the first round trip already carries the ClientHello.
+* **Decision:** `tcp` is `skipped` (the source shows the phase did not happen; schema rule). The
+  `tls` phase of a QUIC connection covers about one round trip, like TLS 1.3 over TCP, but the
+  connection set-up is inside it. Compare QUIC `tls` with TCP `tcp + tls` when judging the whole
+  cost of a new connection. The default `tls` threshold (200 ms) is unchanged.
+
+### Q4: a lost Initial is resent; the clock is not restarted
+
+* **Observed (REA call 34):** in `quic-003` the ClientHello starts at CRYPTO offset 0 in frame 82
+  and again in frame 84, 201 ms later (the client's probe timeout). The handshake ends at frame 90.
+  The client's own clock says 268.7 ms; the wire says 264.1 ms from the first Initial.
+* **Decision:** as with DNS retransmissions (T1), the phase starts at the first Initial and the
+  resend is named in `detail`. A Retry and 0-RTT data (`quic-005`, frame 164) are noted the same
+  way. With a key log the decrypted Finished also starts at CRYPTO offset 0 (of the Handshake
+  level); datagrams holding a Handshake packet are therefore not counted as a resent ClientHello.
+* **Tests:** `test_lost_initial_keeps_the_first_initial_as_start`, `test_zero_rtt_is_noted`,
+  `test_decrypted_finished_is_not_a_resent_clienthello`, `test_agrees_with_the_clients_own_clock`
+  (wire 57 to 264 ms; the client's clock is 5 to 10 ms longer because it starts before Python
+  builds the first Initial).
+
+### Limits (honest)
+
+* Only TShark 4.2.2 (here) was run on the QUIC lab; Windows CI uses 4.6.10. Chrome was not run in
+  the lab; its behaviour comes from one real capture without keys.
+* ECH (Encrypted Client Hello) hides the real server name: the SNI is then the provider's public
+  name and the DNS join will not match. Not seen in Ahmed's capture; not tested.
+* Connection migration and several connection IDs are left to TShark's `quic.connection.number`;
+  a capture that starts after the first Initial gives no QUIC entry for that connection.
+* DNS over HTTPS (browser setting) leaves no DNS packets to join: `dns` is then `unknown`.
 
 ## OpenTelemetry: Go SDK v1.48.0, otelhttp + otelhttptrace v0.73.0, OTLP/JSON (findings O1-O3)
 
