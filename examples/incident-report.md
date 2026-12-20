@@ -33,8 +33,8 @@ Claims recorded during the incident, checked against the timing evidence:
 
 ## Ambiguities
 
-- `fixtures/incident-2026-12-10/resolver.jsonl:3` (dns end at 2026-12-10T09:01:30.000Z, host payments.branch-north.internal) was **not joined**: event carries no request_id or conn_id. Candidates by time proximity only: req-002, req-003.
-- req-003 DNS resolution is **unknown**: no dns start event.
+- `fixtures/incident-2026-12-10/resolver.jsonl:3` (dns end at 2026-12-10T09:01:30.000Z, host payments.branch-north.internal) was **not joined**: event carries no request_id or conn_id. Candidates by time proximity only: req-002, req-003. *How to join it next time:* Add a request_id or conn_id to this source's events, or capture the DNS packets instead (resolver logs usually carry neither).
+- req-003 DNS resolution is **unknown**: no dns start event. *How to get this next time:* Start the capture before the client sends the DNS query, or import the resolver or client log that records when the lookup began.
 
 ## Data quality
 

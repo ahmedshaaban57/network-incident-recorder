@@ -15,6 +15,7 @@ import json
 import sqlite3
 from dataclasses import dataclass, field
 
+from .hints import hint_for, reason as why
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, lookup_failed, parse_ts
 
 DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
@@ -74,6 +75,9 @@ class PhaseResult:
     inferred: bool = False         # some evidence was joined by inference, not an identifier
     others: list = field(default_factory=list)   # other sources' results for this phase
     disagreement: str = ""
+    reason_keys: list = field(default_factory=list)   # hints.REASONS keys behind `reason`
+    missing: str = ""              # which edge is missing ("start", "end", "start or end")
+    hint: str = ""                 # how to get this number next time (unknown/ambiguous/not recorded)
     failure: str = ""              # e.g. "lookup failed: SERVFAIL after 12 ms"; the duration is still a real measurement
 
     def display(self) -> str:
@@ -111,6 +115,7 @@ class Unjoined:
     evidence: Evidence
     reason: str
     candidates: list
+    hint: str = ""     # how to get this event joined next time
 
 
 @dataclass
@@ -177,8 +182,9 @@ def _measure_edges(phase: str, events: list, threshold_ms: float) -> PhaseResult
     res = PhaseResult(phase=phase, status="unknown", threshold_ms=threshold_ms)
     if skips and (starts or ends):
         res.status = "ambiguous"
-        res.reason = (f"marked skipped ({', '.join(e.ref for e in skips)}) but also has "
-                      f"edges ({', '.join(e.ref for e in starts + ends)})")
+        res.reason_keys = ["skipped_with_edges"]
+        res.reason = why("skipped_with_edges", skips=", ".join(e.ref for e in skips),
+                         edges=", ".join(e.ref for e in starts + ends))
         return res
     if skips:
         res.status = "not performed"
@@ -187,26 +193,32 @@ def _measure_edges(phase: str, events: list, threshold_ms: float) -> PhaseResult
         return res
     if len(starts) > 1 or len(ends) > 1:
         res.status = "ambiguous"
-        res.reason = (f"{len(starts)} distinct start and {len(ends)} distinct end events "
-                      f"({', '.join(e.ref for e in starts + ends)}); refusing to pick one")
+        res.reason_keys = ["multiple_edges"]
+        res.reason = why("multiple_edges", n_start=len(starts), n_end=len(ends),
+                         refs=", ".join(e.ref for e in starts + ends))
         return res
     res.start = starts[0] if starts else None
     res.end = ends[0] if ends else None
     missing = [edge for edge, ev in (("start", res.start), ("end", res.end)) if ev is None]
     if missing:
-        res.reason = f"no {phase} {' or '.join(missing)} event"
+        res.missing = " or ".join(missing)
+        res.reason_keys = ["missing_edge"]
+        res.reason = why("missing_edge", phase=phase, missing=res.missing)
         gaps = sorted({e.gap for e in (res.start, res.end) if e and e.gap})
         if gaps:
-            res.reason += "; capture incomplete: " + "; ".join(gaps)
+            res.reason_keys.append("capture_gap")
+            res.reason += "; " + why("capture_gap", gaps="; ".join(gaps))
         return res
     if res.end.ts_us < res.start.ts_us:
         res.status = "ambiguous"
-        res.reason = f"end ({res.end.ref}) precedes start ({res.start.ref})"
+        res.reason_keys = ["end_before_start"]
+        res.reason = why("end_before_start", end=res.end.ref, start=res.start.ref)
         return res
     gaps = sorted({e.gap for e in (res.start, res.end) if e.gap})
     if gaps:   # the source says it missed data inside this phase: the two edges are not trustworthy
         res.status = "ambiguous"
-        res.reason = "capture incomplete: " + "; ".join(gaps)
+        res.reason_keys = ["capture_gap"]
+        res.reason = why("capture_gap", gaps="; ".join(gaps))
         return res
     res.status = "observed"
     res.duration_ms = (res.end.ts_us - res.start.ts_us) / 1000.0
@@ -233,7 +245,8 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     if not mine:
         res = PhaseResult(phase=phase, status="unknown" if phase in CORE_PHASES else "not recorded",
                           threshold_ms=threshold_ms)
-        res.reason = f"no {phase} events at all"
+        res.reason_keys = ["no_events"]
+        res.reason = why("no_events", phase=phase)
         return res
     by_obs: dict[str, list] = {}
     for e in mine:
@@ -248,9 +261,10 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     statuses = {r.status for r in results}
     if "observed" in statuses and "not performed" in statuses:
         res = PhaseResult(phase=phase, status="ambiguous", threshold_ms=threshold_ms, others=results)
-        res.reason = "sources contradict: " + "; ".join(
+        res.reason_keys = ["sources_contradict"]
+        res.reason = why("sources_contradict", detail="; ".join(
             f"{r.observer} says {r.status}" + (f" ({r.duration_ms:.1f} ms)" if r.duration_ms is not None else "")
-            for r in results)
+            for r in results))
         return res
     best = min(results, key=lambda r: _STATUS_RANK[r.status])
     best.others = [r for r in results if r is not best]
@@ -335,12 +349,11 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
             grouped.setdefault(rid, []).append(e)
         elif e.conn_id and e.conn_id in bindings:
             cands = sorted(bindings[e.conn_id])
-            pending_unjoined.append((e, f"conn_id {e.conn_id} is shared by several requests "
-                                        f"(connection reuse); cannot tell which one", cands))
+            pending_unjoined.append((e, "unjoined_shared", cands))
         elif e.conn_id:
-            pending_unjoined.append((e, f"conn_id {e.conn_id} is not bound to any request_id", None))
+            pending_unjoined.append((e, "unjoined_unbound", None))
         else:
-            pending_unjoined.append((e, "event carries no request_id or conn_id", None))
+            pending_unjoined.append((e, "unjoined_no_id", None))
 
     def in_window(us: int) -> bool:
         return (lo is None or us >= lo) and (hi is None or us <= hi)
@@ -364,19 +377,23 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
                                 f"separate phases sum to {total:.1f} ms"
                                 + (" (agrees)" if not c.disagreement else " (DISAGREES)"))
                 tl.composites[name] = c
+        for ph in tl.phases.values():
+            if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys:
+                ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
         _finding(tl)
         requests.append(tl)
     requests.sort(key=lambda t: t.first_us)
 
     unjoined = []
     prox_us = int(proximity_s * 1_000_000)
-    for e, reason, cands in pending_unjoined:
+    for e, key, cands in pending_unjoined:
         if not in_window(e.ts_us):
             continue
         if cands is None:  # time-proximity hint only
             cands = [t.request_id for t in requests
                      if t.first_us - prox_us <= e.ts_us <= t.last_us + prox_us]
-        unjoined.append(Unjoined(evidence=e, reason=reason, candidates=cands))
+        unjoined.append(Unjoined(evidence=e, reason=why(key, conn=e.conn_id), candidates=cands,
+                                 hint=hint_for("", [key], [])))
 
     analysis = Analysis(branch=branch, service=service, since=since, until=until,
                         thresholds=thresholds, requests=requests, unjoined=unjoined)
