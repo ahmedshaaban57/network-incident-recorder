@@ -78,7 +78,8 @@ def tshark_fields(pcap, fields, display_filter=None, keylog=None, extra=()):
     p = run(cmd)
     rows = []
     for line in p.stdout.decode("utf-8", "replace").splitlines():
-        rows.append(line.split("\t"))
+        # booleans print as True/False in TShark 4.2 and as 1/0 in other versions: normalise to 1/0
+        rows.append([{"True": "1", "False": "0"}.get(c, c) for c in line.split("\t")])
     return rows
 
 
