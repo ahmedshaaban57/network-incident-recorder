@@ -242,7 +242,7 @@ def traceback_site(text):
     return f"{f[f.rindex('nir'):].replace(chr(92), '/')}:{ln} in {fn}"
 
 
-def one_case(kind, i, work_root, seed=SEED):
+def one_case(kind, i, work_root, seed=SEED, timeout=TIMEOUT):
     cli, seeds, extra, needs_tshark = SEEDS[kind]
     rng = random.Random(f"{seed}/{kind}/{i}")
     seed_rel = rng.choice(seeds)
@@ -288,7 +288,7 @@ def one_case(kind, i, work_root, seed=SEED):
             steps.append(("convert", base + ["convert", cli, infile, "--branch", BRANCH, "--service", SERVICE,
                                              "--out", out] + extra))
         for step, cmd in steps:
-            rc, o, e = _run(cmd, work)
+            rc, o, e = _run(cmd, work, timeout)
             info["exit"] = rc
             ok, why = judge(step, rc, o, e)
             if not ok:
@@ -309,7 +309,7 @@ def one_case(kind, i, work_root, seed=SEED):
                 # the converted output must be importable and produce a timeline
                 for st2, cmd2 in (("import", base + ["import", out]),
                                   ("timeline", base + ["timeline", "--branch", BRANCH, "--service", SERVICE])):
-                    rc2, o2, e2 = _run(cmd2, work)
+                    rc2, o2, e2 = _run(cmd2, work, timeout)
                     ok2, why2 = judge(st2, rc2, o2, e2)
                     if not ok2:
                         info.update(status="FAIL", reason="after successful convert, " + why2, site=traceback_site(e2 or o2))
@@ -320,12 +320,12 @@ def one_case(kind, i, work_root, seed=SEED):
         shutil.rmtree(work, ignore_errors=True) if os.environ.get("NIR_HARD_KEEP") is None else None
 
 
-def run_kind(kind, iterations, work_root, jobs=4):
+def run_kind(kind, iterations, work_root, jobs=4, timeout=TIMEOUT):
     cli, seeds, extra, needs_tshark = SEEDS[kind]
     if needs_tshark and not (shutil.which("tshark") or os.environ.get("NIR_TSHARK")):
         return [{"kind": kind, "iteration": None, "status": "NOT RUN", "reason": "tshark not found (pcap importer needs it)"}]
     with ThreadPoolExecutor(jobs) as ex:
-        return list(ex.map(lambda i: one_case(kind, i, work_root), range(iterations)))
+        return list(ex.map(lambda i: one_case(kind, i, work_root, timeout=timeout), range(iterations)))
 
 
 def run_all(iterations, work_root, kinds=None, jobs=4):

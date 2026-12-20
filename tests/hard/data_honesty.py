@@ -213,7 +213,7 @@ def _req_of_frame(analysis, frame, phase, edge):
 def packet_cases(pcap_rel, keylog_rel, workdir):
     """Delete the SYN-ACK / DNS answer / first response byte / ServerHello frame of each request."""
     gid = "honesty-packets"
-    pcap = os.path.join(ROOT, *pcap_rel.split("/"))
+    pcap = pcap_rel if os.path.isabs(pcap_rel) else os.path.join(ROOT, *pcap_rel.split("/"))
     keylog = os.path.join(ROOT, *keylog_rel.split("/")) if keylog_rel else None
     name = os.path.basename(pcap_rel)
     if not have_pcap_tools():
@@ -270,7 +270,9 @@ def packet_cases(pcap_rel, keylog_rel, workdir):
         if role.endswith("(one of several)"):
             out.append(case(gid, cid, "NOT RUN", "other answers to the same query remain in the capture, so the DNS phase is legitimately still measurable"))
             continue
-        edited = os.path.join(workdir, f"{name}-del{fn}.pcap")
+        sub = os.path.join(workdir, f"del{fn}")   # same file name: request ids and conn ids contain the capture's name
+        os.makedirs(sub, exist_ok=True)
+        edited = os.path.join(sub, name)
         p = run([tool("editcap"), pcap, edited, str(fn)])
         if p.returncode != 0:
             out.append(case(gid, cid, "NOT RUN", f"editcap failed: {p.stderr.decode()[:120]}"))
@@ -282,8 +284,7 @@ def packet_cases(pcap_rel, keylog_rel, workdir):
             out.append(case(gid, cid, "FAIL", f"NIR crashed on the edited capture: {type(exc).__name__}: {exc}"))
             continue
         finally:
-            if os.path.exists(edited):
-                os.unlink(edited)
+            shutil.rmtree(sub, ignore_errors=True)
         out.append(_judge_packet(cid, gid, base, after, snap0, rid, phase, role))
     return out
 
@@ -350,8 +351,18 @@ PACKET_FIXTURES = [("fixtures/lab-capture/capture.pcap", None), ("evidence/lab-t
                    ("evidence/compare/compare.pcap", None)]
 
 
-def run_packets(workdir):
+def run_packets(workdir, public=True):
     out = []
-    for pcap, keylog in PACKET_FIXTURES:
+    fixtures = list(PACKET_FIXTURES)
+    if public:   # a public multi-request capture with multi-segment responses (not in the light run: needs the cache)
+        from . import data_captures
+        for e in data_captures.load():
+            if e["name"] == "zeek-http_bro.org.pcap":
+                p, why = data_captures.fetch(e)
+                if p:
+                    fixtures.append((p, None))
+                else:
+                    out.append(case("honesty-packets", e["name"], "NOT RUN", why))
+    for pcap, keylog in fixtures:
         out += packet_cases(pcap, keylog, workdir)
     return out
