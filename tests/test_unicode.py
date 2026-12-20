@@ -57,3 +57,16 @@ class NonAsciiOutput(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TimestampFractions(unittest.TestCase):
+    """Any number of fraction digits parses the same on every Python version (3.10 included)."""
+
+    def test_fraction_digits(self):
+        from nir.schema import parse_ts
+        base = parse_ts("2026-01-01T00:00:01Z")
+        self.assertEqual(parse_ts("2026-01-01T00:00:01.5Z") - base, 500_000)
+        self.assertEqual(parse_ts("2026-01-01T00:00:01.12Z") - base, 120_000)
+        self.assertEqual(parse_ts("2026-01-01T00:00:01.1234Z") - base, 123_400)
+        self.assertEqual(parse_ts("2026-01-01T00:00:01.123456789Z") - base, 123_456)
+        self.assertEqual(parse_ts("2026-01-01T02:00:01.5+02:00") - base, 500_000)
