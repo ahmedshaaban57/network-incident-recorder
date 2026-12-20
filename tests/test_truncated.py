@@ -128,7 +128,14 @@ class RunTsharkExitStatus(unittest.TestCase):
             self._run(_fake(2, "tshark: Some other failure\n", self.ROW))
         self.assertIn("tshark failed (2)", str(cm.exception))
 
-    def test_other_nonzero_status_raises_even_if_cut_short(self):
+    def test_newer_tshark_exit_status_14_is_accepted(self):
+        w = []
+        rows = self._run(_fake(14, 'tshark: The file "x.pcap" appears to have been cut short in the '
+                                   'middle of a packet.\n', self.ROW), w)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(len(w), 1)
+
+    def test_usage_error_status_raises_even_if_cut_short(self):
         with self.assertRaises(pcap.PcapError):
             self._run(_fake(1, "tshark: appears to have been cut short", self.ROW))
 
