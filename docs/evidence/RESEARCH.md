@@ -3,8 +3,8 @@
 The user problem: an on-call engineer has a slow request at one branch and wants to know which
 phase (DNS, TCP, TLS, server, transfer) the delay started in. They also need to trust that
 answer: evidence, gaps, and no double counting. Details of every REA call are in
-[`docs/UPSTREAM_FINDINGS.md`](docs/UPSTREAM_FINDINGS.md). The feature-to-evidence map is in
-[`docs/FEATURES.md`](docs/FEATURES.md).
+[`docs/UPSTREAM_FINDINGS.md`](../UPSTREAM_FINDINGS.md). The feature-to-evidence map is in
+[`docs/FEATURES.md`](../FEATURES.md).
 
 ## Candidates (verified 2026-12-12 against official repos)
 
@@ -66,4 +66,4 @@ in the style of Arkime is out of scope.
 4. Reuse is `skipped`, never `0 ms` (C1, k6 `connecting=0`).
 5. First deliverable (done): k6's load-test timings plus TShark's wire truth, fixing k6's hidden
    DNS and TShark's per-transaction `dns.time`. Regression tests are in `tests/test_compare.py`,
-   and the side-by-side results are in [`examples/upstream-comparison.md`](examples/upstream-comparison.md).
+   and the side-by-side results are in [`examples/upstream-comparison.md`](../../examples/upstream-comparison.md).

@@ -26,7 +26,7 @@ The generated reports are [`examples/incident-report.md`](examples/incident-repo
 [`examples/lab-report.md`](examples/lab-report.md) and
 [`examples/upstream-comparison.md`](examples/upstream-comparison.md) (the same scenario run through
 curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0, TShark 4.2.2 and nir, including where the
-upstream tools do better). Research and license notes: [`RESEARCH.md`](docs/evidence/RESEARCH.md).
+upstream tools do better). Research and license notes: [`RESEARCH.md`](docs/evidence/RESEARCH.md); dependency and tool licenses: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md); cleanup report: [`docs/CLEANUP.md`](docs/CLEANUP.md).
 
 **Windows laptop:** double-click `INSTALL.bat` once, then `START_PROJECT.bat` and use the
 **Add evidence** box in the viewer, or `NIR.bat --db incidents.db add FILES... --branch B --service S`.
