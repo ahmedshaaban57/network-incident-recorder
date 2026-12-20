@@ -15,7 +15,7 @@ import json
 import sqlite3
 from dataclasses import dataclass, field
 
-from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
+from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, lookup_failed, parse_ts
 
 DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
                          "transfer": 1000.0, "dns+tcp": 200.0, "dns+wait": 100.0}
@@ -53,6 +53,7 @@ class Evidence:
     join_key: str | None = None   # how it was attached to the request
     caveat: str | None = None     # optional schema 1.2 field: a limit of the evidence (e.g. truncated capture)
     gap: str | None = None        # optional schema 1.3 field: the capture is missing data inside this phase
+    failure: str | None = None    # optional schema 1.4 field: the source says this phase ended in an error (DNS rcode)
 
     @property
     def ref(self) -> str:
@@ -73,12 +74,13 @@ class PhaseResult:
     inferred: bool = False         # some evidence was joined by inference, not an identifier
     others: list = field(default_factory=list)   # other sources' results for this phase
     disagreement: str = ""
+    failure: str = ""              # e.g. "lookup failed: SERVFAIL after 12 ms"; the duration is still a real measurement
 
     def display(self) -> str:
         if self.status == "observed":
             ms = self.duration_ms
             txt = f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms"
-            return ("~" if self.inferred else "") + txt + ("!" if self.disagreement else "")
+            return ("~" if self.inferred else "") + txt + ("!" if self.disagreement else "") + (" FAIL" if self.failure else "")
         if self.status == "not performed":
             return "skipped"
         if self.status == "not recorded":
@@ -156,11 +158,19 @@ def _evidence(row) -> Evidence:
                     source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
                     out_of_order=bool(row["out_of_order"]),
                     observer=row["observer"] or "default", correlation=row["correlation"],
-                    caveat=ext.get("caveat"), gap=ext.get("gap"))
+                    caveat=ext.get("caveat"), gap=ext.get("gap"),
+                    failure=ext.get("failure"))
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
-    """Measure one phase from the events of a single observer."""
+    """Measure one phase from the events of a single observer; note a failure the source reported."""
+    res = _measure_edges(phase, events, threshold_ms)
+    if res.end is not None and res.end.failure and res.status in ("observed", "unknown"):
+        res.failure = lookup_failed(res.end.failure, res.duration_ms if res.status == "observed" else None)
+    return res
+
+
+def _measure_edges(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     starts = [e for e in events if e.edge == "start"]
     ends = [e for e in events if e.edge == "end"]
     skips = [e for e in events if e.edge == "skipped"]
@@ -262,6 +272,7 @@ def _finding(tl: RequestTimeline) -> None:
         if c and c.status == "observed" and not any(tl.phases[p].status == "observed" for p in parts):
             usable[name] = c
     covered = {p for name in usable for p in COMPOSITES[name]}
+    failed = [p for p in tl.phases.values() if p.failure]
     slow = [p for p in tl.phases.values() if p.slow] + [c for c in usable.values() if c.slow]
     unmeasured = [p for p in tl.phases.values()
                   if p.status in ("unknown", "ambiguous") and p.phase not in covered]
@@ -289,6 +300,8 @@ def _finding(tl: RequestTimeline) -> None:
             ". A delay there cannot be ruled out.")
     else:
         tl.finding = "No phase exceeded its threshold."
+    if failed:   # a failed step is never reported as a healthy one, however short it was
+        tl.finding = " ".join(f"{PHASE_LABEL[p.phase]}: {p.failure} [{p.end.ref}]." for p in failed) + " " + tl.finding
 
 
 def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
@@ -465,13 +478,15 @@ def summarize(a: Analysis) -> dict:
         out["delay_starts"][key] = out["delay_starts"].get(key, 0) + 1
     names = list(PHASES) + list(COMPOSITES)
     for p in names:
-        vals, counts = [], {"observed": 0, "slow": 0, "not performed": 0, "unknown": 0,
-                            "ambiguous": 0, "not recorded": 0}
+        vals, failed = [], 0
+        counts = {"observed": 0, "slow": 0, "not performed": 0, "unknown": 0,
+                  "ambiguous": 0, "not recorded": 0}
         for t in a.requests:
             ph = t.phases.get(p) or t.composites.get(p)
             if ph is None:
                 continue
             counts[ph.status] += 1
+            failed += bool(ph.failure)
             if ph.status == "observed":
                 vals.append((ph.duration_ms, t.request_id))
                 counts["slow"] += int(ph.slow)
@@ -484,5 +499,6 @@ def summarize(a: Analysis) -> dict:
             return vals[min(len(vals) - 1, max(0, int(round(q * (len(vals) - 1)))))][0]
         out["phases"][p] = dict(counts, median_ms=pct(0.5), p95_ms=pct(0.95),
                                 max_ms=vals[-1][0] if vals else None,
-                                max_request=vals[-1][1] if vals else None)
+                                max_request=vals[-1][1] if vals else None,
+                                **({"failed": failed} if failed else {}))
     return out

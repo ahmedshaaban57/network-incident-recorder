@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
 from . import report, store
-from .schema import PHASES
+from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
 
 COLORS = {"dns": "#4c78a8", "tcp": "#59a14f", "tls": "#b07aa1", "app": "#e15759", "transfer": "#f28e2b",
@@ -197,8 +197,8 @@ def _analysis_html(a, qs: str) -> str:
         cells = []
         for p, txt in zip(PHASES, report._cells(t)):
             ph = t.phases[p]
-            cls = "slow" if txt.endswith("*") else ("unknown" if txt in ("unknown", "ambiguous") else "")
-            tip = ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
+            cls = "slow" if txt.endswith("*") else ("unknown" if txt in ("unknown", "ambiguous") or ph.failure else "")
+            tip = ph.failure or ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
             cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(txt)}</td>")
         h.append(f"<tr><td>{esc(t.request_id)}</td>{''.join(cells)}"
                  f"<td>{esc(PHASE_LABEL[t.delay_phase]) if t.delay_phase else '<span class=muted>none observed</span>'}</td></tr>")
@@ -221,7 +221,8 @@ def _analysis_html(a, qs: str) -> str:
     h.append("<section><h2>Ambiguities and data quality</h2><ul>")
     for u in a.unjoined:
         h.append(f"<li><b>Not joined</b>: <code>{esc(u.evidence.source)}</code> {esc(u.evidence.phase)} "
-                 f"{esc(u.evidence.edge)} at {esc(u.evidence.ts)}: {esc(u.reason)}. Candidates (hint only): "
+                 f"{esc(u.evidence.edge)} at {esc(u.evidence.ts)}: {esc(u.reason)}"
+                 f"{' (' + esc(lookup_failed(u.evidence.failure)) + ')' if u.evidence.failure else ''}. Candidates (hint only): "
                  f"{esc(', '.join(u.candidates) or 'none')}</li>")
     for d in a.duplicates:
         h.append(f"<li>Duplicate ignored: <code>{esc(d['source'])}</code> repeats <code>{esc(d['kept'])}</code>"

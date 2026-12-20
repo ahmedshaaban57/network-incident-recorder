@@ -37,6 +37,7 @@ import json
 import os
 from decimal import Decimal
 
+from ..schema import lookup_failed
 from .common import iso_from_epoch
 
 
@@ -129,7 +130,8 @@ def dns_transactions(dns_rows: list[dict], conns: dict) -> list[dict]:
                        f"(rejected={replied[0].get('rejected')}); answer time from conn.log line {c['_line']} "
                        f"ts+duration (finding Z3)")
         retrans = [r for r in rows[1:] if r.get("rtt") is None and r.get("rcode") is None]
-        txs.append({"uid": uid, "trans_id": tid, "name": name, "qtype": qtype, "qts": qts,
+        rcode = (answered or replied or [{}])[0].get("rcode_name")
+        txs.append({"rcode": rcode if rcode not in (None, "-", "NOERROR") else None, "uid": uid, "trans_id": tid, "name": name, "qtype": qtype, "qts": qts,
                     "qline": first["_line"], "ats": ats, "how": how, "rtt": answered[0]["rtt"] if answered else None,
                     "retrans": retrans})
     txs.sort(key=lambda t: t["qts"])
@@ -259,12 +261,16 @@ def convert(directory: str, branch: str, service: str) -> tuple[list, dict]:
                                          f"{t['qline']} (same uid and trans_id, no rtt/rcode); not a failed "
                                          "lookup; clock not restarted (finding Z1)", **cm))
                 if all(any(o["ats"] is not None for o in v) for v in per_type.values()):
-                    last = max((t for t in cands if t["ats"] is not None), key=lambda t: t["ats"])
+                    answered = [t for t in cands if t["ats"] is not None]
+                    last = max(answered, key=lambda t: t["ats"])
                     unanswered = [t["qline"] for t in cands if t["ats"] is None]
+                    # a failed lookup only when every answer that came back is an error (as in the pcap converter)
+                    fail = {"failure": last["rcode"]} if all(t["rcode"] for t in answered) else {}
+                    text = lookup_failed(last["rcode"], float(last["ats"] - q0["qts"]) * 1000) + ": " if fail else ""
                     events.append(ev(last["ats"], "dns", "end", f"dns-r:{last['uid']}:{last['trans_id']}:{last['qtype']}",
-                                     f"answer {host} ({last['how']}; last of {len(cands)} transaction(s)"
+                                     f"{text}answer {host} ({last['how']}; last of {len(cands)} transaction(s)"
                                      + (f"; unanswered attempts: dns.log lines {unanswered}" if unanswered else "")
-                                     + ")", **cm))
+                                     + ")", **fail, **cm))
                 used.update(id(t) for t in cands)
             last_conn_to_host[host] = syn_ts
     for t in txs:
@@ -276,8 +282,10 @@ def convert(directory: str, branch: str, service: str) -> tuple[list, dict]:
                          f"dns.log line {t['qline']} query {t['name']} type {t['qtype']} "
                          "(not attributable to one request)", **cm))
         if t["ats"] is not None:
+            fail = {"failure": t["rcode"]} if t["rcode"] else {}
+            text = lookup_failed(t["rcode"], float(t["ats"] - t["qts"]) * 1000) + ": " if t["rcode"] else ""
             events.append(ev(t["ats"], "dns", "end", eid.replace("dns-q", "dns-r"),
-                             f"answer {t['name']} ({t['how']})", **cm))
+                             f"{text}answer {t['name']} ({t['how']})", **fail, **cm))
     meta = {"directory": label, "logs": {n: os.path.basename(p) for n, p in paths.items() if p},
             "sha256": shas, "requests": sum(len(v) for v in by_uid.values()), "dns_rows": len(logs["dns"])}
     return events, meta

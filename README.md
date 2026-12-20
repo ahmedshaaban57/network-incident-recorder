@@ -86,6 +86,9 @@ Run commands from the folder you imported from, so the stored `file:line` refere
   evidence detail. Durations are not adjusted.
 * **A gap in the capture makes a phase `ambiguous`.** If TShark flags a missing segment inside a
   phase (`lost_segment`), that phase is not reported as observed, and the reason names the frame.
+* **A failed DNS lookup is not a healthy one.** An answer with SERVFAIL, NXDOMAIN or another
+  error code keeps its measured time but is shown as `FAIL`, and the finding says
+  "lookup failed: SERVFAIL after N ms".
 * **No guessing on joins.** Records join exactly on `request_id`, or on a connection bound to
   one request. A DNS lookup seen only on the wire is joined by name and order **only** when
   that is unambiguous, and it is marked `~` (inferred). Everything else is listed under

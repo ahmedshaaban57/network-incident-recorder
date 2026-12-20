@@ -38,9 +38,10 @@ def udp(src, dst, sport, dport, payload):
     return _ip(src, dst, 17, struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload)[0]
 
 
-def dns_message(txid, response, rcode, name=b"\x01h\x04test\x00"):
+def dns_message(txid, response, rcode, qtype=1, name=b"\x01h\x04test\x00"):
+    """A DNS query (or, with response=True, an empty answer carrying `rcode`) for h.test."""
     flags = (0x8000 if response else 0) | 0x0100 | rcode
-    return struct.pack("!HHHHHH", txid, flags, 1, 0, 0, 0) + name + struct.pack("!HH", 1, 1)
+    return struct.pack("!HHHHHH", txid, flags, 1, 0, 0, 0) + name + struct.pack("!HH", qtype, 1)
 
 
 def write_pcap(path, frames):
