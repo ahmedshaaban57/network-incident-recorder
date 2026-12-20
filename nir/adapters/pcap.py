@@ -118,8 +118,8 @@ def _request_ids(lines) -> set:
 
 def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
                warnings: list | None = None) -> list[dict]:
-    """Rows for every dns/tcp/quic packet. A capture cut short (TShark exit status 2 with valid
-    JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
+    """Rows for every dns/tcp/quic packet. A capture cut short (TShark exits non-zero, saying the
+    file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
     any other non-zero exit raises PcapError."""
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
@@ -133,7 +133,9 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
         cmd += ["-e", f]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     packets = None
-    if proc.returncode == 2 and ("cut short" in proc.stderr or "appears to be damaged" in proc.stderr):
+    # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
+    # releases, found by CI), so the message decides; 1 is a usage error and always fails.
+    if proc.returncode not in (0, 1) and ("cut short" in proc.stderr or "appears to be damaged" in proc.stderr):
         try:
             packets = json.loads(proc.stdout)
         except ValueError:
