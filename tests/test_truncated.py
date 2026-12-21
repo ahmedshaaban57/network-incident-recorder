@@ -44,7 +44,8 @@ class TruncatedCapture(unittest.TestCase):
         self.assertEqual(full_meta["warnings"], [])
         self.assertEqual(len(meta["warnings"]), 1)
         self.assertIn("cut short", meta["warnings"][0])
-        self.assertEqual(meta["packets"], full_meta["packets"] - 1)
+        # the lost last frame is a bare ACK, which NIR no longer reads at all (B1), so counts match
+        self.assertEqual(meta["packets"], full_meta["packets"])
         # the last frame is a bare ACK/FIN: no event depends on it. Names and the file hash differ.
         norm = lambda e: {k: v for k, v in e.items()  # noqa: E731
                           if k not in ("caveat", "event_id", "observer", "conn_id")}
@@ -104,8 +105,20 @@ class RunTsharkExitStatus(unittest.TestCase):
     ROW = '[{"_source": {"layers": {"frame.number": ["1"], "frame.time_epoch": ["1.0"]}}}]'
 
     def _run(self, proc, warnings=None):
-        with mock.patch.object(pcap.subprocess, "run", return_value=proc):
+        def fake_run(cmd, out):
+            with open(out, "w", encoding="utf-8") as fh:
+                fh.write(proc.stdout)
+            return proc.returncode, proc.stderr
+        with mock.patch.object(pcap, "_run_to_file", side_effect=fake_run):
             return pcap.run_tshark("x.pcap", tshark="/bin/true", warnings=warnings)
+
+    def test_streaming_reader_handles_chunk_boundaries(self):
+        import io
+        text = "[\n" + ",\n".join('{"_source": {"layers": {"frame.number": ["%d"]}}}' % i for i in range(50)) + "\n]\n"
+        got = list(pcap._iter_json_array(io.StringIO(text), chunk=7))
+        self.assertIs(got[-1], pcap._END)
+        self.assertEqual([g["_source"]["layers"]["frame.number"][0] for g in got[:-1]], [str(i) for i in range(50)])
+        self.assertNotIn(pcap._END, list(pcap._iter_json_array(io.StringIO(text[:-4]), chunk=7)))
 
     def test_status_2_cut_short_with_json_is_accepted(self):
         w = []
@@ -142,3 +155,20 @@ class RunTsharkExitStatus(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TextFileGivenAsCapture(unittest.TestCase):
+    """Fuzz finding F6: a deeply nested JSON file given as a pcap made TShark 4.6 run past 15 s."""
+
+    def test_json_and_xml_are_refused_before_tshark(self):
+        import tempfile
+        from nir.adapters import pcap
+        for body in (b"[" * 100000, b'\xef\xbb\xbf {"log":1}', b"<Events></Events>"):
+            with tempfile.NamedTemporaryFile(suffix=".pcap", delete=False) as fh:
+                fh.write(body)
+            try:
+                with self.assertRaises(pcap.PcapError) as cm:
+                    pcap.run_tshark(fh.name, tshark="/nonexistent/tshark")
+                self.assertIn("not a packet capture", str(cm.exception))
+            finally:
+                os.unlink(fh.name)

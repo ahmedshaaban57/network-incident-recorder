@@ -49,12 +49,14 @@ Correlation:
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
+import sys
 
 from ..hints import HTTPS_NO_KEYS, QUIC_MARK
 from ..schema import lookup_failed
@@ -117,6 +119,11 @@ def _request_ids(lines) -> set:
     return out
 
 
+# Pure TCP ACKs carry nothing NIR measures (no payload, no SYN/FIN/RST, no TShark analysis flag);
+# leaving them out halves the rows of a big capture (hard-test bug B1, memory).
+DISPLAY_FILTER = ("dns || quic || (tcp && (tcp.len > 0 || tcp.flags.syn == 1 || tcp.flags.fin == 1 "
+                  "|| tcp.flags.reset == 1 || tcp.analysis.flags || http || tls))")
+
 _FRAME_TEXT = re.compile(r"\b(frames?) (\d+(?:(?:, |-)\d+)*)")
 
 
@@ -131,6 +138,22 @@ def _map_frames(text, back: dict):
     return _FRAME_TEXT.sub(one, text)
 
 
+def _refuse_text(path: str) -> None:
+    """Stop early on a JSON or XML file given as a capture. TShark 4.6 can read JSON files itself and
+    took more than 15 s on a deeply nested one in the fuzz tests; a capture never starts like this."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(256).lstrip(b"\xef\xbb\xbf \t\r\n")
+    except OSError:
+        return  # TShark gives the clear message for a missing or unreadable file
+    if head[:1] in (b"[", b"{"):
+        raise PcapError(f"{os.path.basename(path)} is a JSON text file, not a packet capture; "
+                        "for a HAR file use 'har', for OpenTelemetry 'otel', for a Sysmon export 'sysmon'")
+    if head[:1] == b"<":
+        raise PcapError(f"{os.path.basename(path)} is an XML or HTML text file, not a packet capture; "
+                        "for a Sysmon XML export use 'sysmon'")
+
+
 def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
                warnings: list | None = None, notes: list | None = None,
                frame_map: dict | None = None) -> list[dict]:
@@ -143,6 +166,7 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
         raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
+    _refuse_text(path)
     rows = _tshark_rows(path, tshark, keylog, warnings)
     if not _out_of_order(rows):
         return rows
@@ -217,38 +241,98 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
     """Rows for every dns/tcp/quic packet in file order. A capture cut short (TShark exits non-zero, saying the
     file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
     any other non-zero exit raises PcapError."""
-    cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp || quic", "-T", "json"]
+    cmd = [tshark, "-n", "-2", "-r", path, "-Y", DISPLAY_FILTER, "-T", "json"]
     if keylog:
         if not os.path.isfile(keylog):
             raise PcapError(f"TLS key log not found: {keylog}")
         cmd += ["-o", f"tls.keylog_file:{keylog}"]
     for f in FIELDS:
         cmd += ["-e", f]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    packets = None
+    # TShark's JSON goes to a temporary file and is read one packet at a time: a 427 MB capture
+    # needed 7.9 GiB when the whole output was held in memory (hard-test bug B1).
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="nir-tshark-") as tmp:
+        out = os.path.join(tmp, "tshark.json")
+        returncode, stderr = _run_to_file(cmd, out)
+        damaged = returncode not in (0, 1) and ("cut short" in stderr or "appears to be damaged" in stderr)
+        if returncode != 0 and not damaged:
+            raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
+        rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
+        shared: dict = {}
+        with open(out, encoding="utf-8", errors="replace") as fh:
+            for pkt in _iter_json_array(fh):
+                if pkt is _END:
+                    complete = True
+                    break
+                layers = pkt["_source"]["layers"]
+                # Share the field names and short values between rows: each packet is decoded on
+                # its own, so without this every row held its own copies (B1, memory).
+                row = {}
+                for k, v in layers.items():
+                    v = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
+                    if isinstance(v, str) and len(v) <= 24:
+                        v = shared.setdefault(v, v)
+                    row[sys.intern(k)] = v
+                rows.append(row)
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
-    if proc.returncode not in (0, 1) and ("cut short" in proc.stderr or "appears to be damaged" in proc.stderr):
-        try:
-            packets = json.loads(proc.stdout)
-        except ValueError:
-            pass
-        if packets is not None and warnings is not None:
-            msg = next((l for l in proc.stderr.splitlines() if l.startswith("tshark:")), proc.stderr.strip())
-            warnings.append(msg[msg.find("appears to"):].rstrip(".") if "appears to" in msg else msg)
-    if packets is None:
-        if proc.returncode != 0:
-            raise PcapError(f"tshark failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
-        packets = json.loads(proc.stdout or "[]")
-    rows = []
-    for pkt in packets:
-        layers = pkt["_source"]["layers"]
-        row = {}
-        for k, v in layers.items():
-            row[k] = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
-        rows.append(row)
+    if not complete:
+        raise PcapError(f"tshark failed ({returncode}): output is not complete JSON; {stderr.strip()[-300:]}")
+    if damaged and warnings is not None:
+        msg = next((l for l in stderr.splitlines() if l.startswith("tshark:")), stderr.strip())
+        warnings.append(msg[msg.find("appears to"):].rstrip(".") if "appears to" in msg else msg)
     rows.sort(key=lambda r: int(r["frame.number"]))
     return rows
+
+
+def _run_to_file(cmd: list, out: str) -> tuple[int, str]:
+    """Run TShark with stdout written to `out`; return (exit status, stderr text)."""
+    with open(out, "wb") as fh:
+        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE)
+    return proc.returncode, proc.stderr.decode("utf-8", "replace")
+
+
+_END = object()
+
+
+def _iter_json_array(fh, chunk: int = 1 << 20):
+    """Yield the elements of the JSON array in `fh` one by one, then _END if the array is closed.
+    Only one element (plus a read chunk) is in memory at a time."""
+    dec = json.JSONDecoder()
+    buf, pos, eof, started = "", 0, False, False
+
+    def more() -> bool:
+        nonlocal buf, pos, eof
+        data = fh.read(chunk)
+        if not data:
+            eof = True
+            return False
+        buf, pos = buf[pos:] + data, 0
+        return True
+
+    while True:
+        while pos < len(buf) and buf[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(buf):
+            if eof or not more():
+                return
+            continue
+        if not started:
+            if buf[pos] != "[":
+                return
+            started, pos = True, pos + 1
+            continue
+        if buf[pos] == "]":
+            yield _END
+            return
+        try:
+            obj, end = dec.raw_decode(buf, pos)
+        except ValueError:
+            if eof or not more():
+                return
+            continue
+        pos = end
+        yield obj
 
 
 def tshark_version(tshark: str | None = None) -> str:
@@ -487,6 +571,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 queries[n] = r
         elif r.get("dns.response_to"):
             answers[int(r["dns.response_to"])] = r
+    retrans_of: dict[int, list] = {}   # indexed once: scanning the list per query was quadratic (B1)
+    for rn, orig in retrans:
+        retrans_of.setdefault(orig, []).append(rn)
     txs = []
     for qn, q in queries.items():
         a = answers.get(qn)
@@ -496,7 +583,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     "ats": a["frame.time_epoch"] if a else None,
                     "dnstime": a.get("dns.time") if a else None,
                     "rcode": _rcode(a),
-                    "retrans": [rn for rn, orig in retrans if orig == qn]})
+                    "retrans": retrans_of.get(qn, [])})
     txs.sort(key=lambda t: t["qframe"])
 
     # ---- TCP streams and HTTP exchanges ----------------------------------------------
@@ -678,10 +765,25 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.
     dns_after: dict[str, list] = {}
+    # Indexes built once: scanning every lookup and every event for each connection made a
+    # 260k-packet capture take minutes (hard-test bug B1, quadratic time).
+    by_name: dict[str, list] = {}
+    for t in sorted(txs, key=lambda t: float(t["qts"])):
+        by_name.setdefault(t["name"], []).append(t)
+    qts_of = {name: [float(t["qts"]) for t in lst] for name, lst in by_name.items()}
+    first_app: dict[str, dict] = {}
+    first_any: dict[str, dict] = {}
+    for e in events:
+        c = e.get("conn_id")
+        if c:
+            first_any.setdefault(c, e)
+            if e["phase"] == "app" and e["edge"] == "start":
+                first_app.setdefault(c, e)
     for conn_ts, _, host, conn, start_label in sorted(dns_jobs):
         after = last_conn_to_host.get(host, float("-inf"))
-        cands = [t for t in txs if t["name"] == host and t["qframe"] not in used_tx
-                 and after < float(t["qts"]) < conn_ts
+        lst, keys = by_name.get(host, []), qts_of.get(host, [])
+        window = lst[bisect.bisect_right(keys, after):bisect.bisect_left(keys, conn_ts)]
+        cands = [t for t in window if t["qframe"] not in used_tx
                  and (t["ats"] is None or float(t["ats"]) <= conn_ts)]
         per_type: dict[str, list] = {}
         for t in cands:
@@ -694,10 +796,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             v = sorted(v, key=lambda t: float(t["qts"]))
             return all(t["ats"] is None for t in v[:-1])
         if cands and all(chain_ok(v) for v in per_type.values()):
-            first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
-                         and e["edge"] == "start"] or [e for e in events if e.get("conn_id") == conn]
-            rid0 = first_ids[0]["request_id"]
-            corr0 = first_ids[0].get("correlation")
+            first_ev = first_app.get(conn) or first_any[conn]
+            rid0 = first_ev["request_id"]
+            corr0 = first_ev.get("correlation")
             note = (f"DNS {host} joined by name and order: it matches the Host header (or TLS SNI) and is the only "
                     f"lookup of that name between the previous connection to {host} and {start_label}")
             if corr0:
@@ -744,8 +845,16 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                  **fail, **common))
             used_tx.update(t["qframe"] for t in cands)
         last_conn_to_host[host] = conn_ts
-    for conn in sorted(dns_after, key=lambda c: block_end[c], reverse=True):
-        events[block_end[conn]:block_end[conn]] = dns_after[conn]
+    # One pass instead of one list insert per connection: inserting into the middle of the
+    # event list for every connection was quadratic and took most of the time on big captures.
+    merged, prev = [], 0
+    # (same order as before, including ties: reverse of the descending stable sort)
+    for conn in reversed(sorted(dns_after, key=lambda c: block_end[c], reverse=True)):
+        merged.extend(events[prev:block_end[conn]])
+        merged.extend(dns_after[conn])
+        prev = block_end[conn]
+    merged.extend(events[prev:])
+    events[:] = merged
     # DNS lookups that could not be attributed to one request
     for t in txs:
         if t["qframe"] in used_tx:
