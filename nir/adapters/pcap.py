@@ -358,6 +358,17 @@ def _tls_handshake(st: dict) -> int | None:
     return max(c, s)
 
 
+def _carried_request(st: dict) -> bool:
+    """True if the client sent a request on this connection: an HTTP request TShark could read, or
+    an encrypted TLS record after the handshake (a spare connection only does the handshake)."""
+    if st["requests"]:
+        return True
+    hs = _tls_handshake(st)
+    if hs is None:
+        return not st["tls"] and bool(st["server_data"])   # plain TCP that is not HTTP
+    return any(side == "c" and n > hs for n, side, _ in st["tls_recs"])
+
+
 def _retrans_note(st: dict, after: int, upto: int) -> str:
     """Detail suffix counting the segments TShark flagged as retransmitted in frames (after, upto]."""
     frames = [n for n in st["retr"] if after < n <= upto]
@@ -763,7 +774,15 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                      **_gap(st, first, resp_n or limit), **common))
         block_end[conn] = len(events)
         if host and st["syn"] is not None:
-            dns_jobs.append((float(by_frame[st["syn"]]["frame.time_epoch"]), st["syn"], host, conn,
+            syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
+            # Order connections by their first request: a browser may open a spare connection
+            # first that only carries a later request (Chrome; hard-test bug L2). The lookup
+            # belongs to the request that waited for it.
+            # A spare connection that never carried a request (Chrome opens one or two while the
+            # first handshake is slow) comes after every connection that did, so it cannot take
+            # the lookup; when no connection shows traffic, SYN order decides as before.
+            order_ts = float(by_frame[st["requests"][0]]["frame.time_epoch"]) if st["requests"] else syn_ts
+            dns_jobs.append((0 if _carried_request(st) else 1, order_ts, syn_ts, st["syn"], host, conn,
                              f"SYN frame {st['syn']}"))
 
     # ---- QUIC connections (HTTP/3) ---------------------------------------------------
@@ -771,8 +790,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         events.extend(_quic_events(ev, by_frame, q, cap))
         block_end[q["conn"]] = len(events)
         if q["host"]:
-            dns_jobs.append((float(by_frame[q["start"]]["frame.time_epoch"]), q["start"], q["host"],
-                             q["conn"], f"first QUIC Initial frame {q['start']}"))
+            q_ts = float(by_frame[q["start"]]["frame.time_epoch"])
+            dns_jobs.append((0, q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
 
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.
@@ -791,7 +810,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             first_any.setdefault(c, e)
             if e["phase"] == "app" and e["edge"] == "start":
                 first_app.setdefault(c, e)
-    for conn_ts, _, host, conn, start_label in sorted(dns_jobs):
+    for _, _, conn_ts, _, host, conn, start_label in sorted(dns_jobs):
         after = last_conn_to_host.get(host, float("-inf"))
         lst, keys = by_name.get(host, []), qts_of.get(host, [])
         window = lst[bisect.bisect_right(keys, after):bisect.bisect_left(keys, conn_ts)]
@@ -856,7 +875,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                  + partial + ")",
                                  **fail, **common))
             used_tx.update(t["qframe"] for t in cands)
-        last_conn_to_host[host] = conn_ts
+        last_conn_to_host[host] = max(conn_ts, last_conn_to_host.get(host, float("-inf")))
     # One pass instead of one list insert per connection: inserting into the middle of the
     # event list for every connection was quadratic and took most of the time on big captures.
     merged, prev = [], 0
