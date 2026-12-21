@@ -44,7 +44,8 @@ class TruncatedCapture(unittest.TestCase):
         self.assertEqual(full_meta["warnings"], [])
         self.assertEqual(len(meta["warnings"]), 1)
         self.assertIn("cut short", meta["warnings"][0])
-        self.assertEqual(meta["packets"], full_meta["packets"] - 1)
+        # the lost last frame is a bare ACK, which NIR no longer reads at all (B1), so counts match
+        self.assertEqual(meta["packets"], full_meta["packets"])
         # the last frame is a bare ACK/FIN: no event depends on it. Names and the file hash differ.
         norm = lambda e: {k: v for k, v in e.items()  # noqa: E731
                           if k not in ("caveat", "event_id", "observer", "conn_id")}

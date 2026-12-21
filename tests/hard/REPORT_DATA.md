@@ -1,6 +1,6 @@
 # Hard tests, part data: results
 
-Run: 2026-12-21T04:33:11Z (full heavy run), 619.6 s wall. Machine: Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, 4 CPUs.
+Run: 2026-12-21T04:48:28Z (full heavy run), 611.1 s wall. Machine: Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39, 4 CPUs.
 
 Tools: python 3.13.18; tshark TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).; editcap Usage: editcap [options] ... <infile> <outfile> [ <packet#>[-<packet#>] ... ]; mergecap mergecap: an output filename must be set with -w; reordercap /usr/bin/reordercap: unrecognized option: V; tcpdump tcpdump version 4.99.4
 
@@ -24,7 +24,7 @@ PASS/FAIL rules, FAIL = a NIR crash/traceback, a wrong number, a guess where `un
 
 ### Non-fuzz
 
-- **[big-file] convert of 427 MB capture**: did not finish within 600 s; peak memory 7.0 GiB > 4 GiB (427 MB capture, 600 s, peak RSS 6.99 GiB, exit None)
+- **[big-file] convert of 427 MB capture**: did not finish within 600 s; peak memory 6.0 GiB > 4 GiB (427 MB capture, 600 s, peak RSS 5.97 GiB, exit None)
   - root cause guess: not yet analysed
 
 ## Very large capture
@@ -33,9 +33,9 @@ File: 427 MiB (meets the 300 MB requirement), built in 2.8 s from 65536 time-shi
 
 | stage | exit | wall seconds | peak RSS | note |
 |---|---:|---:|---:|---|
-| convert | None | 600.4 | 6.99 GiB | killed at the time limit |
+| convert | None | 600.5 | 5.97 GiB | killed at the time limit |
 
-Scaling of `convert pcap` (same traffic, doubled copies): 1.7 MiB / 16128 packets: 2.0 s, 0.15 GiB; 3.3 MiB / 32256 packets: 4.0 s, 0.16 GiB; 6.7 MiB / 64512 packets: 10.0 s, 0.19 GiB
+Scaling of `convert pcap` (same traffic, doubled copies): 1.7 MiB / 16128 packets: 1.5 s, 0.15 GiB; 3.3 MiB / 32256 packets: 2.0 s, 0.16 GiB; 6.7 MiB / 64512 packets: 4.0 s, 0.19 GiB
 
 ## What each group checks
 
