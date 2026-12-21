@@ -36,6 +36,9 @@ _HTTPS = ("The traffic is HTTPS and the capture has no session keys: record agai
 _QUIC = ("HTTP/3 hides requests and responses inside QUIC: add HTTP/3 qlog or app-side events "
          "(OpenTelemetry spans, server logs) to get this number.")
 
+_COMPOSITE = ("This tool times DNS together with another step and one of its two moments is missing: re-export "
+              "the tool's full output for this request, or add a packet capture to time DNS and TCP separately.")
+
 HINTS = {
     "skipped_with_edges": "One source says this phase did not happen and also timed it: fix the source so a "
                           "reused connection is not timed again, or import only one of the files.",
@@ -54,6 +57,8 @@ HINTS = {
                       "instead (resolver logs usually carry neither).",
     # no events of a phase at all
     "no_events": {
+        "dns+tcp": _COMPOSITE,
+        "dns+wait": _COMPOSITE,
         "dns": "Start the capture before the client looks the name up, or also import a client or resolver "
                "source that records the lookup (curl --write-out, a resolver log).",
         "tcp": "Start the capture before the client connects so the SYN and SYN-ACK are recorded, or import a "
@@ -67,6 +72,11 @@ HINTS = {
     },
     # one edge of a phase is missing, keyed by (phase, edge); "start or end" uses the start's hint
     "missing_edge": {
+        # composite spans: one tool timed two phases together (found by the hard tests, bug H1)
+        ("dns+tcp", "start"): _COMPOSITE,
+        ("dns+tcp", "end"): _COMPOSITE,
+        ("dns+wait", "start"): _COMPOSITE,
+        ("dns+wait", "end"): _COMPOSITE,
         ("dns", "start"): "Start the capture before the client sends the DNS query, or import the resolver or "
                           "client log that records when the lookup began.",
         ("dns", "end"): "No DNS answer was seen: capture on the path to the resolver, or import its log, and "

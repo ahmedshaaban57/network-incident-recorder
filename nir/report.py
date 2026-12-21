@@ -62,6 +62,8 @@ def render_text(a: Analysis) -> str:
                 out.append(f"  {p}: {ph.disagreement}")
         for name, c in t.composites.items():
             out.append(f"  {name}: {c.display()} from {c.observer}" + (f" - {c.reason}" if c.reason else ""))
+            if c.status in ("unknown", "ambiguous") and c.hint:
+                out.append(f"    how to get this next time: {c.hint}")
         for p in PHASES:
             ph = t.phases[p]
             for o in ph.others:
@@ -143,7 +145,7 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                   f"{u.reason}" + (f" ({lookup_failed(e.failure)})" if e.failure else "") + ". Candidates by time proximity only: "
                   f"{', '.join(u.candidates) or 'none'}. *How to join it next time:* {u.hint}")
     for t in a.requests:
-        for ph in t.phases.values():
+        for ph in list(t.phases.values()) + list(t.composites.values()):
             if ph.status in ("unknown", "ambiguous"):
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}."
                           + (f" *How to get this next time:* {ph.hint}" if ph.hint else ""))
