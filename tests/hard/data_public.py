@@ -433,9 +433,12 @@ def truncated_cases(name, path, workdir, points=10, seed=20261220):
             res.append(case(G2, cid, "FAIL" if bad else "PASS", f"no events ({nread} packets readable); " + "; ".join(bad)))
             continue
         an = analyse_lines(lines, workdir, name=f"cut{k}-an.jsonl")
+        # Requests without an X-Request-ID are named after the capture file ("<file>:tcp0#1"), so the
+        # cut copy names them "cutN.pcap:..."; compare on the part after the file name (review fix).
+        base_name = os.path.basename(path)
         got = {}
         for t in an.requests:
-            got.setdefault(t.request_id, t)
+            got.setdefault(t.request_id.replace(f"cut{k}.pcap", base_name), t)
         for t0 in base_an.requests:
             for p_ in PHASES:
                 ph0 = t0.phases[p_]
