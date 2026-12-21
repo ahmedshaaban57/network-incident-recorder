@@ -20,8 +20,10 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Tool | Version | Size | Source | License | Used for |
 |---|---|---|---|---|---|
 | tshark, tcpdump, iproute2 (+26 apt deps) | 4.2.2 / 4.99.4 / 6.1 | 28.8 MB | Ubuntu 24.04 apt archive | GPL-2.0-or-later | existing tests, labs |
+| Suricata (+66 apt deps) | 7.0.3 | 9.2 MB | Ubuntu 24.04 apt archive | GPL-2.0 | phase 3 oracle (retransmissions, flows) |
+| Zeek (official image, pinned by digest, unpacked by tools/fetch_zeek.sh, run by chroot) | 9.0.2 | 165.7 MB | Docker Hub zeek/zeek@sha256:72ce114e | BSD-3-Clause | phase 3 oracle (conn/dns/ssl logs) |
 
-**Running total: 28.8 MB**
+**Running total: 203.7 MB** (Chromium headless and Node used in phase 3 were already in the cloud machine; nothing downloaded for them)
 
 ## Waiting for download (needs Ahmed's OK)
 
