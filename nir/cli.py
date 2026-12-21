@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sqlite3
 import sys
 from contextlib import closing
 
@@ -34,6 +35,48 @@ def _utf8_stdio() -> None:
 
 
 def main(argv=None) -> int:
+    """Run one command. Bad input ends in a one-line message and exit status 2, never a traceback
+    (set NIR_DEBUG=1 to see the traceback). Found by the phase 3 fuzzer and CLI edge tests."""
+    try:
+        return _main(argv)
+    except KeyboardInterrupt:
+        print("nir: interrupted", file=sys.stderr)
+        return 130
+    except Exception as exc:  # noqa: BLE001 - every failure gets a plain message
+        if os.environ.get("NIR_DEBUG"):
+            raise
+        print(f"nir: {_plain_error(exc)}", file=sys.stderr)
+        return 2
+
+
+def _plain_error(exc: BaseException) -> str:
+    """One line a beginner can act on, naming the problem and never a Python stack."""
+    import json
+    if isinstance(exc, FileNotFoundError):
+        return f"file not found: {exc.filename}"
+    if isinstance(exc, IsADirectoryError):
+        return f"expected a file but got a folder: {exc.filename}"
+    if isinstance(exc, PermissionError):
+        return f"permission denied: {exc.filename}"
+    if isinstance(exc, OSError):
+        return f"cannot read or write {exc.filename or 'a file'}: {exc.strerror or exc}"
+    if isinstance(exc, UnicodeDecodeError):
+        return "the input is not UTF-8 text (is it the right file, or a binary file?)"
+    if isinstance(exc, RecursionError):
+        return "the input is nested too deeply to be a real export; refusing to read it"
+    if isinstance(exc, json.JSONDecodeError):
+        return f"the input is not valid JSON ({exc.msg} at line {exc.lineno}, column {exc.colno})"
+    if isinstance(exc, sqlite3.Error):
+        return f"database problem: {exc}"
+    known = ("SchemaError", "PcapError", "OtelError", "ZeekError", "SysmonError", "IngestError")
+    if type(exc).__name__ in known or isinstance(exc, ValueError) and str(exc):
+        return str(exc).strip().splitlines()[0][:500] if str(exc).strip() else type(exc).__name__
+    # TypeError, AttributeError, KeyError, decimal errors...: a field had the wrong type or was missing
+    return (f"the input does not have the expected format ({type(exc).__name__}: "
+            f"{str(exc).splitlines()[0][:200] if str(exc) else 'no details'})")
+
+
+def _main(argv=None) -> int:
     _utf8_stdio()
     ap = argparse.ArgumentParser(prog="nir", description="Offline network incident recorder")
     ap.add_argument("--db", default=os.environ.get("NIR_DB") or "incidents.db",

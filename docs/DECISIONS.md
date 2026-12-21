@@ -13,6 +13,8 @@ them can be reversed in the morning.
 | D6 | 1 | Kept the REA tool catalogues (`docs/evidence/rea-*/00-tools-list.json`, MIT text from rea-agents) and did not rewrite history. | Allowed by REA's MIT license; trimming is Ahmed's call (see `docs/CLEANUP.md`). |
 | D7 | 1 | `lab/quic-requirements.txt` pins only `aioquic`; its dependencies float. Recorded in `docs/THIRD_PARTY.md`, not changed. | Out of scope for cleanup. |
 
+| D8 | 3-7 | The night was cut by two usage-limit pauses (00:51-05:22 and 05:35-23:01 UTC, then 23:30-04:03). To finish, phase 3's two parts ran as Sonnet subagents in parallel (separate git worktrees), and from phase 4 on I built the fixes directly instead of through a subagent (same plan files, same review and full test runs). | Finishing the phases mattered more than who typed the code; every change is still planned in docs/plans and tested. |
+
 ## Downloads installed in the cloud machine (pre-approved rules)
 
 Running total must stay under 1 GB. Sizes are download sizes as reported by the package manager.

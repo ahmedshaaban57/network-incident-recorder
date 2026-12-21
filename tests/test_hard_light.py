@@ -116,9 +116,8 @@ class PacketRobustness(unittest.TestCase):
 
 
 class CliEdges(unittest.TestCase):
-    @unittest.expectedFailure
     def test_clean_errors_not_tracebacks(self):
-        # NIR bug E1: nir/cli.py has no top-level error handling: a missing input file, a bad --started-at/--since/--threshold,
+        # Was NIR bug E1 (fixed in phase 4, nir/cli.py main): no top-level error handling: a missing input file, a bad --started-at/--since/--threshold,
         # an unreadable --db or --out path all end in a Python traceback instead of a one-line message.
         with tempfile.TemporaryDirectory() as w:
             _assert_all_pass(self, data_cli.cases(w))
@@ -143,6 +142,8 @@ class Fuzz(unittest.TestCase):
     pass
 
 
+# Bugs F1-F5 below were fixed in phase 4 (nir/cli.py main() turns every failure into one line;
+# nir/adapters/otel.py descendants() has a visited set). Kept for the record.
 # Known bugs (F-numbers are this report's own labels, see tests/hard/REPORT_DATA.md):
 #   F1 pcap: tshark failure on a damaged/foreign file -> PcapError traceback (nir/adapters/pcap.py run_tshark)
 #   F2 curl/har/k6/otel/events: invalid JSON or deep nesting -> JSONDecodeError/RecursionError/AttributeError traceback;
@@ -150,8 +151,9 @@ class Fuzz(unittest.TestCase):
 #   F3 zeek/otel: ZeekError/OtelError and bad UTF-8 escape as tracebacks instead of messages
 #   F4 sysmon: odd input -> traceback
 #   F5 add: JSON sniffing recurses on deeply nested input (nir/ingest.py _json_document)
-KNOWN = {"pcap": "F1", "curl": "F2", "har": "F2", "k6": "F2", "otel": "F2/F3", "zeek": "F3", "sysmon": "F4",
-         "events-jsonl": "F2", "claims-jsonl": "F2", "add-autodetect": "F5"}
+# Was: {"pcap": "F1", "curl": "F2", "har": "F2", "k6": "F2", "otel": "F2/F3", "zeek": "F3", "sysmon": "F4",
+#       "events-jsonl": "F2", "claims-jsonl": "F2", "add-autodetect": "F5"}
+KNOWN: dict = {}
 for _kind in data_fuzz.SEEDS:
     setattr(Fuzz, "test_fuzz_" + _kind.replace("-", "_"), _fuzz_test(_kind, KNOWN.get(_kind)))
 
