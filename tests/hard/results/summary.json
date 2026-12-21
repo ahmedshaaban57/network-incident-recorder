@@ -101,6 +101,115 @@
     "node": "v22.23.5",
     "python": "Python 3.13.18"
    }
+  },
+  "data": {
+   "date": "2026-12-21T04:10:34Z",
+   "seconds": 379.0,
+   "quick": false,
+   "summary": {
+    "cli-edge": {
+     "cases": 29,
+     "pass": 5,
+     "fail": 24,
+     "not_run": 0
+    },
+    "honesty-events": {
+     "cases": 425,
+     "pass": 417,
+     "fail": 8,
+     "not_run": 0
+    },
+    "honesty-packets": {
+     "cases": 113,
+     "pass": 104,
+     "fail": 0,
+     "not_run": 9
+    },
+    "public": {
+     "cases": 120,
+     "pass": 98,
+     "fail": 0,
+     "not_run": 22
+    },
+    "public-out-of-order": {
+     "cases": 8,
+     "pass": 1,
+     "fail": 7,
+     "not_run": 0
+    },
+    "public-truncated": {
+     "cases": 20,
+     "pass": 6,
+     "fail": 14,
+     "not_run": 0
+    },
+    "public-ipv6-synthetic": {
+     "cases": 3,
+     "pass": 3,
+     "fail": 0,
+     "not_run": 0
+    },
+    "fuzz": {
+     "cases": 2200,
+     "pass": 1597,
+     "fail": 603,
+     "not_run": 0
+    },
+    "big-file": {
+     "cases": 3,
+     "pass": 0,
+     "fail": 1,
+     "not_run": 2
+    }
+   },
+   "big_file": {
+    "file_bytes": 447479832,
+    "build_seconds": 2.8,
+    "doublings": 16,
+    "requirement_met": true,
+    "limits": {
+     "seconds": 600,
+     "rss_bytes": 4294967296,
+     "address_space_cap_bytes": 8589934592
+    },
+    "stages": {
+     "convert": {
+      "exit": 1,
+      "seconds": 179.1,
+      "peak_rss_bytes": 8482840576,
+      "timed_out": false,
+      "stderr_tail": "er.py\", line 345, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 361, in raw_decode\n    obj, end = self.scan_once(s, idx)\n               ~~~~~~~~~~~~~~^^^^^^^^\nMemoryError\n",
+      "stdout_tail": ""
+     }
+    },
+    "scaling": [
+     {
+      "doublings": 8,
+      "mib": 1.6670150756835938,
+      "packets": 16128,
+      "seconds": 2.0,
+      "rss_gib": 0.15188217163085938,
+      "exit": 0
+     },
+     {
+      "doublings": 9,
+      "mib": 3.3340072631835938,
+      "packets": 32256,
+      "seconds": 4.5,
+      "rss_gib": 0.16402435302734375,
+      "exit": 0
+     },
+     {
+      "doublings": 10,
+      "mib": 6.667991638183594,
+      "packets": 64512,
+      "seconds": 12.5,
+      "rss_gib": 0.24367141723632812,
+      "exit": 0
+     }
+    ]
+   },
+   "review_note": "public-truncated: 10 of 14 FAILs were a test bug (request ids carry the capture file name); after the fix the same run code gives 16 pass, 4 fail (all lab-001, design limit T1)."
   }
  },
  "updated": "2026-12-20T23:20:11Z",
