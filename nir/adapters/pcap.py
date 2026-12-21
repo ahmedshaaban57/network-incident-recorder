@@ -1,8 +1,10 @@
 """Convert a pcap/pcapng into schema-v1 events, using TShark (run as a separate program).
 
 What is measured, per HTTP/1.x request found in the capture:
-  dns       first query -> answer, for the lookup that preceded this request's connection
-            (retransmitted queries are emitted as duplicates of the start edge: finding T1)
+  dns       first query -> answer, for the lookup that preceded this request's connection.
+            An answer whose response code is not NOERROR (SERVFAIL, NXDOMAIN, ...) is still a
+            measured time, but the end edge carries `failure` and the detail says "lookup failed".
+            Retransmitted queries are emitted as duplicates of the start edge: finding T1.
   tcp       client SYN -> server SYN-ACK; "skipped" when the request reused a connection (C1).
             A retransmitted SYN does not restart the clock; the detail names the frames.
   tls       ClientHello -> the frame that completes the handshake for the client: the later of
@@ -53,6 +55,7 @@ import os
 import shutil
 import subprocess
 
+from ..schema import lookup_failed
 from .common import iso_from_epoch
 
 FIELDS = [
@@ -70,7 +73,10 @@ FIELDS = [
     "tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
+    "dns.flags.rcode",
 ]
+# RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
+RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
 GAPS = ("tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment")
 RETRANSMISSION = ("tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
                   "tcp.analysis.spurious_retransmission")
@@ -189,6 +195,14 @@ def _gap(st: dict, lo, hi) -> dict:
         return {}
     hit = next(((n, k) for n, k in st["gaps"] if lo <= n <= hi), None)
     return {"gap": f"segment(s) missing before frame {hit[0]} (TShark {hit[1]})"} if hit else {}
+
+
+def _rcode(answer: dict | None) -> str | None:
+    """Name of a non-NOERROR response code of a DNS answer row, else None."""
+    code = answer.get("dns.flags.rcode") if answer else None
+    if code is None or str(code) == "0":
+        return None
+    return RCODES.get(str(code), f"RCODE {code}")
 
 
 def _handshake_note(st: dict, kind: str) -> str:
@@ -383,6 +397,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     "aframe": int(a["frame.number"]) if a else None,
                     "ats": a["frame.time_epoch"] if a else None,
                     "dnstime": a.get("dns.time") if a else None,
+                    "rcode": _rcode(a),
                     "retrans": [rn for rn, orig in retrans if orig == qn]})
     txs.sort(key=lambda t: t["qframe"])
 
@@ -612,11 +627,23 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                 for t in cands):
                 a_last = max(answered, key=lambda t: float(t["ats"]))
                 unanswered = [t["qframe"] for t in cands if t["ats"] is None]
+                # The lookup failed when every answer that came back is an error (M4); an error for
+                # one record type next to a good answer for the other is only mentioned.
+                failed = [t for t in answered if t["rcode"]]
+                fail = {}
+                text = partial = ""
+                if failed and len(failed) == len(answered):
+                    fail = {"failure": a_last["rcode"] or failed[0]["rcode"]}
+                    ms = (float(a_last["ats"]) - float(q0["qts"])) * 1000
+                    text = lookup_failed(fail["failure"], ms) + ": "
+                elif failed:
+                    partial = "".join(f"; frame {t['aframe']} answered {t['rcode']} while another answer succeeded"
+                                      for t in failed)
                 out.append(ev(a_last["ats"], "dns", "end", f"dns-r:{a_last['aframe']}",
-                                 f"frame {a_last['aframe']} answer {host} (last of {len(cands)} "
+                                 f"frame {a_last['aframe']} {text}answer {host} (last of {len(cands)} "
                                  f"transaction(s)" + (f"; unanswered attempts: frames {unanswered}" if unanswered else "")
-                                 + ")",
-                                 **common))
+                                 + partial + ")",
+                                 **fail, **common))
             used_tx.update(t["qframe"] for t in cands)
         last_conn_to_host[host] = conn_ts
     for conn in sorted(dns_after, key=lambda c: block_end[c], reverse=True):
@@ -629,8 +656,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         events.append(ev(t["qts"], "dns", "start", f"dns-q:{t['qframe']}",
                          f"frame {t['qframe']} query {t['name']} (not attributable to one request)", **common))
         if t["ats"] is not None:
+            fail = {"failure": t["rcode"]} if t["rcode"] else {}
+            text = (lookup_failed(t["rcode"], (float(t["ats"]) - float(t["qts"])) * 1000) + ": ") if t["rcode"] else ""
             events.append(ev(t["ats"], "dns", "end", f"dns-r:{t['aframe']}",
-                             f"frame {t['aframe']} answer {t['name']}", **common))
+                             f"frame {t['aframe']} {text}answer {t['name']}", **fail, **common))
     meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows),
             "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings}
     return events, meta

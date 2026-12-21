@@ -25,9 +25,14 @@ REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 # Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
 # content hash when absent, so events that do not use them hash exactly as before.
-EXTENDED = ("caveat", "gap")
+EXTENDED = ("caveat", "gap", "failure")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
+
+
+def lookup_failed(rcode: str, ms: float | None = None) -> str:
+    """One wording for a DNS answer that is not NOERROR, shared by the converters and the reports."""
+    return f"lookup failed: {rcode}" + ("" if ms is None else f" after {ms:.1f} ms" if ms < 10 else f" after {ms:.0f} ms")
 
 
 class SchemaError(ValueError):

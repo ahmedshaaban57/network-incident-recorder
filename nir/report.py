@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 
 from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis, summarize
-from .schema import PHASES
+from .schema import PHASES, lookup_failed
 
 
 def _scope(a: Analysis) -> str:
@@ -54,6 +54,8 @@ def render_text(a: Analysis) -> str:
                 continue
             if ph.status in ("unknown", "ambiguous", "not performed"):
                 out.append(f"  {p}: {ph.status} - {ph.reason}")
+            if ph.failure:
+                out.append(f"  {p}: {ph.failure}")
             if ph.disagreement:
                 out.append(f"  {p}: {ph.disagreement}")
         for name, c in t.composites.items():
@@ -69,7 +71,8 @@ def render_text(a: Analysis) -> str:
         out.append("  none")
     for u in a.unjoined:
         e = u.evidence
-        out.append(f"  {e.ts} {e.phase} {e.edge} host={e.host} {e.source}")
+        out.append(f"  {e.ts} {e.phase} {e.edge} host={e.host} {e.source}"
+                   + (f" ({lookup_failed(e.failure)})" if e.failure else ""))
         out.append(f"    reason: {u.reason}")
         out.append(f"    candidates (hint only, not joined): {', '.join(u.candidates) or 'none'}")
     out += ["", "== Data quality =="]
@@ -134,7 +137,7 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
     for u in a.unjoined:
         e = u.evidence
         md.append(f"- `{e.source}` ({e.phase} {e.edge} at {e.ts}, host {e.host}) was **not joined**: "
-                  f"{u.reason}. Candidates by time proximity only: "
+                  f"{u.reason}" + (f" ({lookup_failed(e.failure)})" if e.failure else "") + ". Candidates by time proximity only: "
                   f"{', '.join(u.candidates) or 'none'}.")
     for t in a.requests:
         for ph in t.phases.values():
@@ -142,6 +145,9 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}.")
             if ph.disagreement:
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: {ph.disagreement}.")
+            if ph.failure:
+                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: **{ph.failure}** (the time is a real measurement; "
+                          "the step did not succeed).")
         notes = sorted({e.correlation for e in t.events if e.correlation})
         for n in notes:
             md.append(f"- {t.request_id}: joined by inference: {n}.")
@@ -188,6 +194,7 @@ def render_json(a: Analysis) -> str:
             "phases": {p: {"status": ph.status, "duration_ms": ph.duration_ms, "slow": ph.slow,
                            "reason": ph.reason, "observer": ph.observer,
                            "inferred": ph.inferred, "disagreement": ph.disagreement,
+                           **({"failure": ph.failure} if ph.failure else {}),
                            "others": [{"observer": o.observer, "status": o.status,
                                        "duration_ms": o.duration_ms} for o in ph.others],
                            "start": ph.start.source if ph.start else None,
@@ -224,6 +231,10 @@ def render_summary(a: Analysis) -> str:
         out.append(f"{p:<9} {v['observed']:>8} {v['slow']:>5} {v['not performed']:>8} {v['unknown']:>8} "
                    f"{v['ambiguous']:>6} {f(v['median_ms']):>9} {f(v['p95_ms']):>9} {f(v['max_ms']):>9}  "
                    f"{v['max_request'] or '-'}")
+    failed = {p: v["failed"] for p, v in s["phases"].items() if v.get("failed")}
+    if failed:
+        out.append("failed (reported as errors by the source, still counted as observed): "
+                   + ", ".join(f"{p} {n}" for p, n in failed.items()))
     out.append("(milliseconds; statistics use each request's headline value; unknown phases are counted, "
                "never filled in)")
     return "\n".join(out) + "\n"
