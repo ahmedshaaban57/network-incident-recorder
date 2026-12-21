@@ -842,8 +842,16 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                  **fail, **common))
             used_tx.update(t["qframe"] for t in cands)
         last_conn_to_host[host] = conn_ts
-    for conn in sorted(dns_after, key=lambda c: block_end[c], reverse=True):
-        events[block_end[conn]:block_end[conn]] = dns_after[conn]
+    # One pass instead of one list insert per connection: inserting into the middle of the
+    # event list for every connection was quadratic and took most of the time on big captures.
+    merged, prev = [], 0
+    # (same order as before, including ties: reverse of the descending stable sort)
+    for conn in reversed(sorted(dns_after, key=lambda c: block_end[c], reverse=True)):
+        merged.extend(events[prev:block_end[conn]])
+        merged.extend(dns_after[conn])
+        prev = block_end[conn]
+    merged.extend(events[prev:])
+    events[:] = merged
     # DNS lookups that could not be attributed to one request
     for t in txs:
         if t["qframe"] in used_tx:
