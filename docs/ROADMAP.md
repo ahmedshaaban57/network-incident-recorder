@@ -116,4 +116,4 @@ new work on top of them and tell Ahmed the order to merge them.
 | 5 GUI | done: drop a file, one plain answer, More details | #19 |
 | 6 START_NIR.bat | done, CI-tested on Windows; laptop test is on the morning list | #20 |
 | 7 GitHub-ready | done: README with screenshots and results, weekly hard-test CI; tag v0.4.0-rc1 waits for Ahmed (the cloud may not push tags) | #21 |
-| 8 License, public | not now (Ahmed only) | |
+| 8 License, public | MIT chosen by Ahmed 2026-12-21; Ahmed makes the repository public himself | |

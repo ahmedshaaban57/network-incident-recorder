@@ -113,6 +113,7 @@ One answer in one sentence, with a More details button. `START_NIR.bat` starts e
 5. **237 tests**. The GitHub tests became manual only, at Ahmed's request.
 6. We checked the files and history for private data.
 7. We wrote these two folders.
+8. Ahmed chose the **MIT** licence: anyone may use and change the code if they keep the copyright line and licence text.
 
 The 3009 hard tests were **not run again** after the new viewer, because the measuring code did not change.
 

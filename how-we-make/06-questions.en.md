@@ -56,6 +56,9 @@ Each source is measured on its own clock. We subtract a start and an end from th
 **Where is my data sent?**
 Nowhere. The server is on `127.0.0.1` and everything stays in files on your computer.
 
+**What is the licence, and why?**
+MIT. Anyone may use and change the code, even commercially, if they keep the copyright line and licence text. There is no warranty. TShark is GPL, but we run it as a separate program and do not ship it. [Full explanation](07-license.en.md).
+
 ## About testing
 
 **How do you know the numbers are right?**
@@ -94,4 +97,4 @@ Build a small part that sits in each branch and always keeps the last few minute
 
 ---
 
-[Previous](05-how-the-code-works.en.md) · [Index](README.md) · [العربي](06-questions.ar.md)
+[Previous](05-how-the-code-works.en.md) · [Index](README.md) · [Next](07-license.en.md) · [العربي](06-questions.ar.md)

@@ -10,5 +10,6 @@ Read them in order. No networking knowledge is needed.
 | 4 | [القصة خطوة خطوة](04-story.ar.md) | [The story, step by step](04-story.en.md) |
 | 5 | [الكود شغال إزاي من جوه](05-how-the-code-works.ar.md) | [How the code works inside](05-how-the-code-works.en.md) |
 | 6 | [أسئلة المناقشة وإجاباتها](06-questions.ar.md) | [Discussion questions and answers](06-questions.en.md) |
+| 7 | [ليه رخصة MIT](07-license.ar.md) | [Why the MIT licence](07-license.en.md) |
 
 Just want to run it? See [how-to-use](../how-to-use/README.md).

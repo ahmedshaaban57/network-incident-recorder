@@ -1,8 +1,10 @@
 # Third-party software, tools and data
 
 NIR itself (`nir/`) uses only the Python standard library and SQLite. Everything else here is either
-a program NIR calls, a tool used only in the test lab, test data, or development tooling. **No license
-has been chosen for NIR** (decision D3).
+a program NIR calls, a tool used only in the test lab, test data, or development tooling. Stallmark's
+own code is under the MIT license ([LICENSE](../LICENSE)). Copied text and data keep their own:
+the Sysmon samples are Apache-2.0 ([copy](../fixtures/sysmon/attack_data/LICENSE)) and the REA tool
+lists in `docs/evidence/` are MIT ([copy](evidence/REA-LICENSE.txt)).
 
 Licenses were checked on 2026-12-20 against: the npm registry and lockfiles, PyPI metadata, the
 `LICENSE`/`COPYING` file in each project's official GitHub repository (raw file), the Go module proxy

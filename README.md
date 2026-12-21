@@ -248,3 +248,7 @@ how-we-make/            concepts, technologies, REA, the story, the code, questi
 docs/evidence/          REA transcripts and research notes
 START_NIR.bat           one-click start on Windows
 ```
+
+## License
+
+[MIT](LICENSE). Test data and tools from others keep their own licenses: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md).
