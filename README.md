@@ -84,6 +84,8 @@ Run commands from the folder you imported from, so the stored `file:line` refere
 * **Retransmissions are noted, never subtracted.** A repeated SYN still counts from the first
   one, and retransmitted segments TShark flags inside the app/transfer phases are counted in the
   evidence detail. Durations are not adjusted.
+* **A gap in the capture makes a phase `ambiguous`.** If TShark flags a missing segment inside a
+  phase (`lost_segment`), that phase is not reported as observed, and the reason names the frame.
 * **No guessing on joins.** Records join exactly on `request_id`, or on a connection bound to
   one request. A DNS lookup seen only on the wire is joined by name and order **only** when
   that is unambiguous, and it is marked `~` (inferred). Everything else is listed under
