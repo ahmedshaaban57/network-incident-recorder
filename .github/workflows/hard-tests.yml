@@ -1,0 +1,43 @@
+# Heavy hard tests (tests/hard/): the known-answer lab and the full data part.
+# The light part (tests/test_hard_light.py) already runs on every push in tests.yml.
+# The heavy part takes about an hour, so it runs once a week and on demand, not on every push.
+name: hard-tests
+on:
+  schedule:
+    - cron: "17 3 * * 1"      # Mondays 03:17 UTC
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  hard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test tools (TShark, tcpdump, iproute2, Suricata, curl)
+        run: |
+          echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq tshark tcpdump iproute2 suricata curl openssl
+          for p in /etc/apparmor.d/*shark* /etc/apparmor.d/*dumpcap* /etc/apparmor.d/*tcpdump*; do
+            [ -f "$p" ] && sudo apparmor_parser -R "$p" || true
+          done
+          sudo modprobe sch_netem || echo "no sch_netem: the lab uses its userspace relay"
+      - name: Chromium for the browser oracle (Playwright)
+        run: |
+          sudo npm install -g playwright
+          sudo npx playwright install --with-deps chromium
+      - name: Lab part (known answers, curl and Chrome)
+        run: sudo -E env "PATH=$PATH" NODE_PATH="$(npm root -g)" python3 -m tests.hard.run --part lab --out-dir hard-results || true
+      - name: Data part (honesty, public captures, fuzzing, big file)
+        run: python3 -m tests.hard.data_main --out-dir hard-results || true
+      - name: Fail only on failures that are not documented in HARD_TESTS_REPORT.md
+        run: python3 -m tests.hard.check_known hard-results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hard-results
+          path: hard-results/*.json

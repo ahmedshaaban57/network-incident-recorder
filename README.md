@@ -1,39 +1,116 @@
-# nir: offline network incident recorder
+# NIR: Network Incident Recorder
 
-Answers the on-call question **"Where did the delay start?"** for one branch, service and time
-window. It imports evidence (its own event files, packet captures incl. HTTPS with or without TLS keys and
-QUIC/HTTP3 handshakes, curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces, Sysmon Event 3/22), rebuilds
-each request's timeline, and reports observed durations for **DNS resolution, TCP connect, TLS,
-application response (time to first byte) and response transfer**. Every number traces back to
-a `file:line` of evidence, and through that to a pcap frame number where there is one.
+**When a web request was slow, NIR tells you where the time went.** You give it the evidence you
+already have (a packet capture, a browser HAR file, curl output, a Sysmon export and more), and it
+answers in one plain sentence, for example *"Most of the delay was TLS handshake to
+collector.example.com: 447 ms."* Every number links back to the exact file line or packet it came
+from, and what the evidence cannot show stays **unknown**: NIR never guesses.
 
-> **"Branch" means a network branch**, i.e. the site or location where the evidence was
-> observed (e.g. `branch-north`), not a git branch.
+It runs offline on your own computer (Windows, Linux, macOS), needs only Python, and uses
+Wireshark's TShark for packet captures.
 
-## Quick start
+> "Branch" means a network site (for example `cairo-office`), not a git branch.
 
-Requirements: Python 3.10+ (standard library only). TShark 4.x is needed only for packet
-captures (`apt-get install tshark`). Node 22+ is needed only to re-run the REA analysis.
+## Quick start (3 steps)
 
-```sh
-sh demo.sh           # fresh demo.db, all demo datasets + upstream comparison, reports in examples/, runs the tests
-sh demo.sh --serve   # same, then open http://127.0.0.1:8765/ for the web viewer
-sh demo.sh --record  # records a NEW lab capture first (root + tcpdump + tshark)
-```
+**Windows**
 
-The captured output of `./demo.sh` is in [`examples/demo-output.txt`](examples/demo-output.txt).
-The generated reports are [`examples/incident-report.md`](examples/incident-report.md),
-[`examples/lab-report.md`](examples/lab-report.md) and
-[`examples/upstream-comparison.md`](examples/upstream-comparison.md) (the same scenario run through
-curl 8.5.0, k6 v2.4.0, blackbox_exporter 0.30.0, TShark 4.2.2 and nir, including where the
-upstream tools do better). Research and license notes: [`RESEARCH.md`](docs/evidence/RESEARCH.md); dependency and tool licenses: [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md); cleanup report: [`docs/CLEANUP.md`](docs/CLEANUP.md).
+1. Install [Python 3.10 or newer](https://www.python.org/downloads/) (tick "Add python.exe to PATH")
+   and, for packet captures, [Wireshark](https://www.wireshark.org/download.html).
+2. Download this repository and double-click **`START_NIR.bat`**. The first time it installs NIR
+   into the folder (about a minute), then your browser opens on http://127.0.0.1:8765/.
+3. Drop your file on the page, type the branch and service, and press
+   **Find where the delay started**. (`START_NIR.bat demo` shows an example incident.)
 
-**Windows laptop:** double-click `INSTALL.bat` once, then `START_PROJECT.bat` and use the
-**Add evidence** box in the viewer, or `NIR.bat --db incidents.db add FILES... --branch B --service S`.
-Step by step: [`BEGINNER_GUIDE_EN.md`](docs/BEGINNER_GUIDE_EN.md) section 4a /
-[`BEGINNER_GUIDE_AR.md`](docs/BEGINNER_GUIDE_AR.md) (Egyptian Arabic).
+**Linux / macOS**
 
-## The one-step way
+1. Install Python 3.10+ and TShark (`sudo apt install tshark`, or Wireshark on macOS).
+2. In the repository folder: `python3 -m nir --db incidents.db dashboard`
+3. Drop your file on the page, as above.
+
+Step-by-step guides for beginners: [English](docs/BEGINNER_GUIDE_EN.md) ·
+[العربي المصري](docs/BEGINNER_GUIDE_AR.md).
+
+## What you see
+
+**Simple view**: one answer, what it means, and the slowest connections.
+
+![Simple view: "Most of the delay was application response to payments.branch-north.internal: 3,200 ms", with the slowest connections](docs/images/gui-simple.png)
+
+**More details**: every step of every request in plain words, and where each number came from
+(file and line, or packet number). An unknown step says why and what to record next time.
+
+![More details view: each step with its result, its meaning and its source line](docs/images/gui-details.png)
+
+Marks used everywhere: `unknown` = the evidence does not show this step; `ambiguous` = sources or
+packets disagree or are missing, so no number is given; `*` = slower than the limit; `~` = joined
+by name and order (inferred), not by an ID; `!` = two sources disagree by more than max(5 ms, 10 %);
+`FAIL` = the step failed (for example DNS SERVFAIL). Both screenshots use the synthetic example
+incident in `fixtures/`, not real data.
+
+## How well does it work? (hard tests)
+
+NIR is checked against known answers and against independent tools, not only against itself.
+Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`](docs/HARD_TESTS_REPORT.md).
+
+| what was tested | cases | pass | fail | not run |
+|---|---:|---:|---:|---:|
+| Known-answer lab: delays added on purpose (slow DNS, high RTT, slow TLS, slow server, lost packets), real curl and headless Chrome; NIR must blame the right step and match TShark within 1 ms | 88 | 68 | 8 | 12 |
+| Honesty: evidence or packets deleted; NIR must say `unknown`, never guess | 538 | 529 | 0 | 9 |
+| Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 121 | 8 | 22 |
+| Bad input: 2,200 fuzzed files for 11 importers and 29 command-line mistakes; no crash, a clear message | 2229 | 2229 | 0 | 0 |
+| Very large capture (427 MB, 4.1 million packets) | 3 | 0 | 1 | 2 |
+| **all** | **3009** | **2947** | **17** | **45** |
+
+Before the fixes of phase 4 the same suite had 676 failures. None of the 17 left is a wrong number:
+8 are browser behaviour or a wrong lab expectation, 4 are packets with identical timestamps that
+NIR honestly reports as `ambiguous`, 4 are a known design limit for cut-off captures, and 1 is
+memory on the 427 MB capture (4.35 GiB, limit 4 GiB). Each has its root cause in the report.
+
+## Honest limitations
+
+- **It measures, it does not explain.** NIR says which step was slow and by how much, not why the
+  server or network was slow.
+- **It sees only what your evidence saw.** Without a TLS key log, the time inside HTTPS (server
+  wait and download) is unknown; QUIC/HTTP3 gives only the handshake.
+- **Browser tricks are invisible.** Chrome opens spare and backup connections; time spent waiting
+  for one of them (for example after a lost SYN) is visible neither to NIR nor in Chrome's own HAR.
+- **Per request, not per connection.** If a capture is cut before a request was sent, that
+  connection does not appear at all, even if its DNS and TCP steps were complete.
+- **Very large captures need a lot of memory.** A 4-million-packet (427 MB) capture converts in
+  about 5 minutes but needs about 4.4 GB of memory. Split big captures (`editcap -c 500000`) or
+  filter them first.
+- **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
+  with real `tc netem` (for example in WSL) has not been run yet.
+- **Not tested yet on a real Windows laptop with START_NIR.bat**, only on GitHub's Windows runner.
+
+## Future work (not built yet)
+
+The plan is to **first ship one strong version that anyone can use**, and only then grow it, so
+that the hard tests find problems while the project is still small. These come later, as a new
+stage:
+
+- **A data collector running in each branch**: a small service that records captures and timings
+  all the time, so the evidence is already there when an incident happens.
+- **Multiple users and an API**: shared incidents, accounts, and an HTTP API for other tools.
+- **NIR 2.0, an enterprise edition**: central dashboards across many branches, alerting and
+  long-term storage.
+
+Other ideas from the competitor study (`docs/COMPETITOR_STUDY.md`) are listed there as
+nice-to-have.
+
+## Reference
+
+Supported evidence: NIR's own event files, packet captures (HTTP, HTTPS with or without TLS keys,
+QUIC/HTTP3 handshakes), curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces and
+Sysmon Event 3/22. It reports DNS resolution, TCP connect, TLS, application response (time to
+first byte) and response transfer. Dependencies and tool licenses:
+[`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md). Decisions taken while building:
+[`docs/DECISIONS.md`](docs/DECISIONS.md). Roadmap: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+Developers: `sh demo.sh` builds the demo database and runs the tests; the captured output is in
+[`examples/demo-output.txt`](examples/demo-output.txt).
+
+### The one-step way (command line)
 
 ```sh
 # detect, convert and import in one go (files, folders or .zip); copies kept in incidents.db.evidence/
@@ -42,7 +119,7 @@ python3 -m nir --db incidents.db add capture.pcapng tls-keys.txt browser.har tra
 python3 -m nir --db incidents.db serve     # the viewer has an "Add evidence" upload form too
 ```
 
-## A realistic workflow (step by step)
+### A realistic workflow (step by step)
 
 ```sh
 # 1. Convert whatever evidence you have into the event schema (one JSONL file each)
@@ -67,7 +144,7 @@ python3 -m nir --db incidents.db serve    # browse timelines and waterfalls loca
 
 Run commands from the folder you imported from, so the stored `file:line` references resolve.
 
-## What it guarantees
+### What it guarantees
 
 * **Raw evidence is kept.** Each stored event keeps its source path, line number and raw line.
   Converted pcap events name their frame numbers and the capture's SHA-256.
@@ -111,7 +188,7 @@ handles it: [`examples/zeek-comparison.md`](examples/zeek-comparison.md), findin
 Schema and rules: [`docs/SCHEMA.md`](docs/SCHEMA.md). Upstream behaviour that shaped these rules,
 verified with REA: [`docs/UPSTREAM_FINDINGS.md`](docs/UPSTREAM_FINDINGS.md).
 
-## Demo datasets
+### Demo datasets
 
 **`fixtures/incident-2026-12-10/`** is synthetic and hand-written. It has three requests to
 `payments-api` at `branch-north`: req-001 has slow DNS (2140 ms), req-002 a slow application
@@ -125,14 +202,14 @@ application, a lost first DNS query (the resolver retransmits after 1 s), and a 
 that shows the ~43 ms response-transfer stall. curl's own `--write-out` timings for the same
 requests are included, so both sources can be compared.
 
-## REA (Reverse Engineer Anything)
+### REA (Reverse Engineer Anything)
 
 REA 7.1.0 is pinned in `tools/rea/package.json`. Install it with `(cd tools/rea && npm ci)`.
 `tools/rea_mcp.py` is a minimal MCP stdio client, and `tools/rea_evidence.sh` repeats every REA
 call behind the findings, writing the raw transcripts to `docs/evidence/rea-7.1.0/`. `.mcp.json`
 registers the same server for a Claude Code session opened in this folder.
 
-## Layout
+### Layout
 
 ```
 nir/schema.py           schema v1.1 validation, timestamps, dedupe keys
@@ -141,9 +218,14 @@ nir/importer.py         JSONL importer
 nir/timeline.py         correlation, per-source phase measurement, findings, claim checks
 nir/report.py           text / Markdown / JSON
 nir/web.py              local web viewer (stdlib http.server, no external assets)
+nir/gui.py              plain-English answer and step explanations for the viewer
+nir/hints.py            what to record next time, for every unknown step
 nir/adapters/pcap.py    pcap -> events via TShark (separate process)
 nir/adapters/curl.py    curl --write-out '%{json}' -> events
 lab/                    isolated capture lab (namespace, DNS + HTTP servers, tcpdump)
-tools/                  REA client, evidence script, sync script
-evidence/               REA transcripts and the capture REA analysed
+tests/hard/              hard tests: known-answer lab, independent oracles, fuzzing
+tools/                  REA client and evidence script
+evidence/               captures and lab evidence used by tests and docs
+docs/evidence/          REA transcripts and research notes
+START_NIR.bat           one-click start on Windows
 ```

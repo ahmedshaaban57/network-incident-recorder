@@ -5,10 +5,10 @@
    "reason": null,
    "engine": "tun",
    "quick": false,
-   "seconds": 229,
+   "seconds": 261,
    "counts": {
-    "pass": 57,
-    "fail": 19,
+    "pass": 68,
+    "fail": 8,
     "not_run": 12,
     "total": 88
    },
@@ -26,14 +26,14 @@
      "total": 8
     },
     "rtt250": {
-     "pass": 5,
-     "fail": 3,
+     "pass": 8,
+     "fail": 0,
      "not_run": 0,
      "total": 8
     },
     "tls400": {
-     "pass": 5,
-     "fail": 3,
+     "pass": 8,
+     "fail": 0,
      "not_run": 0,
      "total": 8
     },
@@ -56,8 +56,8 @@
      "total": 8
     },
     "dataloss-rto": {
-     "pass": 0,
-     "fail": 5,
+     "pass": 5,
+     "fail": 0,
      "not_run": 3,
      "total": 8
     },
@@ -82,14 +82,14 @@
    },
    "relay_overhead": {
     "phases_ms": {
-     "dns": 0.7519721984863281,
+     "dns": 0.9899139404296875,
      "tcp": 0.16808509826660156,
-     "app": 0.9500980377197266,
-     "transfer": 6.84204101564223e-05
+     "app": 1.0230541229248047,
+     "transfer": -6.091308593747513e-05
     },
-    "relay_latency_us_median": 51.7,
-    "relay_latency_us_p95_max": 161.2,
-    "relay_latency_us_max": 161.2,
+    "relay_latency_us_median": 62.0,
+    "relay_latency_us_p95_max": 147.1,
+    "relay_latency_us_max": 147.1,
     "runs": 5
    },
    "tools": {
@@ -103,20 +103,20 @@
    }
   },
   "data": {
-   "date": "2026-12-21T04:10:34Z",
-   "seconds": 379.0,
+   "date": "2026-12-21T09:27:24Z",
+   "seconds": 795.9,
    "quick": false,
    "summary": {
     "cli-edge": {
      "cases": 29,
-     "pass": 5,
-     "fail": 24,
+     "pass": 29,
+     "fail": 0,
      "not_run": 0
     },
     "honesty-events": {
      "cases": 425,
-     "pass": 417,
-     "fail": 8,
+     "pass": 425,
+     "fail": 0,
      "not_run": 0
     },
     "honesty-packets": {
@@ -133,14 +133,14 @@
     },
     "public-out-of-order": {
      "cases": 8,
-     "pass": 1,
-     "fail": 7,
+     "pass": 4,
+     "fail": 4,
      "not_run": 0
     },
     "public-truncated": {
      "cases": 20,
-     "pass": 6,
-     "fail": 14,
+     "pass": 16,
+     "fail": 4,
      "not_run": 0
     },
     "public-ipv6-synthetic": {
@@ -151,8 +151,8 @@
     },
     "fuzz": {
      "cases": 2200,
-     "pass": 1597,
-     "fail": 603,
+     "pass": 2200,
+     "fail": 0,
      "not_run": 0
     },
     "big-file": {
@@ -164,7 +164,7 @@
    },
    "big_file": {
     "file_bytes": 447479832,
-    "build_seconds": 2.8,
+    "build_seconds": 4.0,
     "doublings": 16,
     "requirement_met": true,
     "limits": {
@@ -174,12 +174,12 @@
     },
     "stages": {
      "convert": {
-      "exit": 1,
-      "seconds": 179.1,
-      "peak_rss_bytes": 8482840576,
+      "exit": 0,
+      "seconds": 300.2,
+      "peak_rss_bytes": 4670631936,
       "timed_out": false,
-      "stderr_tail": "er.py\", line 345, in decode\n    obj, end = self.raw_decode(s, idx=_w(s, 0).end())\n               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/json/decoder.py\", line 361, in raw_decode\n    obj, end = self.scan_once(s, idx)\n               ~~~~~~~~~~~~~~^^^^^^^^\nMemoryError\n",
-      "stdout_tail": ""
+      "stderr_tail": "",
+      "stdout_tail": "wrote 2883584 events to /tmp/nir-hard-data-7gldjcle/tmp_uvyraim/big.jsonl\n"
      }
     },
     "scaling": [
@@ -187,32 +187,32 @@
       "doublings": 8,
       "mib": 1.6670150756835938,
       "packets": 16128,
-      "seconds": 2.0,
-      "rss_gib": 0.15188217163085938,
+      "seconds": 1.5,
+      "rss_gib": 0.15169906616210938,
       "exit": 0
      },
      {
       "doublings": 9,
       "mib": 3.3340072631835938,
       "packets": 32256,
-      "seconds": 4.5,
-      "rss_gib": 0.16402435302734375,
+      "seconds": 3.0,
+      "rss_gib": 0.16359710693359375,
       "exit": 0
      },
      {
       "doublings": 10,
       "mib": 6.667991638183594,
       "packets": 64512,
-      "seconds": 12.5,
-      "rss_gib": 0.24367141723632812,
+      "seconds": 4.5,
+      "rss_gib": 0.18725204467773438,
       "exit": 0
      }
     ]
    },
-   "review_note": "public-truncated: 10 of 14 FAILs were a test bug (request ids carry the capture file name); after the fix the same run code gives 16 pass, 4 fail (all lab-001, design limit T1)."
+   "note": "full data run 2026-12-21T09:27Z; big-file group re-run after the last B1 speed fixes (2026-12-21T10:17:06Z)"
   }
  },
- "updated": "2026-12-20T23:20:11Z",
+ "updated": "2026-12-21T10:17:06Z",
  "machine": {
   "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
   "python": "3.13.18"
