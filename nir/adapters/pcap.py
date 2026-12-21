@@ -15,6 +15,19 @@ What is measured, per HTTP/1.x request found in the capture:
   app       request frame -> first response payload byte (time to first byte, T2/C3)
   transfer  first response payload byte -> frame that completes the response
 
+What is measured per QUIC connection (HTTP/3; findings Q1-Q4):
+  tcp       "skipped": there is no TCP; QUIC runs over UDP and sets the connection up inside its
+            own handshake, without a separate round trip (Q3)
+  tls       the QUIC handshake, which is a TLS 1.3 handshake carried in QUIC packets: the client's
+            first Initial packet -> the client's Finished. With a TLS key log TShark decrypts the
+            Handshake packets and the Finished is read directly. Without keys the Finished is the
+            client's last Handshake packet sent before its first 1-RTT (short header) packet (Q1).
+            A resent ClientHello (lost Initial), a Retry and 0-RTT data are noted, the clock is not
+            restarted (Q4).
+  dns       joined by SNI and order, exactly as for TCP (inferred, marked)
+  app, transfer  not measured: requests, responses and session tickets are all inside encrypted
+            1-RTT packets, so nothing on the wire tells a response byte from anything else (Q2)
+
 Correlation:
   * request_id comes from a single, unambiguous X-Request-ID header. Several distinct values
     (curl applies every -H to every URL: finding C2) do not pick one; the request is then
@@ -46,7 +59,13 @@ FIELDS = [
     "http.request.line", "http.response.code", "http.request_in",
     "tls.handshake.type", "tls.record.content_type", "tls.record.opaque_type",
     "tls.handshake.extensions.supported_version", "tls.handshake.extensions_server_name",
+    "quic.connection.number", "quic.header_form", "quic.long.packet_type",
+    "quic.long.packet_type_v2", "quic.version", "quic.crypto.offset",
 ]
+QUIC_V2 = "0x6b3343cf"
+# Long-header packet types (RFC 9000 17.2; RFC 9369 3.2 renumbers them for QUIC v2)
+_LONG_TYPES = {"v1": {"0": "initial", "1": "0rtt", "2": "handshake", "3": "retry"},
+               "v2": {"1": "initial", "2": "0rtt", "3": "handshake", "0": "retry"}}
 
 
 class PcapError(RuntimeError):
@@ -82,7 +101,7 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None) 
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
         raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
-    cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp", "-T", "json"]
+    cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp || quic", "-T", "json"]
     if keylog:
         if not os.path.isfile(keylog):
             raise PcapError(f"TLS key log not found: {keylog}")
@@ -140,6 +159,122 @@ def _tls_events(ev, by_frame, st: dict, sid, common: dict) -> list:
         out.append(ev(by_frame[end]["frame.time_epoch"], "tls", "end", f"tcp{sid}:tls-done",
                       f"frame {end} {who} Finished completes the {ver} handshake "
                       f"(ServerHello frame {st['tls_sh']})", **common))
+    return out
+
+
+def _quic_types(r: dict) -> set:
+    """Long-header packet types in one QUIC datagram (coalesced packets give several)."""
+    v2 = QUIC_V2 in _vals(r, "quic.version")
+    table = _LONG_TYPES["v2" if v2 else "v1"]
+    return {table[t] for t in _vals(r, "quic.long.packet_type_v2" if v2 else "quic.long.packet_type")
+            if t in table}
+
+
+def _quic_connections(rows) -> list[dict]:
+    """Group QUIC datagrams by TShark's connection number and find the handshake frames.
+
+    Only connections whose ClientHello is in the capture are returned: without it neither the
+    client nor the start of the handshake is known.
+    """
+    conns: dict[str, list] = {}
+    for r in rows:
+        num = _vals(r, "quic.connection.number")
+        if num and _vals(r, "quic.header_form"):
+            conns.setdefault(num[0], []).append(r)
+    out = []
+    for num, rs in sorted(conns.items(), key=lambda kv: int(kv[1][0]["frame.number"])):
+        ch = next((r for r in rs if "1" in _vals(r, "tls.handshake.type")
+                   and "initial" in _quic_types(r)), None)
+        if ch is None:
+            continue
+        cport = ch.get("udp.srcport")
+        cli = [r for r in rs if r.get("udp.srcport") == cport]
+        srv = [r for r in rs if r.get("udp.srcport") != cport]
+        fn = lambda r: int(r["frame.number"])  # noqa: E731
+        initials = [r for r in cli if "initial" in _quic_types(r)]
+        # Datagrams that carry the start of the ClientHello (CRYPTO offset 0 in an Initial): more
+        # than one means it was sent again (lost Initial, or after a Retry). A datagram that also
+        # holds a Handshake packet is skipped: with a key log TShark decrypts that packet, and its
+        # Finished starts at CRYPTO offset 0 of the Handshake level.
+        ch_sends = [fn(r) for r in initials if "0" in _vals(r, "quic.crypto.offset")
+                    and "handshake" not in _quic_types(r)]
+        first_short = next((r for r in cli if "0" in _vals(r, "quic.header_form")), None)
+        fin = next((r for r in cli if "20" in _vals(r, "tls.handshake.type")), None)
+        hs_before = [r for r in cli if "handshake" in _quic_types(r)
+                     and first_short is not None and fn(r) <= fn(first_short)]
+        # Without keys: the Finished can only follow the server's Finished, so it is one of the
+        # client Handshake packets sent after the server's last Handshake packet and no later
+        # than the client's first 1-RTT packet. nir uses the last; the spread is reported.
+        window = []
+        if first_short is not None:
+            srv_hs = [fn(r) for r in srv if "handshake" in _quic_types(r) and fn(r) < fn(first_short)]
+            window = [fn(r) for r in hs_before if not srv_hs or fn(r) > srv_hs[-1]]
+        if fin is not None:
+            end, how = fn(fin), "decrypted"
+        elif hs_before:
+            end, how = fn(hs_before[-1]), "inferred"
+        else:
+            end, how = None, None
+        versions = sorted({v for r in initials for v in _vals(r, "quic.version")})
+        out.append({
+            "num": num, "conn": None, "host": (_vals(ch, "tls.handshake.extensions_server_name") or [None])[0],
+            "start": fn(initials[0]), "ch_sends": ch_sends,
+            "server_initial": next((fn(r) for r in srv if "initial" in _quic_types(r)), None),
+            "retry": next((fn(r) for r in srv if "retry" in _quic_types(r)), None),
+            "zero_rtt": next((fn(r) for r in cli if "0rtt" in _quic_types(r)), None),
+            "first_short": fn(first_short) if first_short is not None else None,
+            "end": end, "end_how": how, "window": window,
+            "version": "v2" if QUIC_V2 in versions else ("v1" if "0x00000001" in versions
+                                                         else "/".join(versions) or "unknown"),
+        })
+    return out
+
+
+def _quic_events(ev, by_frame, q: dict, cap: str) -> list:
+    """tcp skipped + tls start/end for one QUIC connection. app/transfer stay unknown (Q2)."""
+    num = q["num"]
+    q["conn"] = conn = f"{cap}:quic{num}"
+    host = q["host"]
+    note = (f"HTTP/3 on QUIC connection {num} is encrypted: the requests on this connection cannot "
+            "be told apart and app/transfer are not measured, because requests, responses and "
+            "session tickets all travel in encrypted 1-RTT packets (finding Q2); the connection "
+            "is named by position" + (f"; server name {host} from the ClientHello SNI" if host else ""))
+    common = dict(request_id=f"{conn}#1", conn_id=conn, host=host, correlation=note)
+    t0 = by_frame[q["start"]]["frame.time_epoch"]
+    ms = lambda n: (float(by_frame[n]["frame.time_epoch"]) - float(t0)) * 1000  # noqa: E731
+    out = [ev(t0, "tcp", "skipped", f"quic{num}:tcp-skip",
+              "no TCP: HTTP/3 runs over QUIC (UDP); the connection is set up inside the QUIC "
+              "handshake, measured as tls (finding Q3)", **common)]
+    extra = []
+    if len(q["ch_sends"]) > 1:
+        extra.append(f"ClientHello sent again in frame(s) {q['ch_sends'][1:]}"
+                     + (" after the server's Retry" if q["retry"] else " (earlier Initial lost or unanswered)")
+                     + "; clock not restarted (finding Q4)")
+    if q["retry"]:
+        extra.append(f"server Retry in frame {q['retry']} (+{ms(q['retry']):.1f} ms)")
+    if q["zero_rtt"]:
+        extra.append(f"0-RTT data in frame {q['zero_rtt']}: a resumed session sent application data "
+                     "before the handshake completed")
+    if q["end"] is None:
+        extra.append("handshake end not visible: no client 1-RTT packet in the capture")
+    out.append(ev(t0, "tls", "start", f"quic{num}:initial",
+                  f"frame {q['start']} client Initial, QUIC {q['version']}"
+                  + (f" (SNI {host})" if host else "") + "".join("; " + x for x in extra), **common))
+    if q["end"] is not None:
+        if q["end_how"] == "decrypted":
+            how = "decrypted with the TLS key log"
+        else:
+            how = (f"encrypted; the client's last Handshake packet before its first 1-RTT packet "
+                   f"(frame {q['first_short']}), finding Q1")
+            w = q["window"]
+            if len(w) > 1:
+                how += (f"; the Finished is in one of the {len(w)} client Handshake packets in frames {w[0]}-{w[-1]}, sent "
+                        f"{ms(w[-1]) - ms(w[0]):.2f} ms apart, after the server's last Handshake packet")
+        srv = (f"; server's first Initial frame {q['server_initial']} (+{ms(q['server_initial']):.1f} ms)"
+               if q["server_initial"] else "")
+        out.append(ev(by_frame[q["end"]]["frame.time_epoch"], "tls", "end", f"quic{num}:done",
+                      f"frame {q['end']} client Finished completes the QUIC (TLS 1.3) handshake "
+                      f"({how}){srv}", **common))
     return out
 
 
@@ -230,6 +365,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 st["server_data"].append(n)
 
     used_tx = set()
+    dns_jobs: list = []
+    block_end: dict[str, int] = {}
     last_conn_to_host: dict[str, float] = {}
     # The same X-Request-ID on several exchanges (a browser adds extra headers to every request
     # of the page, e.g. its /favicon.ico: finding B3) must not merge them into one request. The
@@ -328,62 +465,78 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     events.append(ev(resp["frame.time_epoch"], "transfer", "end",
                                      f"tcp{sid}:{reqn}:resp", f"frame {resp_n} completes HTTP "
                                      f"{resp.get('http.response.code', '')} response", **common))
-        # DNS for the first request on this connection
+        block_end[conn] = len(events)
         if host and st["syn"] is not None:
-            syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
-            after = last_conn_to_host.get(host, float("-inf"))
-            cands = [t for t in txs if t["name"] == host and t["qframe"] not in used_tx
-                     and after < float(t["qts"]) < syn_ts
-                     and (t["ats"] is None or float(t["ats"]) <= syn_ts)]
-            per_type: dict[str, list] = {}
-            for t in cands:
-                per_type.setdefault(t["qtype"], []).append(t)
-            # A lookup may span several transactions: glibc retries with the same id (TShark marks
-            # a retransmission), Go resolvers (k6, blackbox_exporter) retry with a NEW id, which
-            # TShark treats as an unrelated query and times on its own. Accept several
-            # transactions of one type only when every one but the last went unanswered.
-            def chain_ok(v):
-                v = sorted(v, key=lambda t: float(t["qts"]))
-                return all(t["ats"] is None for t in v[:-1])
-            if cands and all(chain_ok(v) for v in per_type.values()):
-                first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
-                             and e["edge"] == "start"] or [e for e in events if e.get("conn_id") == conn]
-                rid0 = first_ids[0]["request_id"]
-                corr0 = first_ids[0].get("correlation")
-                note = (f"DNS {host} joined by name and order: it matches the Host header (or TLS SNI) and is the only "
-                        f"lookup of that name between the previous connection to {host} and SYN frame "
-                        f"{st['syn']}")
-                if corr0:
-                    note = corr0 + "; " + note
-                q0 = min(cands, key=lambda t: float(t["qts"]))
-                answered = [t for t in cands if t["ats"] is not None]
-                common = dict(request_id=rid0, conn_id=None, host=host, correlation=note)
-                types = "/".join(sorted({t["qtype"] for t in cands}))
-                events.append(ev(q0["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
-                                 f"frame {q0['qframe']} query {host} (type {types})", **common))
-                for t in sorted(cands, key=lambda t: float(t["qts"])):
-                    if t is not q0 and any(o["qtype"] == t["qtype"] and o["ats"] is None
-                                           and float(o["qts"]) < float(t["qts"]) for o in cands):
-                        events.append(ev(t["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
-                                         f"frame {t['qframe']} retry of unanswered query (new transaction "
-                                         f"id); clock not restarted; TShark dns.time for this transaction "
-                                         f"alone is {t['dnstime']} s", **common))
-                    for rn in t["retrans"]:
-                        events.append(ev(by_frame[rn]["frame.time_epoch"], "dns", "start",
-                                         f"dns-q:{q0['qframe']}",
-                                         f"frame {rn} retransmission of query frame {t['qframe']}; "
-                                         "clock not restarted", **common))
-                if answered and all(any(o["qtype"] == t["qtype"] and o["ats"] is not None for o in cands)
-                                    for t in cands):
-                    a_last = max(answered, key=lambda t: float(t["ats"]))
-                    unanswered = [t["qframe"] for t in cands if t["ats"] is None]
-                    events.append(ev(a_last["ats"], "dns", "end", f"dns-r:{a_last['aframe']}",
-                                     f"frame {a_last['aframe']} answer {host} (last of {len(cands)} "
-                                     f"transaction(s)" + (f"; unanswered attempts: frames {unanswered}" if unanswered else "")
-                                     + ")",
-                                     **common))
-                used_tx.update(t["qframe"] for t in cands)
-            last_conn_to_host[host] = syn_ts
+            dns_jobs.append((float(by_frame[st["syn"]]["frame.time_epoch"]), st["syn"], host, conn,
+                             f"SYN frame {st['syn']}"))
+
+    # ---- QUIC connections (HTTP/3) ---------------------------------------------------
+    for q in _quic_connections(rows):
+        events.extend(_quic_events(ev, by_frame, q, cap))
+        block_end[q["conn"]] = len(events)
+        if q["host"]:
+            dns_jobs.append((float(by_frame[q["start"]]["frame.time_epoch"]), q["start"], q["host"],
+                             q["conn"], f"first QUIC Initial frame {q['start']}"))
+
+    # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
+    # Each joined lookup is written right after the events of its connection.
+    dns_after: dict[str, list] = {}
+    for conn_ts, _, host, conn, start_label in sorted(dns_jobs):
+        after = last_conn_to_host.get(host, float("-inf"))
+        cands = [t for t in txs if t["name"] == host and t["qframe"] not in used_tx
+                 and after < float(t["qts"]) < conn_ts
+                 and (t["ats"] is None or float(t["ats"]) <= conn_ts)]
+        per_type: dict[str, list] = {}
+        for t in cands:
+            per_type.setdefault(t["qtype"], []).append(t)
+        # A lookup may span several transactions: glibc retries with the same id (TShark marks
+        # a retransmission), Go resolvers (k6, blackbox_exporter) retry with a NEW id, which
+        # TShark treats as an unrelated query and times on its own. Accept several
+        # transactions of one type only when every one but the last went unanswered.
+        def chain_ok(v):
+            v = sorted(v, key=lambda t: float(t["qts"]))
+            return all(t["ats"] is None for t in v[:-1])
+        if cands and all(chain_ok(v) for v in per_type.values()):
+            first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
+                         and e["edge"] == "start"] or [e for e in events if e.get("conn_id") == conn]
+            rid0 = first_ids[0]["request_id"]
+            corr0 = first_ids[0].get("correlation")
+            note = (f"DNS {host} joined by name and order: it matches the Host header (or TLS SNI) and is the only "
+                    f"lookup of that name between the previous connection to {host} and {start_label}")
+            if corr0:
+                note = corr0 + "; " + note
+            q0 = min(cands, key=lambda t: float(t["qts"]))
+            answered = [t for t in cands if t["ats"] is not None]
+            common = dict(request_id=rid0, conn_id=None, host=host, correlation=note)
+            types = "/".join(sorted({t["qtype"] for t in cands}))
+            out = dns_after.setdefault(conn, [])
+            out.append(ev(q0["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
+                             f"frame {q0['qframe']} query {host} (type {types})", **common))
+            for t in sorted(cands, key=lambda t: float(t["qts"])):
+                if t is not q0 and any(o["qtype"] == t["qtype"] and o["ats"] is None
+                                       and float(o["qts"]) < float(t["qts"]) for o in cands):
+                    out.append(ev(t["qts"], "dns", "start", f"dns-q:{q0['qframe']}",
+                                     f"frame {t['qframe']} retry of unanswered query (new transaction "
+                                     f"id); clock not restarted; TShark dns.time for this transaction "
+                                     f"alone is {t['dnstime']} s", **common))
+                for rn in t["retrans"]:
+                    out.append(ev(by_frame[rn]["frame.time_epoch"], "dns", "start",
+                                     f"dns-q:{q0['qframe']}",
+                                     f"frame {rn} retransmission of query frame {t['qframe']}; "
+                                     "clock not restarted", **common))
+            if answered and all(any(o["qtype"] == t["qtype"] and o["ats"] is not None for o in cands)
+                                for t in cands):
+                a_last = max(answered, key=lambda t: float(t["ats"]))
+                unanswered = [t["qframe"] for t in cands if t["ats"] is None]
+                out.append(ev(a_last["ats"], "dns", "end", f"dns-r:{a_last['aframe']}",
+                                 f"frame {a_last['aframe']} answer {host} (last of {len(cands)} "
+                                 f"transaction(s)" + (f"; unanswered attempts: frames {unanswered}" if unanswered else "")
+                                 + ")",
+                                 **common))
+            used_tx.update(t["qframe"] for t in cands)
+        last_conn_to_host[host] = conn_ts
+    for conn in sorted(dns_after, key=lambda c: block_end[c], reverse=True):
+        events[block_end[conn]:block_end[conn]] = dns_after[conn]
     # DNS lookups that could not be attributed to one request
     for t in txs:
         if t["qframe"] in used_tx:

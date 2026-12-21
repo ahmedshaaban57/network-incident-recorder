@@ -94,6 +94,18 @@ Canonical copy: /mnt/project-files/network-incident-recorder/ (includes .git). R
    - Not done: Ahmed's own laptop run of INSTALL.bat (CI ran it on a clean Windows Server), the
      Scheduled Task, HTTP/2, Firefox/DevTools HAR, the Collector binary itself.
 
+- 2026-12-16 QUIC/HTTP3 in the pcap importer (branch claude/project-thread-jyl426, PR not merged):
+   - Why: Ahmed's 20 s Chrome capture was ~79% QUIC by bytes and nir showed none of it.
+   - Lab: lab/run_quic_capture.sh (aioquic 1.9.3, lab only; udp_delay_proxy.py adds 25 ms each
+     way) under REA call 33 -> evidence/lab-quic/; REA calls 34-36. Findings Q1-Q4.
+   - nir: QUIC connection -> tcp skipped, tls = first client Initial -> client Finished
+     (decrypted with a key log, otherwise the last client Handshake packet before the first
+     1-RTT packet), app/transfer unknown, DNS joined by SNI. No schema change. Captures without
+     QUIC convert byte-identical to before (checked on all five lab pcaps).
+   - Ahmed's capture: 16 QUIC connections now listed, handshakes 53-137 ms; Finished window
+     0-5.3 ms (not verified with Chrome keys).
+   - Tests: 137 ran, 137 OK (TShark 4.2.2).
+
 ## Possible next work (not started)
 - Firefox / Chrome DevTools HAR export (only Playwright's writer is verified).
 - Zeek on a live interface during a fresh lab run (`--record`), and Zeek ssl.log TLS timing.

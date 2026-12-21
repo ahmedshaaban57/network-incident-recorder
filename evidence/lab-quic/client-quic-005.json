@@ -1,0 +1,1 @@
+{"host": "fast.lab.test", "path": "/delay/0", "zero_rtt_attempted": true, "dns_start": 1797427908.44999, "dns_end": 1797427908.4518242, "connect_start": 1797427908.4518247, "request_sent": 1797427908.4568753, "handshake_done": 1797427908.5137253, "early_data_accepted": true, "session_resumed": true, "first_byte": 1797427908.5143127, "done": 1797427908.5905042}
