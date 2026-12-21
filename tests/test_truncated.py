@@ -155,3 +155,20 @@ class RunTsharkExitStatus(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TextFileGivenAsCapture(unittest.TestCase):
+    """Fuzz finding F6: a deeply nested JSON file given as a pcap made TShark 4.6 run past 15 s."""
+
+    def test_json_and_xml_are_refused_before_tshark(self):
+        import tempfile
+        from nir.adapters import pcap
+        for body in (b"[" * 100000, b'\xef\xbb\xbf {"log":1}', b"<Events></Events>"):
+            with tempfile.NamedTemporaryFile(suffix=".pcap", delete=False) as fh:
+                fh.write(body)
+            try:
+                with self.assertRaises(pcap.PcapError) as cm:
+                    pcap.run_tshark(fh.name, tshark="/nonexistent/tshark")
+                self.assertIn("not a packet capture", str(cm.exception))
+            finally:
+                os.unlink(fh.name)

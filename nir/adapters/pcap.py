@@ -138,6 +138,22 @@ def _map_frames(text, back: dict):
     return _FRAME_TEXT.sub(one, text)
 
 
+def _refuse_text(path: str) -> None:
+    """Stop early on a JSON or XML file given as a capture. TShark 4.6 can read JSON files itself and
+    took more than 15 s on a deeply nested one in the fuzz tests; a capture never starts like this."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(256).lstrip(b"\xef\xbb\xbf \t\r\n")
+    except OSError:
+        return  # TShark gives the clear message for a missing or unreadable file
+    if head[:1] in (b"[", b"{"):
+        raise PcapError(f"{os.path.basename(path)} is a JSON text file, not a packet capture; "
+                        "for a HAR file use 'har', for OpenTelemetry 'otel', for a Sysmon export 'sysmon'")
+    if head[:1] == b"<":
+        raise PcapError(f"{os.path.basename(path)} is an XML or HTML text file, not a packet capture; "
+                        "for a Sysmon XML export use 'sysmon'")
+
+
 def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
                warnings: list | None = None, notes: list | None = None,
                frame_map: dict | None = None) -> list[dict]:
@@ -150,6 +166,7 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
         raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
+    _refuse_text(path)
     rows = _tshark_rows(path, tshark, keylog, warnings)
     if not _out_of_order(rows):
         return rows
