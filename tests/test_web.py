@@ -1,13 +1,15 @@
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 
 from helpers import ROOT
-from nir import importer, store
+from nir import brand, importer, store
 from nir.web import make_handler
 
 FIX = os.path.join(ROOT, "fixtures", "incident-2026-12-10")
@@ -58,7 +60,7 @@ class WebViewer(unittest.TestCase):
         self.assertIn("Observed delay starts in DNS resolution: 2140 ms", body)
         self.assertIn(">unknown<", body)
         self.assertIn("Not joined", body)
-        self.assertEqual(body.count("<svg"), 3)
+        self.assertEqual(body.count('class="waterfall"'), 3)
 
     def test_api_and_report(self):
         _, body = self.get("/api/timeline?branch=branch-north&service=payments-api")
@@ -69,10 +71,57 @@ class WebViewer(unittest.TestCase):
 
     def test_html_is_escaped(self):
         _, body = self.get("/?branch=%3Cscript%3E&service=x")
-        self.assertNotIn("<script>", body.split("</style>")[1])
+        self.assertNotIn("<script>", body)
+        self.assertIn("&lt;script&gt;", body)
 
     def test_bad_time_is_400_not_crash(self):
         with self.assertRaises(urllib.error.HTTPError) as cm:
             self.get("/api/timeline?branch=a&service=b&since=yesterday")
         self.assertEqual(cm.exception.code, 400)
         cm.exception.close()
+
+    def test_assets_are_local_and_no_inline_script_is_allowed(self):
+        with urllib.request.urlopen(self.base + "/learn") as r:
+            page, csp = r.read().decode(), r.headers["Content-Security-Policy"]
+        self.assertIn("script-src 'self'", csp)
+        self.assertNotIn("//", " ".join(re.findall(r'(?:src|href)=["\']([^"\']*)', page)))
+        for path in ("/static/app.css", "/static/app.js"):
+            self.assertEqual(self.get(path)[0], 200)
+        with self.assertRaises(urllib.error.HTTPError) as cm:
+            self.get("/static/../web.py")
+        self.assertEqual(cm.exception.code, 404)
+        cm.exception.close()
+
+    def test_chart_and_journey(self):
+        _, body = self.get("/?branch=branch-north&service=payments-api")
+        self.assertEqual(body.count("class='row"), 3)
+        self.assertEqual(body.count("class='journey'"), 3)
+        self.assertIn(brand.NAME, body)
+        row = body.split("class='row on'")[1].split("</button>")[0]
+        self.assertIn("req-002", row)                      # the request in the answer is the open one
+        self.assertIn("data-tip='3,200 ms' data-tip2='Waiting for the server (slow)'", row)
+
+
+class FirstVisit(unittest.TestCase):
+    """An empty database shows the welcome page, and its example button works."""
+
+    def test_welcome_then_example(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(os.path.join(tmp, "e.db"), "tok"))
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{srv.server_address[1]}"
+            try:
+                with urllib.request.urlopen(base + "/") as r:
+                    self.assertIn("Try the example incident", r.read().decode())
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(base + "/example", b"token=wrong")
+                self.assertEqual(cm.exception.code, 403)
+                cm.exception.close()
+                for _ in range(2):                         # a second press adds nothing twice
+                    with urllib.request.urlopen(base + "/example", b"token=tok") as r:
+                        body = r.read().decode()
+                    self.assertIn("3,200 ms", body)
+                    self.assertEqual(body.count("class='journey'"), 3)
+            finally:
+                srv.shutdown()
+                srv.server_close()

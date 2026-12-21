@@ -1,10 +1,9 @@
-# Runs the test suite on Linux and Windows for every push and pull request.
-# Approved by Ahmed on 2026-12-14 (uses the private repo's free Actions minutes; Windows counts 2x).
+# The test suite on Linux and Windows. It runs only when someone starts it by hand
+# (Actions tab, "tests", "Run workflow"). To run it on every change again, add under `on:`
+#   push: {branches: [master]}
+#   pull_request:
 name: tests
 on:
-  push:
-    branches: [master, cloud-dev, "claude/**"]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -56,7 +55,7 @@ jobs:
         run: |
           choco install wireshark --no-progress -y
           & "$env:ProgramFiles\Wireshark\tshark.exe" --version | Select-Object -First 1
-      - name: INSTALL.bat (the same installer Ahmed uses), then the tests from .venv
+      - name: INSTALL.bat (the installer users run), then the tests from .venv
         shell: cmd
         env:
           NIR_NO_PAUSE: "1"

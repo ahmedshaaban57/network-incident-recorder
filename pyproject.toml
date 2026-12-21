@@ -14,3 +14,6 @@ nir = "nir.cli:main"
 
 [tool.setuptools]
 packages = ["nir", "nir.adapters"]
+
+[tool.setuptools.package-data]
+nir = ["static/*"]
