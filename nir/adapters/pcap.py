@@ -224,31 +224,83 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
         cmd += ["-o", f"tls.keylog_file:{keylog}"]
     for f in FIELDS:
         cmd += ["-e", f]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
-    packets = None
+    # TShark's JSON goes to a temporary file and is read one packet at a time: a 427 MB capture
+    # needed 7.9 GiB when the whole output was held in memory (hard-test bug B1).
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="nir-tshark-") as tmp:
+        out = os.path.join(tmp, "tshark.json")
+        returncode, stderr = _run_to_file(cmd, out)
+        damaged = returncode not in (0, 1) and ("cut short" in stderr or "appears to be damaged" in stderr)
+        if returncode != 0 and not damaged:
+            raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
+        rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
+        with open(out, encoding="utf-8", errors="replace") as fh:
+            for pkt in _iter_json_array(fh):
+                if pkt is _END:
+                    complete = True
+                    break
+                layers = pkt["_source"]["layers"]
+                rows.append({k: v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
+                             for k, v in layers.items()})
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
-    if proc.returncode not in (0, 1) and ("cut short" in proc.stderr or "appears to be damaged" in proc.stderr):
-        try:
-            packets = json.loads(proc.stdout)
-        except ValueError:
-            pass
-        if packets is not None and warnings is not None:
-            msg = next((l for l in proc.stderr.splitlines() if l.startswith("tshark:")), proc.stderr.strip())
-            warnings.append(msg[msg.find("appears to"):].rstrip(".") if "appears to" in msg else msg)
-    if packets is None:
-        if proc.returncode != 0:
-            raise PcapError(f"tshark failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
-        packets = json.loads(proc.stdout or "[]")
-    rows = []
-    for pkt in packets:
-        layers = pkt["_source"]["layers"]
-        row = {}
-        for k, v in layers.items():
-            row[k] = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
-        rows.append(row)
+    if not complete:
+        raise PcapError(f"tshark failed ({returncode}): output is not complete JSON; {stderr.strip()[-300:]}")
+    if damaged and warnings is not None:
+        msg = next((l for l in stderr.splitlines() if l.startswith("tshark:")), stderr.strip())
+        warnings.append(msg[msg.find("appears to"):].rstrip(".") if "appears to" in msg else msg)
     rows.sort(key=lambda r: int(r["frame.number"]))
     return rows
+
+
+def _run_to_file(cmd: list, out: str) -> tuple[int, str]:
+    """Run TShark with stdout written to `out`; return (exit status, stderr text)."""
+    with open(out, "wb") as fh:
+        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE)
+    return proc.returncode, proc.stderr.decode("utf-8", "replace")
+
+
+_END = object()
+
+
+def _iter_json_array(fh, chunk: int = 1 << 20):
+    """Yield the elements of the JSON array in `fh` one by one, then _END if the array is closed.
+    Only one element (plus a read chunk) is in memory at a time."""
+    dec = json.JSONDecoder()
+    buf, pos, eof, started = "", 0, False, False
+
+    def more() -> bool:
+        nonlocal buf, pos, eof
+        data = fh.read(chunk)
+        if not data:
+            eof = True
+            return False
+        buf, pos = buf[pos:] + data, 0
+        return True
+
+    while True:
+        while pos < len(buf) and buf[pos] in " \t\r\n,":
+            pos += 1
+        if pos >= len(buf):
+            if eof or not more():
+                return
+            continue
+        if not started:
+            if buf[pos] != "[":
+                return
+            started, pos = True, pos + 1
+            continue
+        if buf[pos] == "]":
+            yield _END
+            return
+        try:
+            obj, end = dec.raw_decode(buf, pos)
+        except ValueError:
+            if eof or not more():
+                return
+            continue
+        pos = end
+        yield obj
 
 
 def tshark_version(tshark: str | None = None) -> str:

@@ -104,8 +104,20 @@ class RunTsharkExitStatus(unittest.TestCase):
     ROW = '[{"_source": {"layers": {"frame.number": ["1"], "frame.time_epoch": ["1.0"]}}}]'
 
     def _run(self, proc, warnings=None):
-        with mock.patch.object(pcap.subprocess, "run", return_value=proc):
+        def fake_run(cmd, out):
+            with open(out, "w", encoding="utf-8") as fh:
+                fh.write(proc.stdout)
+            return proc.returncode, proc.stderr
+        with mock.patch.object(pcap, "_run_to_file", side_effect=fake_run):
             return pcap.run_tshark("x.pcap", tshark="/bin/true", warnings=warnings)
+
+    def test_streaming_reader_handles_chunk_boundaries(self):
+        import io
+        text = "[\n" + ",\n".join('{"_source": {"layers": {"frame.number": ["%d"]}}}' % i for i in range(50)) + "\n]\n"
+        got = list(pcap._iter_json_array(io.StringIO(text), chunk=7))
+        self.assertIs(got[-1], pcap._END)
+        self.assertEqual([g["_source"]["layers"]["frame.number"][0] for g in got[:-1]], [str(i) for i in range(50)])
+        self.assertNotIn(pcap._END, list(pcap._iter_json_array(io.StringIO(text[:-4]), chunk=7)))
 
     def test_status_2_cut_short_with_json_is_accepted(self):
         w = []
