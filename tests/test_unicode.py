@@ -1,6 +1,6 @@
 """Regression: non-ASCII (Arabic) claim text must not crash output when Python is not in UTF-8 mode.
 
-Audit finding (PROJECT_AUDIT.md, "Broken"): `report --out` and redirected `timeline` raised
+Audit finding (docs/archive/PROJECT_AUDIT.md, "Broken"): `report --out` and redirected `timeline` raised
 UnicodeEncodeError under a non-UTF-8 locale. Windows' default ANSI code page behaves the same way.
 """
 import json

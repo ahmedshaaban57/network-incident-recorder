@@ -1,6 +1,6 @@
 """Acceptance tests for the HAR importer against REA finding M1 (mitmproxy 12.3.1 HAR).
 
-REA side: evidence/rea-7.1.0/08-inspect_web_network_capture-mitmproxy-har.json, a real REA
+REA side: docs/evidence/rea-7.1.0/08-inspect_web_network_capture-mitmproxy-har.json, a real REA
 7.1.0 call that decoded the HAR losslessly. Independent side: curl's own --write-out timing for
 the same requests (evidence/lab-har/curl-*.json), which never went through mitmproxy's exporter.
 """
@@ -20,7 +20,7 @@ HAR = os.path.join(ROOT, "evidence", "lab-har", "mitmproxy.har")
 
 
 def rea_records():
-    with open(os.path.join(ROOT, "evidence", "rea-7.1.0",
+    with open(os.path.join(ROOT, "docs", "evidence", "rea-7.1.0",
                            "08-inspect_web_network_capture-mitmproxy-har.json")) as fh:
         d = json.load(fh)
     assert d["server_info"]["version"] == "7.1.0"

@@ -1,6 +1,6 @@
 # Beginner guide (English): run nir on Windows
 
-Arabic version: [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md). Full audit: [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
+Arabic version: [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md). Full audit: [PROJECT_AUDIT.md](archive/PROJECT_AUDIT.md).
 
 **Honesty note.** Every command below was run during the audit on 2026-12-12 (commit `c164f92`) on Linux (with `python3` in place of `py`), and the "You should see" blocks are the real output from those runs. They have **not** been run on Windows yet. Python and `nir` behave the same way on both systems, so they should work, but if something differs, see Troubleshooting at the end.
 
@@ -37,7 +37,7 @@ Expand-Archive -Path "$HOME\Downloads\network-incident-recorder-audit.zip" -Dest
 
 The project's full path is now **`C:\Users\<your user name>\Documents\network-incident-recorder`** (in PowerShell you can write it as `$HOME\Documents\network-incident-recorder`).
 
-**Option B (being set up in parallel, not verified by this audit):** another thread is preparing a private GitHub copy of the project with Windows sync scripts and a double-click launcher, `START_PROJECT.bat` (it imports the demo data and opens the viewer). At audit time those files were not yet committed and are marked "not tested on Windows" by their author. When that thread tells you it is ready, follow its `SYNC_README.md` instead of the zip. Everything from step 3 onward works the same in either folder; just `cd` into the folder you used.
+**Option B (being set up in parallel, not verified by this audit):** another thread is preparing a private GitHub copy of the project with Windows sync scripts and a double-click launcher, `START_PROJECT.bat` (it imports the demo data and opens the viewer). At audit time those files were not yet committed and are marked "not tested on Windows" by their author. When that thread tells you it is ready, follow its `docs/archive/SYNC_README.md` instead of the zip. Everything from step 3 onward works the same in either folder; just `cd` into the folder you used.
 
 ## 3. Check Python
 
@@ -280,4 +280,4 @@ py -m unittest discover -s tests
 
 ## 9. What would be needed for a real GUI
 
-Today: CLI + read-only web page. A real GUI would need (estimates): a `start.ps1` double-click launcher (about 1 hour), a file upload and import form in the web page (1 to 2 days), and packaging as a Windows `.exe` (2 to 4 days). See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+Today: CLI + read-only web page. A real GUI would need (estimates): a `start.ps1` double-click launcher (about 1 hour), a file upload and import form in the web page (1 to 2 days), and packaging as a Windows `.exe` (2 to 4 days). See [DEVELOPMENT_ROADMAP.md](archive/DEVELOPMENT_ROADMAP.md).

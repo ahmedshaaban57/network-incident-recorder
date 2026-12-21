@@ -6,7 +6,7 @@
 # keys of this throwaway lab run are kept (tls-keylog.txt) so the capture can be decrypted.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-tls}"
+OUT="${1:-$HERE/out/tls}"
 mkdir -p "$OUT"
 rm -f "$OUT"/*
 exec unshare -mn sh "$HERE/tls_inner.sh" "$HERE" "$OUT"

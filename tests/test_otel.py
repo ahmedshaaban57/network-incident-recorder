@@ -1,6 +1,6 @@
 """OpenTelemetry traces (OTLP/JSON): Go SDK v1.48.0, contrib otelhttp + otelhttptrace v0.73.0.
 
-REA side (real REA 7.1.0 calls, evidence/rea-7.1.0/):
+REA side (real REA 7.1.0 calls, docs/evidence/rea-7.1.0/):
   28 capture_process_scenario ran lab/run_otel_capture.sh (exit 0) and recorded evidence/lab-otel/.
   29 inspect_go_binary read the lab client's embedded module list (go1.26.0, otel v1.48.0,
      otelhttp/otelhttptrace v0.73.0, proto/otlp v1.11.0).

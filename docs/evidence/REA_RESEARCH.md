@@ -1,8 +1,8 @@
 # REA research summary
 
-Only real REA calls are listed. Raw transcripts are in `evidence/rea-7.1.0/` (calls 00-18) and
-`evidence/rea-7.0.0/` (first exploration). Full write-ups: `docs/UPSTREAM_FINDINGS.md`.
-Non-REA research (versions, licenses, competitors): `RESEARCH.md`.
+Only real REA calls are listed. Raw transcripts are in `docs/evidence/rea-7.1.0/` (calls 00-18) and
+`docs/evidence/rea-7.0.0/` (first exploration). Full write-ups: `docs/UPSTREAM_FINDINGS.md`.
+Non-REA research (versions, licenses, competitors): `docs/evidence/RESEARCH.md`.
 
 ## Availability
 
@@ -32,4 +32,4 @@ Searches with no REA guidance: call 01 `"pcap DNS retransmission"`, call 17 `"ze
 ## Status in this session (2026-12-12 14:30Z)
 
 REA was not re-run in the backup session. The evidence above is from the overnight and Zeek
-sessions of 2026-12-12 and is unchanged. Next REA work: browser HAR (REMAINING_TASKS item 4).
+sessions of 2026-12-12 and is unchanged. Next REA work: browser HAR (docs/archive/REMAINING_TASKS.md item 4).

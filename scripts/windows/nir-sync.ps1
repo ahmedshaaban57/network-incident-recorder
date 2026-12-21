@@ -116,7 +116,7 @@ if ($behind -eq 0 -and $ahead -eq 0) {
 }
 if ($behind -eq 0) { Finish "LOCAL AHEAD by $ahead commit(s); nothing to download. Push them yourself when ready." 0 }
 if ($ahead -gt 0) {
-    Finish "DIVERGED: local has $ahead commit(s), cloud has $behind. Not merging automatically. See SYNC_README.md, 'If a sync reports a problem'. Nothing changed." 8
+    Finish "DIVERGED: local has $ahead commit(s), cloud has $behind. Not merging automatically. See docs/archive/SYNC_README.md, 'If a sync reports a problem'. Nothing changed." 8
 }
 
 # 9. Clean fast-forward only.

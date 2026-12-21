@@ -1,6 +1,6 @@
 """TLS handshake timing from pcaps: curl 8.5.0 (OpenSSL 3.0.13) over HTTPS, TLS 1.3 and 1.2.
 
-REA side (real REA 7.1.0 calls, evidence/rea-7.1.0/):
+REA side (real REA 7.1.0 calls, docs/evidence/rea-7.1.0/):
   24 capture_process_scenario ran lab/run_tls_capture.sh (exit 0) and recorded evidence/lab-tls/.
   25 inspect_packet_capture: REA's TShark view of every TLS record and SYN in tls.pcap (encrypted;
      REA has no key-log input, so it sees what an on-call engineer sees without keys).

@@ -4,7 +4,7 @@
 # network + mount namespace). Needs root, curl, iproute2 and mitmdump (MITMDUMP=/path/to/mitmdump).
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-har}"
+OUT="${1:-$HERE/out/har}"
 MITMDUMP="${MITMDUMP:-mitmdump}"
 mkdir -p "$OUT"
 rm -f "$OUT"/mitmproxy.har "$OUT"/curl-*.json

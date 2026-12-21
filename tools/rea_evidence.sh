@@ -1,11 +1,11 @@
 #!/usr/bin/env sh
 # Re-run every REA call behind docs/UPSTREAM_FINDINGS.md against the project-local, pinned
-# rea-agents (tools/rea/package.json) and save the raw MCP transcripts to evidence/rea-7.1.0/.
+# rea-agents (tools/rea/package.json) and save the raw MCP transcripts to docs/evidence/rea-7.1.0/.
 # Setup once:  (cd tools/rea && npm ci)   Needs: node 22+, tshark 4.x, capinfos, prlimit.
 set -e
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
-OUT="$ROOT/evidence/rea-7.1.0"
+OUT="$ROOT/docs/evidence/rea-7.1.0"
 PCAP="$ROOT/evidence/lab/capture.pcap"
 R="$ROOT/tools/rea/node_modules/.bin/rea mcp"
 mkdir -p "$OUT"

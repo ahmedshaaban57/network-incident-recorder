@@ -5,7 +5,7 @@
 # (cd tools/browser && npm ci), and CHROME=/path/to/chrome.
 set -e
 HERE="$(cd "$(dirname "$0")" && pwd)"
-OUT="${1:-$HERE/out-browser}"
+OUT="${1:-$HERE/out/browser}"
 mkdir -p "$OUT"
 rm -f "$OUT"/*
 exec unshare -mn sh "$HERE/browser_inner.sh" "$HERE" "$OUT" "${CHROME:-$(command -v google-chrome || command -v chromium)}"

@@ -36,7 +36,7 @@ if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
 }
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($logon, $netTrigger, $repeat) `
-    -Settings $settings -Principal $principal -Description 'Fast-forward-only sync of the nir project from GitHub (see SYNC_README.md)' | Out-Null
+    -Settings $settings -Principal $principal -Description 'Fast-forward-only sync of the nir project from GitHub (see docs/archive/SYNC_README.md)' | Out-Null
 
 Write-Host "Scheduled Task '$taskName' installed for $user."
 Write-Host "Disable: run scripts\windows\uninstall-sync-task.ps1, or Task Scheduler > nir-sync > Disable."

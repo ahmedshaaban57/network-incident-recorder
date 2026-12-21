@@ -1,7 +1,0 @@
-time=2026-12-12T01:54:04.028Z level=INFO source=main.go:106 msg="Starting blackbox_exporter" version="(version=0.30.0, branch=HEAD, revision=7e14eb2dbd65c994e7246622061ff61a33f942d2)"
-time=2026-12-12T01:54:04.028Z level=INFO source=main.go:107 msg="(go=go1.27.4, platform=linux/amd64, user=root@648c18f3c9ac, date=20261205-19:31:08, tags=unknown)"
-time=2026-12-12T01:54:04.028Z level=INFO source=config.go:144 msg="Configuration file change detected, reloading the configuration."
-time=2026-12-12T01:54:04.029Z level=INFO source=main.go:119 msg="Loaded config file"
-time=2026-12-12T01:54:04.029Z level=INFO source=tls_config.go:487 msg="Listening on" address=127.0.0.1:9115
-time=2026-12-12T01:54:04.029Z level=INFO source=tls_config.go:489 msg="TLS is disabled." http2=false address=127.0.0.1:9115
-time=2026-12-12T01:54:17.616Z level=INFO source=main.go:317 msg="Received an OS signal, exiting gracefully..." signal=terminated

@@ -4,7 +4,7 @@ Every finding says which tool produced the evidence. **REA** means a real call t
 server, `rea-agents` **7.1.0** (MIT, github.com/morluto/rea, npm `latest` on 2026-12-12). It is
 installed project-locally in `tools/rea/`, pinned exactly in `tools/rea/package.json` and
 `package-lock.json`, and called through `tools/rea_mcp.py`. The raw JSON-RPC transcripts are in
-`evidence/rea-7.1.0/`. **Non-REA** means the upstream program's own output or my reading of
+`docs/evidence/rea-7.1.0/`. **Non-REA** means the upstream program's own output or my reading of
 documentation.
 
 ## How REA was reached
@@ -15,7 +15,7 @@ empty). REA is a local stdio MCP server, so `tools/rea_mcp.py` launches
 repeats every call. `.mcp.json` registers the same server for a local Claude Code session
 opened in this folder.
 
-| # | REA tool | input | result file (`evidence/rea-7.1.0/`) |
+| # | REA tool | input | result file (`docs/evidence/rea-7.1.0/`) |
 |---|---|---|---|
 | 0 | `tools/list` | none | `00-tools-list.json`: server `rea` 7.1.0, 285 tools |
 | 1 | `search_guidance` (read-only) | `"pcap DNS retransmission"` | `01-search_guidance.json`: `no_matches` |
@@ -43,7 +43,7 @@ opened in this folder.
 | 23 | `inspect_packet_capture` (request lines) | same | `23-inspect_packet_capture-browser-request-ids.json` |
 
 The first exploration ran on `rea-agents` 7.0.0, installed outside the project
-(`evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
+(`docs/evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
 
 ## Artifacts studied
 
