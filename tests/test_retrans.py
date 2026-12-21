@@ -97,6 +97,15 @@ class SyntheticRows(unittest.TestCase):
         self.assertEqual(end["detail"], "frame 2 SYN-ACK; SYN-ACK retransmitted (frames 2, 9); "
                                         "measured from the first SYN-ACK")
 
+    def test_retransmission_after_the_response_is_named(self):
+        # hard-test gap L1: on a server-side capture the client lost the response and the server
+        # resent it after the last response frame
+        rows = self._rows() + [_row(7, 1.9, src="80", dst="40000", length=100,
+                                    **{"tcp.analysis.retransmission": "1"})]
+        end = _find(self._convert(rows), "transfer", "end")
+        self.assertIn("1 segment(s) retransmitted after this frame (frame 7)", end["detail"])
+        self.assertIn("received the response later", end["detail"])
+
     def test_no_flags_gives_the_plain_details(self):
         ev = self._convert(self._rows())
         self.assertEqual([e["detail"] for e in ev if e["phase"] in ("tcp", "app", "transfer")],

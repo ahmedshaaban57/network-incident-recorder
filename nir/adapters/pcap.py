@@ -367,6 +367,17 @@ def _retrans_note(st: dict, after: int, upto: int) -> str:
             f"{'s' if len(frames) > 1 else ''} {', '.join(map(str, frames))}); duration not adjusted")
 
 
+def _late_retrans_note(st: dict, resp_n: int, limit: int) -> str:
+    """Retransmissions after the last response frame (seen on a server-side capture when the client
+    lost the response): the client got the data later than this frame shows (hard-test gap L1)."""
+    frames = [n for n in st["retr"] if resp_n < n <= limit]
+    if not frames:
+        return ""
+    return (f"; {len(frames)} segment(s) retransmitted after this frame (frame{'s' if len(frames) > 1 else ''} "
+            f"{', '.join(map(str, frames))}): the other side may have received the response later than "
+            "this capture shows")
+
+
 def _gap(st: dict, lo, hi) -> dict:
     """`gap` attribute when TShark saw a missing segment inside frames lo..hi of this stream."""
     if lo is None or hi is None:
@@ -407,7 +418,7 @@ def _tls_events(ev, by_frame, st: dict, sid, common: dict) -> list:
         who = "client" if any(n == end and side == "c" for n, side, _ in st["tls_recs"]) else "server"
         out.append(ev(by_frame[end]["frame.time_epoch"], "tls", "end", f"tcp{sid}:tls-done",
                       f"frame {end} {who} Finished completes the {ver} handshake "
-                      f"(ServerHello frame {st['tls_sh']})", **gap, **common))
+                      f"(ServerHello frame {st['tls_sh']})" + _retrans_note(st, ch, end), **gap, **common))
     return out
 
 
@@ -747,7 +758,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     events.append(ev(resp["frame.time_epoch"], "transfer", "end",
                                      f"tcp{sid}:{reqn}:resp", f"frame {resp_n} completes HTTP "
                                      f"{resp.get('http.response.code', '')} response"
-                                     + (_retrans_note(st, first, resp_n) if first is not None else ""),
+                                     + (_retrans_note(st, first, resp_n) if first is not None else "")
+                                     + _late_retrans_note(st, resp_n, limit),
                                      **_gap(st, first, resp_n or limit), **common))
         block_end[conn] = len(events)
         if host and st["syn"] is not None:
