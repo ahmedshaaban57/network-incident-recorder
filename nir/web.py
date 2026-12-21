@@ -199,6 +199,8 @@ def _analysis_html(a, qs: str) -> str:
             ph = t.phases[p]
             cls = "slow" if txt.endswith("*") else ("unknown" if txt in ("unknown", "ambiguous") or ph.failure else "")
             tip = ph.failure or ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
+            if ph.hint:
+                tip += f" | How to get this next time: {ph.hint}"
             cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(txt)}</td>")
         h.append(f"<tr><td>{esc(t.request_id)}</td>{''.join(cells)}"
                  f"<td>{esc(PHASE_LABEL[t.delay_phase]) if t.delay_phase else '<span class=muted>none observed</span>'}</td></tr>")
@@ -223,7 +225,13 @@ def _analysis_html(a, qs: str) -> str:
         h.append(f"<li><b>Not joined</b>: <code>{esc(u.evidence.source)}</code> {esc(u.evidence.phase)} "
                  f"{esc(u.evidence.edge)} at {esc(u.evidence.ts)}: {esc(u.reason)}"
                  f"{' (' + esc(lookup_failed(u.evidence.failure)) + ')' if u.evidence.failure else ''}. Candidates (hint only): "
-                 f"{esc(', '.join(u.candidates) or 'none')}</li>")
+                 f"{esc(', '.join(u.candidates) or 'none')}. <span class='muted'>How to join it next time: "
+                 f"{esc(u.hint)}</span></li>")
+    for t in a.requests:
+        for ph in t.phases.values():
+            if ph.status in ("unknown", "ambiguous") and ph.hint:
+                h.append(f"<li><b>{esc(t.request_id)} {esc(PHASE_LABEL[ph.phase])} is {esc(ph.status)}</b>: "
+                         f"{esc(ph.reason)}. <span class='muted'>How to get this next time: {esc(ph.hint)}</span></li>")
     for d in a.duplicates:
         h.append(f"<li>Duplicate ignored: <code>{esc(d['source'])}</code> repeats <code>{esc(d['kept'])}</code>"
                  f"{' — ' + esc(d['detail']) if d.get('detail') else ''}</li>")

@@ -54,6 +54,8 @@ def render_text(a: Analysis) -> str:
                 continue
             if ph.status in ("unknown", "ambiguous", "not performed"):
                 out.append(f"  {p}: {ph.status} - {ph.reason}")
+                if ph.hint:
+                    out.append(f"    how to get this next time: {ph.hint}")
             if ph.failure:
                 out.append(f"  {p}: {ph.failure}")
             if ph.disagreement:
@@ -74,6 +76,7 @@ def render_text(a: Analysis) -> str:
         out.append(f"  {e.ts} {e.phase} {e.edge} host={e.host} {e.source}"
                    + (f" ({lookup_failed(e.failure)})" if e.failure else ""))
         out.append(f"    reason: {u.reason}")
+        out.append(f"    how to join it next time: {u.hint}")
         out.append(f"    candidates (hint only, not joined): {', '.join(u.candidates) or 'none'}")
     out += ["", "== Data quality =="]
     out.append(f"  duplicates ignored: {len(a.duplicates)}")
@@ -138,11 +141,12 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
         e = u.evidence
         md.append(f"- `{e.source}` ({e.phase} {e.edge} at {e.ts}, host {e.host}) was **not joined**: "
                   f"{u.reason}" + (f" ({lookup_failed(e.failure)})" if e.failure else "") + ". Candidates by time proximity only: "
-                  f"{', '.join(u.candidates) or 'none'}.")
+                  f"{', '.join(u.candidates) or 'none'}. *How to join it next time:* {u.hint}")
     for t in a.requests:
         for ph in t.phases.values():
             if ph.status in ("unknown", "ambiguous"):
-                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}.")
+                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}."
+                          + (f" *How to get this next time:* {ph.hint}" if ph.hint else ""))
             if ph.disagreement:
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: {ph.disagreement}.")
             if ph.failure:
@@ -195,6 +199,7 @@ def render_json(a: Analysis) -> str:
                            "reason": ph.reason, "observer": ph.observer,
                            "inferred": ph.inferred, "disagreement": ph.disagreement,
                            **({"failure": ph.failure} if ph.failure else {}),
+                           **({"hint": ph.hint} if ph.hint else {}),
                            "others": [{"observer": o.observer, "status": o.status,
                                        "duration_ms": o.duration_ms} for o in ph.others],
                            "start": ph.start.source if ph.start else None,

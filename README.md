@@ -89,6 +89,9 @@ Run commands from the folder you imported from, so the stored `file:line` refere
 * **A failed DNS lookup is not a healthy one.** An answer with SERVFAIL, NXDOMAIN or another
   error code keeps its measured time but is shown as `FAIL`, and the finding says
   "lookup failed: SERVFAIL after N ms".
+* **Every gap says how to close it.** Each `unknown`, `ambiguous` or `not recorded` result (and
+  each event that could not be joined) comes with one plain sentence on what to record next time,
+  for example "record with SSLKEYLOGFILE and pass `--tls-keylog`" for HTTPS without keys.
 * **No guessing on joins.** Records join exactly on `request_id`, or on a connection bound to
   one request. A DNS lookup seen only on the wire is joined by name and order **only** when
   that is unambiguous, and it is marked `~` (inferred). Everything else is listed under

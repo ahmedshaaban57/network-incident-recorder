@@ -55,6 +55,7 @@ import os
 import shutil
 import subprocess
 
+from ..hints import HTTPS_NO_KEYS, QUIC_MARK
 from ..schema import lookup_failed
 from .common import iso_from_epoch
 
@@ -306,7 +307,7 @@ def _quic_events(ev, by_frame, q: dict, cap: str) -> list:
     num = q["num"]
     q["conn"] = conn = f"{cap}:quic{num}"
     host = q["host"]
-    note = (f"HTTP/3 on QUIC connection {num} is encrypted: the requests on this connection cannot "
+    note = (f"{QUIC_MARK} {num} is encrypted: the requests on this connection cannot "
             "be told apart and app/transfer are not measured, because requests, responses and "
             "session tickets all travel in encrypted 1-RTT packets (finding Q2); the connection "
             "is named by position" + (f"; server name {host} from the ClientHello SNI" if host else ""))
@@ -480,7 +481,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             if st["tls_ch"] is None:
                 continue
             host = st["sni"]
-            note = (f"HTTPS on TCP stream {sid} is not decrypted (no TLS key log): the requests on this "
+            note = (f"HTTPS on TCP stream {sid} is {HTTPS_NO_KEYS}: the requests on this "
                     "connection cannot be told apart and app/transfer are not measured, because "
                     "encrypted session tickets look like response data (finding L1); the stream is "
                     "named by position" + (f"; server name {host} from the ClientHello SNI" if host else ""))
