@@ -20,7 +20,7 @@ Updated: 2026-12-12 ~14:45Z (backup/handoff session).
 | Cloud project folder `/mnt/project-files/network-incident-recorder/` with full git history | yes |
 | Private GitHub repo `ahmedshaaban57/network-incident-recorder` | yes, since 2026-12-13: `master` and `cloud-dev` |
 | Branches | `master` (checkpoints), `cloud-dev` (ongoing work) |
-| Laptop clone | yes, 2026-12-13: `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (branch `cloud-dev`, `origin` = the GitHub repo) |
+| Laptop clone | yes, 2026-12-13: `C:\Users\YOU\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (branch `cloud-dev`, `origin` = the GitHub repo) |
 
 ## Windows sync kit
 

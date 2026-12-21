@@ -9,7 +9,7 @@ Auditor: Claude (Opus 5.5), working in a separate audit thread.
 > **إزاي تقرا الملف ده.** كل جزء مكتوب بالإنجليزي الأول، وبعده نفس الكلام بالعامية المصرية. الكلمات التقنية سايبها بالإنجليزي وبشرح معناها بالعربي. كل رقم هنا جاي من أمر أنا شغّلته بنفسي في المراجعة دي، أو من ملف في المشروع اسمه مكتوب جنبه. مفيش حاجة متخمّنة إلا لو مكتوب جنبها "تقدير".
 
 Related documents (all in the project root):
-[BEGINNER_GUIDE_EN.md](BEGINNER_GUIDE_EN.md) · [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md) · [REA_ANALYSIS_REPORT.md](REA_ANALYSIS_REPORT.md) · [COMPETITOR_COMPARISON.md](COMPETITOR_COMPARISON.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)
+[BEGINNER_GUIDE_EN.md](BEGINNER_GUIDE_EN.md) · [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md) · [REA_ANALYSIS_REPORT.md](../evidence/REA_ANALYSIS_REPORT.md) · [COMPETITOR_COMPARISON.md](COMPETITOR_COMPARISON.md) · [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md)
 
 **Concurrent work note.** Another thread added a Zeek 9.0.2 importer while this audit was running. It was committed (`db90022`, `c164f92`) before the audit finished, so it **is included** here and I re-ran everything on it. A separate backup thread is committing and pushing the repository in parallel. This audit changed no code; it only adds the six documents.
 
@@ -251,7 +251,7 @@ Each feature below lists: purpose, how it works internally, files, inputs/output
 
 **3.7 Capture lab** (`lab/`): scripts that create an isolated Linux network namespace with a deliberately slow DNS server (`lab/dns_server.py`: 800 ms delay, drops the first query for `drop-first.*`) and a slow HTTP server (`lab/http_server.py`: 1500 ms app delay, a ~40 ms body stall), then run curl, k6, blackbox_exporter and mitmproxy against them while tcpdump records. This produced the "real" evidence in `evidence/`. Needs Linux and root; not re-run in this audit.
 
-**3.8 REA tooling** (`tools/rea_mcp.py`, 90 lines; `tools/rea_evidence.sh`; `.mcp.json`): a minimal MCP client that launches the REA server and saves raw JSON-RPC transcripts. Details in [REA_ANALYSIS_REPORT.md](REA_ANALYSIS_REPORT.md).
+**3.8 REA tooling** (`tools/rea_mcp.py`, 90 lines; `tools/rea_evidence.sh`; `.mcp.json`): a minimal MCP client that launches the REA server and saves raw JSON-RPC transcripts. Details in [REA_ANALYSIS_REPORT.md](../evidence/REA_ANALYSIS_REPORT.md).
 
 **3.9 Upstream comparison** (`tools/compare_upstream.py`, 190 lines): builds `examples/upstream-comparison.md`, the side-by-side table of curl, k6, blackbox_exporter, TShark and nir on the same scenario.
 
@@ -279,7 +279,7 @@ Each feature below lists: purpose, how it works internally, files, inputs/output
 
 **3.7 المعمل (lab)**: scripts بتعمل شبكة معزولة على Linux فيها سيرفر DNS بطيء بقصد (800 ms، وبيرمي أول query) وسيرفر HTTP بطيء (1500 ms)، وتشغّل curl و k6 و blackbox_exporter و mitmproxy عليهم وtcpdump بيسجل. ده اللي طلّع الأدلة "الحقيقية" في `evidence/`. محتاج Linux وصلاحيات root، وما اتشغّلش تاني في المراجعة.
 
-**3.8 أدوات REA** و **3.9 جدول المقارنة**: شرحهم في [REA_ANALYSIS_REPORT.md](REA_ANALYSIS_REPORT.md) و [COMPETITOR_COMPARISON.md](COMPETITOR_COMPARISON.md).
+**3.8 أدوات REA** و **3.9 جدول المقارنة**: شرحهم في [REA_ANALYSIS_REPORT.md](../evidence/REA_ANALYSIS_REPORT.md) و [COMPETITOR_COMPARISON.md](COMPETITOR_COMPARISON.md).
 
 ---
 
@@ -362,7 +362,7 @@ flowchart LR
 
 ### English
 
-The full report with the evidence table is in [REA_ANALYSIS_REPORT.md](REA_ANALYSIS_REPORT.md). Short, honest version:
+The full report with the evidence table is in [REA_ANALYSIS_REPORT.md](../evidence/REA_ANALYSIS_REPORT.md). Short, honest version:
 
 - **Installed?** Yes. `rea-agents` **7.1.0** (MIT, `github.com/morluto/rea`) is pinned in `tools/rea/package.json` and `package-lock.json`. The installed files (`node_modules`) are not stored in the project folder; `(cd tools/rea && npm ci)` installs them. During this audit I ran `npm ci` in a scratch copy and it installed 7.1.0 successfully.
 - **Connected to the Claude session?** **No, not as a connector.** Neither the build sessions nor this audit session had REA tools inside Claude itself (I checked tool search in this audit; nothing). REA was reached through a small custom MCP client, `tools/rea_mcp.py`, that starts the REA server as a local process and talks to it over stdin/stdout.
@@ -375,7 +375,7 @@ The full report with the evidence table is in [REA_ANALYSIS_REPORT.md](REA_ANALY
 
 ### العربي (مصري)
 
-التقرير الكامل في [REA_ANALYSIS_REPORT.md](REA_ANALYSIS_REPORT.md). النسخة المختصرة والصريحة:
+التقرير الكامل في [REA_ANALYSIS_REPORT.md](../evidence/REA_ANALYSIS_REPORT.md). النسخة المختصرة والصريحة:
 
 - **REA اتسطّب؟** آه. `rea-agents` نسخة **7.1.0** (رخصتها MIT) متثبتة بالظبط في `tools/rea/package.json`. ملفات التثبيت نفسها (`node_modules`) مش محفوظة في فولدر المشروع؛ بتتسطب بالأمر `npm ci` جوه `tools/rea`. في المراجعة دي شغلت `npm ci` في نسخة تجريبية واتسطب 7.1.0 بنجاح.
 - **REA كان متوصّل بـ Claude؟** **لأ، مش كـ connector.** لا الجلسات اللي بنت المشروع ولا جلسة المراجعة دي كان فيها أدوات REA جوه Claude نفسه (دوّرت ومالقيتش). اتوصلنا لـ REA عن طريق برنامج صغير اسمه `tools/rea_mcp.py` (MCP client)، بيشغّل سيرفر REA على الجهاز ويكلمه.
@@ -408,7 +408,6 @@ Honest summary: `nir` is better at one narrow job (reconciling several sources f
 
 Step-by-step instructions with expected output: [BEGINNER_GUIDE_EN.md](BEGINNER_GUIDE_EN.md).
 
-**What I could see on your Windows PC** (folder names only; I could not open them or run commands there): `AppData\Local\Programs\Python` exists (Python is probably installed; version unknown), `C:\Program Files\Wireshark` exists (TShark usually comes with it), plus `Npcap`, `Git`, `nodejs`, `WSL`, and `Suricata`. No copy of this project is on your PC yet.
 
 **Shortest way to start (PowerShell):**
 ```powershell
@@ -427,7 +426,6 @@ There is **no committed one-click launcher or `.exe`**. A parallel backup thread
 
 الخطوات بالتفصيل مع اللي المفروض تشوفه بعد كل أمر في [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md).
 
-**اللي قدرت أشوفه على جهازك الويندوز** (أسماء الفولدرات بس؛ ما قدرتش أفتحها ولا أشغّل أوامر): فيه `AppData\Local\Programs\Python` (يعني غالباً Python متسطّب، بس مش عارف النسخة)، وفيه `C:\Program Files\Wireshark` (وغالباً TShark جواه)، وكمان `Npcap` و`Git` و`nodejs` و`WSL` و`Suricata`. المشروع لسه مش متنزّل على جهازك.
 
 **أقصر طريقة تشغّله (PowerShell):** الأوامر اللي فوق. وبعدين افتح `http://127.0.0.1:8765/` في المتصفح. وتقفله بـ `Ctrl+C`.
 

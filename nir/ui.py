@@ -1,0 +1,216 @@
+"""Building blocks of the viewer's simple view: icons, stat tiles, the request chart and the
+step-by-step journey. Everything returns HTML text built from a timeline.Analysis; nir/web.py puts
+the pieces on a page. Colours and behaviour live in nir/static/app.css and app.js.
+"""
+from __future__ import annotations
+
+import html
+
+from . import gui
+from .schema import COMPOSITES, PHASES
+from .timeline import PHASE_LABEL
+
+MAX_CHART = 60   # requests drawn in the simple view (the slowest ones); the details view has all
+
+_ICON = {   # 24x24 line icons, drawn for this project
+    "dns": '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5M8 10.5h5M10.5 8v5"/>',
+    "tcp": '<path d="M9 7H7a5 5 0 000 10h2M15 7h2a5 5 0 010 10h-2M8.5 12h7"/>',
+    "tls": '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 017 0v2.5M12 14v2.5"/>',
+    "app": '<rect x="4" y="4.5" width="16" height="6.5" rx="2"/><rect x="4" y="13" width="16" height="6.5" rx="2"/>'
+           '<path d="M7.5 7.8h.01M7.5 16.3h.01M11 7.8h5.5M11 16.3h5.5"/>',
+    "transfer": '<path d="M12 4v11M7.5 10.8L12 15.3l4.5-4.5M5 19.5h14"/>',
+    "combo": '<circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/>',
+    "upload": '<path d="M12 16V5M7.5 9.2L12 4.7l4.5 4.5M4.5 15.5v2a2.5 2.5 0 002.5 2.5h10a2.5 2.5 0 002.5-2.5v-2"/>',
+    "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "slow": '<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M9.5 3h5"/>',
+    "unknown": '<path d="M9 9.2a3 3 0 115 2.2c-1 .9-2 1.4-2 2.8M12 17.8h.01"/>',
+    "skip": '<path d="M6 6.5l6 5.5-6 5.5zM13 6.5l6 5.5-6 5.5z"/>',
+    "fail": '<path d="M12 4l9 15.5H3zM12 10v4M12 16.8h.01"/>',
+    "theme": '<path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 0010.5 10.5z"/>',
+    "file": '<path d="M7 3.5h7l4 4V20a.5.5 0 01-.5.5h-10A.5.5 0 017 20zM14 3.5v4h4"/>',
+}
+
+
+def icon(name: str) -> str:
+    return (f'<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+            f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_ICON[name]}</svg>')
+
+
+# Five arcs, one per step of a request, like the ridges of a fingerprint. Not tied to the name.
+LOGO = ('<svg class="logo" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke-width="3.6" stroke-linecap="round">'
+        '<path class="s-transfer" d="M5 31V24a19 19 0 0138 0v5"/><path class="s-app" d="M11.5 37V24a12.5 12.5 0 0125 0v11"/>'
+        '<path class="s-tls" d="M18 41V24a6 6 0 0112 0v15"/><path class="s-dns" d="M24 25v18"/>'
+        '<path class="s-tcp" d="M43 36v1.5"/></svg>')
+
+
+def esc(x) -> str:
+    return html.escape("" if x is None else str(x))
+
+
+def css(phase: str) -> str:
+    """CSS class suffix of a phase; the two composites share one colour."""
+    return phase if phase in PHASES else "combo"
+
+
+steps = gui.steps
+
+
+STATE = {   # state -> (icon, short words)
+    "failed": ("fail", "Failed"), "slow": ("slow", "Slow"), "ok": ("check", "Fine"),
+    "unknown": ("unknown", "Unknown"), "ambiguous": ("unknown", "Unclear"),
+    "skipped": ("skip", "Not needed"), "none": ("unknown", "Not recorded"),
+}
+
+
+def state(ph) -> str:
+    if ph.failure:
+        return "failed"
+    if ph.status == "observed":
+        return "slow" if ph.slow else "ok"
+    return {"not performed": "skipped", "not recorded": "none"}.get(ph.status, ph.status)
+
+
+def _src(e) -> str:
+    """Short citation: the file's own name and line, the packet if there is one, the full path on hover."""
+    return f"<code title='{esc(e.ref)}'>{esc(e.ref.replace(chr(92), '/').rsplit('/', 1)[-1])}</code> {esc(e.detail or '')}"
+
+
+def _plain(p: str) -> tuple:
+    return gui.PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))
+
+
+def hero(a, ans: dict) -> str:
+    slow = any(ph.slow for t in a.requests for _, ph in steps(t))
+    failed = any(ph.failure for t in a.requests for ph in t.phases.values())
+    kind = "none" if ans["phase"] is None else ("slow" if slow else ("failed" if failed else "ok"))
+    big = ""
+    if ans["ms"] is not None:
+        label = "slowest step" if slow else "longest step"
+        big = f"<div class='big'><b>{esc(gui._ms(ans['ms']))}</b><span>{label}</span></div>"
+    mark = icon(css(ans["phase"])) if ans["phase"] else icon("unknown")
+    lines = "".join(f"<p>{esc(line)}</p>" for line in ans["lines"])
+    return (f"<section class='hero {kind} p-{css(ans['phase']) if ans['phase'] else 'none'}'>"
+            f"<div class='badge'>{mark}</div><div class='say'><h2 class='kicker'>Answer</h2>"
+            f"<p class='answer'>{esc(ans['headline'])}</p>{lines}</div>{big}</section>")
+
+
+def tiles(a) -> str:
+    slow = sum(1 for t in a.requests if any(ph.slow for _, ph in steps(t)))
+    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous"))
+    failed = sum(1 for t in a.requests for ph in t.phases.values() if ph.failure)
+    cells = [("Requests checked", len(a.requests), "", "file"),
+             ("Requests with a slow step", slow, "slow" if slow else "ok", "slow" if slow else "check"),
+             ("Failed steps", failed, "failed" if failed else "ok", "fail" if failed else "check"),
+             ("Steps the evidence cannot show", unknown, "unknown" if unknown else "ok",
+              "unknown" if unknown else "check")]
+    return ("<div class='tiles'>" + "".join(
+        f"<div class='tile {k}'><span class='ti'>{icon(ic)}</span><b>{v:,}</b><span>{esc(lab)}</span></div>"
+        for lab, v, k, ic in cells) + "</div>")
+
+
+def _nice_ticks(top_ms: float) -> list:
+    step = 1.0
+    while top_ms / step > 5:
+        for m in (2, 2.5, 2):
+            step *= m
+            if top_ms / step <= 5:
+                break
+    n = int(top_ms / step)
+    return [i * step for i in range(n + 1)]
+
+
+def legend(a) -> str:
+    used = {css(p) for t in a.requests for p, ph in steps(t) if ph.status == "observed"}
+    names = [(p, _plain(p)[0]) for p in PHASES] + [("combo", "Two steps measured together")]
+    return ("<p class='legend'>" + "".join(f"<span><i class='sw b-{k}'></i>{esc(n)}</span>"
+                                            for k, n in names if k in used) + "</p>")
+
+
+def explorer(a, answer_request: str | None) -> str:
+    """The request chart (one bar per request, slowest first) and the journey of the chosen one."""
+    rows = []
+    for order, t in enumerate(a.requests):
+        obs = [(p, ph) for p, ph in steps(t) if ph.status == "observed"]
+        t0 = min((ph.start.ts_us for _, ph in obs), default=0)
+        span = (max(ph.end.ts_us for _, ph in obs) - t0) / 1000 if obs else 0.0
+        rows.append((sum(ph.duration_ms for _, ph in obs), order, t, obs, t0, span))
+    rows.sort(key=lambda r: (-r[0], r[1]))
+    total_rows, rows = len(rows), rows[:MAX_CHART]
+    top = max((r[5] for r in rows), default=0) or 1.0
+    ticks = _nice_ticks(top)
+    chosen = next((i for i, r in enumerate(rows) if r[2].request_id == answer_request), 0)
+    h = ["<section class='explore'><h2>Slowest connections</h2>"
+         "<p class='muted'>Each bar is one request, from its first measured moment to its last. "
+         "Click a request to see its journey.</p>"]
+    slow_in = [p for p in list(PHASES) + list(COMPOSITES) if any(dict(steps(r[2])).get(p) and
+               dict(steps(r[2]))[p].slow for r in rows)]
+    if len(rows) > 1:
+        h.append("<div class='filters'><input type='search' id='q' placeholder='Search request or server' "
+                 "aria-label='Search request or server'>"
+                 "<div class='chips' role='group' aria-label='Show requests that were slow in'>"
+                 "<button type='button' class='chip on' data-slow=''>All</button>" + "".join(
+                     f"<button type='button' class='chip' data-slow='{esc(p)}'><i class='sw b-{css(p)}'></i>"
+                     f"Slow: {esc(_plain(p)[0].lower())}</button>" for p in slow_in) + "</div>"
+                 "<label class='sort'>Order <select id='sort'><option value='slow'>Slowest first</option>"
+                 "<option value='time'>As they happened</option></select></label></div>")
+    h.append(legend(a))
+    h.append("<div class='chart'><div class='axis' aria-hidden='true'><span></span><div class='plot'>" + "".join(
+        f"<span class='tick' style='left:{x / top * 100:.2f}%'>{x:,.0f}{' ms' if x == 0 else ''}</span>" for x in ticks)
+        + "</div><span></span></div><div id='rows'>")
+    for i, (total, order, t, obs, t0, span) in enumerate(rows):
+        host = gui._host(t, max(obs, key=lambda o: o[1].duration_ms)[0] if obs else "app") or "-"
+        bars = "".join(
+            f"<i class='bar b-{css(p)}' style='left:{(ph.start.ts_us - t0) / 1000 / top * 100:.3f}%;"
+            f"width:{ph.duration_ms / top * 100:.3f}%' data-tip='{esc(gui._ms(ph.duration_ms))}' "
+            f"data-tip2='{esc(_plain(p)[0])}{' (slow)' if ph.slow else ''}'></i>" for p, ph in obs)
+        text = "nothing could be timed" if not obs else gui._ms(total)
+        slows = " ".join(p for p, ph in steps(t) if ph.slow)
+        h.append(f"<button type='button' class='row{' on' if i == chosen else ''}' data-i='{i}' data-order='{order}' "
+                 f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc((t.request_id + ' ' + host).lower())}' "
+                 f"aria-pressed='{'true' if i == chosen else 'false'}'>"
+                 f"<span class='who'><b>{esc(t.request_id)}</b><small>{esc(host)}</small></span>"
+                 f"<span class='plot'>{bars}</span><span class='sum'>{esc(text)}</span></button>")
+    h.append("</div><p id='nomatch' class='muted' hidden>No request matches this filter.</p></div>")
+    if total_rows > len(rows):
+        h.append(f"<p class='muted'>Showing the {len(rows)} slowest of {total_rows:,} requests. "
+                 "\"More details\" lists all of them.</p>")
+    for i, r in enumerate(rows):
+        h.append(journey(r[2], i, i == chosen))
+    h.append("</section>")
+    return "".join(h)
+
+
+def journey(t, i: int, shown: bool) -> str:
+    """The steps of one request in order; clicking a step explains it and cites its evidence."""
+    items = steps(t)
+    pick = next((k for k, (p, _) in enumerate(items) if p == t.delay_phase), None)
+    if pick is None:
+        pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
+    h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>The journey of "
+         f"<span class='rid'>{esc(t.request_id)}</span></h3><div class='steps' role='tablist'>"]
+    for k, (p, ph) in enumerate(items):
+        st = state(ph)
+        ic, words = STATE[st]
+        val = esc(gui._ms(ph.duration_ms)) if ph.status == "observed" else "&ndash;"
+        h.append(f"<button type='button' role='tab' id='t{i}-{k}' aria-controls='s{i}-{k}' "
+                 f"aria-selected='{'true' if k == pick else 'false'}' class='step {st} p-{css(p)}'>"
+                 f"<span class='dot'>{icon(css(p))}</span><b>{esc(_plain(p)[0])}</b><span class='val'>{val}</span>"
+                 f"<span class='state'>{icon(ic)}{words}</span></button>")
+    h.append("</div>")
+    for k, (p, ph) in enumerate(items):
+        h.append(f"<div class='why p-{css(p)}' role='tabpanel' id='s{i}-{k}' aria-labelledby='t{i}-{k}' "
+                 f"{'' if k == pick else 'hidden'}><p>{esc(_plain(p)[1])}</p>")
+        if ph.status == "observed":
+            h.append(f"<p><b>{esc(gui._ms(ph.duration_ms))}</b>, and the limit for this step is "
+                     f"{esc(gui._ms(ph.threshold_ms))}.{' ' + esc(ph.failure) + '.' if ph.failure else ''}</p>"
+                     f"<p class='src'>Where the number came from: {_src(ph.start)} to {_src(ph.end)}</p>")
+            if ph.inferred:
+                h.append("<p class='muted'>Joined to this request by name and order, not by an ID (marked ~).</p>")
+        elif ph.reason:
+            h.append(f"<p>{esc(ph.reason)}.</p>")
+        if ph.hint:
+            h.append(f"<p class='tip'><b>To get this number next time:</b> {esc(ph.hint)}</p>")
+        h.append("</div>")
+    h.append(f"<details class='finding'><summary>Where the delay started, in full</summary>"
+             f"<p>{esc(t.finding)}</p></details></div>")
+    return "".join(h)

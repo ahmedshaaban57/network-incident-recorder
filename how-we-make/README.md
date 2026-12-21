@@ -1,0 +1,14 @@
+# How we made Stallmark · إزاي عملنا Stallmark
+
+Read them in order. No networking knowledge is needed.
+
+| | العربي المصري | English |
+|---|---|---|
+| 1 | [كل المفاهيم من الصفر](01-concepts.ar.md) | [Every concept, from zero](01-concepts.en.md) |
+| 2 | [التكنولوجيز والأدوات](02-technologies.ar.md) | [Technologies and tools](02-technologies.en.md) |
+| 3 | [REA: استخدمناه في إيه وإزاي](03-rea.ar.md) | [REA: what for, and how](03-rea.en.md) |
+| 4 | [القصة خطوة خطوة](04-story.ar.md) | [The story, step by step](04-story.en.md) |
+| 5 | [الكود شغال إزاي من جوه](05-how-the-code-works.ar.md) | [How the code works inside](05-how-the-code-works.en.md) |
+| 6 | [أسئلة المناقشة وإجاباتها](06-questions.ar.md) | [Discussion questions and answers](06-questions.en.md) |
+
+Just want to run it? See [how-to-use](../how-to-use/README.md).

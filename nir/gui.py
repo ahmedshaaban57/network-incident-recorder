@@ -3,7 +3,8 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from .schema import PHASES
+from .brand import NAME
+from .schema import COMPOSITES, PHASES
 from .timeline import PHASE_LABEL
 
 # What each phase means, for someone who has never read a packet capture.
@@ -26,7 +27,7 @@ PLAIN = {
 }
 
 MARKS = [
-    ("unknown", "The evidence does not contain both moments needed for this number. NIR never estimates it; the "
+    ("unknown", "The evidence does not contain both moments needed for this number. " + NAME + " never estimates it; the "
                 "details say what to record next time."),
     ("ambiguous", "The evidence contradicts itself (for example packets missing from the capture), so no number "
                   "is given."),
@@ -48,35 +49,47 @@ def _host(t, phase: str) -> str | None:
 
 
 def _ms(x: float) -> str:
+    if x < 0.05:
+        return "under 0.1 ms"
     return f"{x:.1f} ms" if x < 10 else f"{x:,.0f} ms"
+
+
+def steps(t) -> list:
+    """(name, PhaseResult) in the order a request happens. A composite that a tool measured as one
+    (for example dns+tcp) stands in for its parts when none of them was measured alone."""
+    usable = {n: c for n, c in t.composites.items()
+              if c.status == "observed" and not any(t.phases[p].status == "observed" for p in COMPOSITES[n])}
+    out, done = [], set()
+    for p in PHASES:
+        name = next((n for n in usable if p in COMPOSITES[n]), None)
+        if name is None:
+            out.append((p, t.phases[p]))
+        elif name not in done:
+            done.add(name)
+            out.append((name, usable[name]))
+    return out
 
 
 def _candidates(a):
     """(duration_ms, slow, request, phase) for every measured phase and usable composite."""
     out = []
     for t in a.requests:
-        for p in PHASES:
-            ph = t.phases[p]
-            if ph.status == "observed" and ph.duration_ms is not None:
-                out.append((ph.duration_ms, ph.slow, t, p))
-        for name, c in t.composites.items():
-            if c.status == "observed" and c.duration_ms is not None and not any(
-                    t.phases[p].status == "observed" for p in name.split("+") if p in t.phases):
-                out.append((c.duration_ms, c.slow, t, name))
+        out += [(ph.duration_ms, ph.slow, t, p) for p, ph in steps(t)
+                if ph.status == "observed" and ph.duration_ms is not None]
     return out
 
 
 def simple_answer(a) -> dict:
     """{"headline": one sentence, "lines": supporting sentences, "phase", "host", "ms", "request"}."""
     cands = _candidates(a)
-    unknown = sum(1 for t in a.requests for p in PHASES if t.phases[p].status in ("unknown", "ambiguous"))
+    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous"))
     failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure]
     lines = []
     if not a.requests:
         return {"headline": "No requests found for this branch and service yet. Add a file above.",
                 "lines": [], "phase": None, "host": None, "ms": None, "request": None}
     if not cands:
-        head = (f"NIR found {len(a.requests)} request(s) but none of their steps could be timed from this "
+        head = (f"{NAME} found {len(a.requests)} request{'s' if len(a.requests) != 1 else ''}, but none of their steps could be timed from this "
                 "evidence. Open \"More details\" to see what is missing.")
         return {"headline": head, "lines": [], "phase": None, "host": None, "ms": None, "request": None}
     slow = [c for c in cands if c[1]]
@@ -101,16 +114,18 @@ def simple_answer(a) -> dict:
         t2, p2 = failed[0]
         lines.append(f"Error: {PHASE_LABEL[p2]} of request {t2.request_id} {t2.phases[p2].failure}.")
     if unknown:
-        lines.append(f"{unknown} step(s) could not be timed from this evidence and are shown as unknown; a delay "
+        lines.append(f"{unknown} {'step' if unknown == 1 else 'steps'} could not be timed from this evidence; a delay "
                      "there cannot be ruled out. \"More details\" says what to record next time.")
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
 
 
 def slowest_connections(a, n: int = 5) -> list[dict]:
     """The n requests with the longest total measured time, each with its biggest step."""
-    rows = []
+    rows, by_request = [], {}
+    for ms, _, t, phase in _candidates(a):
+        by_request.setdefault(id(t), []).append((ms, phase))
     for t in a.requests:
-        steps = [(c[0], c[3]) for c in _candidates(a) if c[2] is t]
+        steps = by_request.get(id(t))
         if not steps:
             rows.append({"request": t.request_id, "host": _host(t, "app"), "total_ms": None,
                          "biggest": None, "biggest_ms": None, "finding": t.finding})

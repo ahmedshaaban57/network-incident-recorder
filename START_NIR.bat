@@ -1,6 +1,6 @@
 @echo off
 rem ===========================================================================
-rem  START_NIR.bat - double-click to open Network Incident Recorder (NIR).
+rem  START_NIR.bat - double-click to open Stallmark (the network incident recorder).
 rem  The first time it installs NIR into .venv in this folder (no admin rights).
 rem  Then it opens the page in your browser: drop a capture or log file there.
 rem    START_NIR.bat          your own evidence (incidents.db in this folder)
@@ -10,11 +10,11 @@ rem ===========================================================================
 setlocal
 cd /d "%~dp0"
 set PYTHONUTF8=1
-title Network Incident Recorder
+title Stallmark
 
 rem --- 1. First run: install (finds Python, creates .venv, installs nir) ----
 if not exist "%~dp0.venv\Scripts\nir.exe" (
-  echo First start: installing NIR into this folder. This takes about a minute and needs internet once.
+  echo First start: installing Stallmark into this folder. This takes about a minute and needs internet once.
   echo.
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\windows\install.ps1"
   if errorlevel 1 goto :install_failed
@@ -47,9 +47,9 @@ if /i "%~1"=="demo" (
 )
 set "MODE=dashboard"
 if defined NIR_NO_BROWSER set "MODE=serve"
-echo Starting NIR. Your browser opens on http://127.0.0.1:8765/ (or the next free port shown below).
+echo Starting Stallmark. Your browser opens on http://127.0.0.1:8765/ (or the next free port shown below).
 echo Drop a file on the page, type the branch and service, and press "Find where the delay started".
-echo Keep this window open while you use NIR. Close it to stop.
+echo Keep this window open while you use Stallmark. Close it to stop.
 echo.
 "%~dp0.venv\Scripts\nir.exe" --db "%DB%" %MODE% --host 127.0.0.1 --port 8765
 if not defined NIR_NO_PAUSE pause
@@ -57,7 +57,7 @@ exit /b 0
 
 :install_failed
 echo.
-echo NIR could not be installed. The message above says why. The usual fixes:
+echo Stallmark could not be installed. The message above says why. The usual fixes:
 echo   - Python missing: install Python 3.10 or newer from https://www.python.org/downloads/
 echo     and tick "Add python.exe to PATH" in the installer. Then double-click START_NIR.bat again.
 echo   - No internet: the first start downloads setuptools once; connect and try again.

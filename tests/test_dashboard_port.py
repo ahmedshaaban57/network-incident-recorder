@@ -13,7 +13,7 @@ from nir.web import bind
 
 
 class PortInUseTest(unittest.TestCase):
-    """Another program on 8765 (field report: an old "dir3" tool) must not hide the nir dashboard."""
+    """Another program on 8765 (seen on a real laptop) must not hide the nir dashboard."""
 
     def test_busy_port_moves_to_next_free_port(self):
         other = socket.socket()

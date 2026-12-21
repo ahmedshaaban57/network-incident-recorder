@@ -46,7 +46,7 @@ the full run took 796 s; the big-file group was run again after the last speed f
 (#14), O1 out-of-order captures (#15), B1 memory and quadratic time on big captures (#16), L1 late
 retransmissions named (#17), L2 DNS joined to Chrome's spare connection (#18, two commits).
 
-The weekly CI job (`.github/workflows/hard-tests.yml`) runs both heavy parts and fails only on a
+The hard-tests CI job (`.github/workflows/hard-tests.yml`, started by hand) runs both heavy parts and fails only on a
 failure that is not in this table (`tests/hard/check_known.py`).
 
 ## History: results of phase 3, before the fixes

@@ -1,10 +1,8 @@
 # Heavy hard tests (tests/hard/): the known-answer lab and the full data part.
-# The light part (tests/test_hard_light.py) already runs on every push in tests.yml.
-# The heavy part takes about an hour, so it runs once a week and on demand, not on every push.
+# The light part (tests/test_hard_light.py) is in the normal suite. The heavy part takes about an
+# hour and runs only when someone starts it by hand (Actions tab, "hard-tests", "Run workflow").
 name: hard-tests
 on:
-  schedule:
-    - cron: "17 3 * * 1"      # Mondays 03:17 UTC
   workflow_dispatch:
 permissions:
   contents: read

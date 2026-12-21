@@ -1,6 +1,8 @@
 # Beginner guide (English): run nir on Windows
 
-Arabic version: [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md). Full audit: [PROJECT_AUDIT.md](archive/PROJECT_AUDIT.md).
+> Old guide, kept for history. The current one is [how-to-use](../../how-to-use/README.md).
+
+Arabic version: [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md). Full audit: [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 **Honesty note.** Every command below was run during the audit on 2026-12-12 (commit `c164f92`) on Linux (with `python3` in place of `py`), and the "You should see" blocks are the real output from those runs. They have **not** been run on Windows yet. Python and `nir` behave the same way on both systems, so they should work, but if something differs, see Troubleshooting at the end.
 
@@ -11,17 +13,6 @@ Arabic version: [BEGINNER_GUIDE_AR.md](BEGINNER_GUIDE_AR.md). Full audit: [PROJE
 2. **A web page on your own computer** (`http://127.0.0.1:8765/`) that shows the results. Nobody else can open it.
 
 You need **PowerShell** (built into Windows) and a **browser**. You do not need CMD, and you do not need an internet connection after the download.
-
-## 1. What is already on your PC
-
-During the audit I could see folder names on your laptop (I could not open them or run anything):
-
-| Found | Means | Needed for |
-|---|---|---|
-| `C:\Users\<you>\AppData\Local\Programs\Python` | Python is probably installed (version unknown) | everything (needs 3.10 or newer) |
-| `C:\Program Files\Wireshark` | Wireshark, which normally includes `tshark.exe` | only the packet-capture (pcap) demo |
-| `C:\Program Files\Git`, `nodejs`, `WSL` | other developer tools | not needed for nir |
-| no `network-incident-recorder` folder | the project is not on your PC yet | step 2 |
 
 ## 2. Get the project onto your PC (one time)
 
@@ -37,7 +28,7 @@ Expand-Archive -Path "$HOME\Downloads\network-incident-recorder-audit.zip" -Dest
 
 The project's full path is now **`C:\Users\<your user name>\Documents\network-incident-recorder`** (in PowerShell you can write it as `$HOME\Documents\network-incident-recorder`).
 
-**Option B (being set up in parallel, not verified by this audit):** another thread is preparing a private GitHub copy of the project with Windows sync scripts and a double-click launcher, `START_PROJECT.bat` (it imports the demo data and opens the viewer). At audit time those files were not yet committed and are marked "not tested on Windows" by their author. When that thread tells you it is ready, follow its `docs/archive/SYNC_README.md` instead of the zip. Everything from step 3 onward works the same in either folder; just `cd` into the folder you used.
+**Option B (being set up in parallel, not verified by this audit):** another thread is preparing a private GitHub copy of the project with Windows sync scripts and a double-click launcher, `START_PROJECT.bat` (it imports the demo data and opens the viewer). At audit time those files were not yet committed and are marked "not tested on Windows" by their author. When that thread tells you it is ready, follow its `SYNC_README.md` instead of the zip. Everything from step 3 onward works the same in either folder; just `cd` into the folder you used.
 
 ## 3. Check Python
 
@@ -91,7 +82,7 @@ Double-click **`START_NIR.bat`** in the project folder. The first time it instal
 
 ## 4a. The older way (v0.3): INSTALL.bat, then add your own evidence
 
-Your laptop copy is in `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` and updates itself from GitHub (`SYNC_NOW.bat`).
+Your laptop copy is in `C:\Users\YOU\Desktop\Projects\Network Incident Recorder\network-incident-recorder` and updates itself from GitHub (`SYNC_NOW.bat`).
 
 1. **Install once.** Double-click `INSTALL.bat` in that folder.
    *What it does:* finds Python, makes a private `.venv` folder for nir, installs nir there, and finds Wireshark's TShark in `C:\Program Files\Wireshark` (it saves `NIR_TSHARK` for you, so you don't need to change PATH).
@@ -284,4 +275,4 @@ py -m unittest discover -s tests
 
 ## 9. What would be needed for a real GUI
 
-Today: CLI + read-only web page. A real GUI would need (estimates): a `start.ps1` double-click launcher (about 1 hour), a file upload and import form in the web page (1 to 2 days), and packaging as a Windows `.exe` (2 to 4 days). See [DEVELOPMENT_ROADMAP.md](archive/DEVELOPMENT_ROADMAP.md).
+Today: CLI + read-only web page. A real GUI would need (estimates): a `start.ps1` double-click launcher (about 1 hour), a file upload and import form in the web page (1 to 2 days), and packaging as a Windows `.exe` (2 to 4 days). See [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
