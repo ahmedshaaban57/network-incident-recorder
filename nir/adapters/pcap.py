@@ -729,16 +729,20 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                      **_gap(st, first, resp_n or limit), **common))
         block_end[conn] = len(events)
         if host and st["syn"] is not None:
-            dns_jobs.append((float(by_frame[st["syn"]]["frame.time_epoch"]), st["syn"], host, conn,
-                             f"SYN frame {st['syn']}"))
+            syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
+            # Order connections by their first request: a browser may open a spare connection
+            # first that only carries a later request (Chrome; hard-test bug L2). The lookup
+            # belongs to the request that waited for it.
+            order_ts = float(by_frame[st["requests"][0]]["frame.time_epoch"]) if st["requests"] else syn_ts
+            dns_jobs.append((order_ts, syn_ts, st["syn"], host, conn, f"SYN frame {st['syn']}"))
 
     # ---- QUIC connections (HTTP/3) ---------------------------------------------------
     for q in _quic_connections(rows):
         events.extend(_quic_events(ev, by_frame, q, cap))
         block_end[q["conn"]] = len(events)
         if q["host"]:
-            dns_jobs.append((float(by_frame[q["start"]]["frame.time_epoch"]), q["start"], q["host"],
-                             q["conn"], f"first QUIC Initial frame {q['start']}"))
+            q_ts = float(by_frame[q["start"]]["frame.time_epoch"])
+            dns_jobs.append((q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
 
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.
@@ -757,7 +761,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             first_any.setdefault(c, e)
             if e["phase"] == "app" and e["edge"] == "start":
                 first_app.setdefault(c, e)
-    for conn_ts, _, host, conn, start_label in sorted(dns_jobs):
+    for _, conn_ts, _, host, conn, start_label in sorted(dns_jobs):
         after = last_conn_to_host.get(host, float("-inf"))
         lst, keys = by_name.get(host, []), qts_of.get(host, [])
         window = lst[bisect.bisect_right(keys, after):bisect.bisect_left(keys, conn_ts)]
@@ -822,7 +826,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                  + partial + ")",
                                  **fail, **common))
             used_tx.update(t["qframe"] for t in cands)
-        last_conn_to_host[host] = conn_ts
+        last_conn_to_host[host] = max(conn_ts, last_conn_to_host.get(host, float("-inf")))
     for conn in sorted(dns_after, key=lambda c: block_end[c], reverse=True):
         events[block_end[conn]:block_end[conn]] = dns_after[conn]
     # DNS lookups that could not be attributed to one request
