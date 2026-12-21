@@ -53,9 +53,8 @@ class HonestyEvents(unittest.TestCase):
         _assert_all_pass(self, cases)
 
     @NEEDS_TOOLS
-    @unittest.expectedFailure
     def test_compare_composite_has_hint(self):
-        # NIR bug H1: removing a k6 "dns+wait" edge leaves the composite span `unknown` without a hint
+        # Was NIR bug H1 (fixed in phase 4): removing a k6 "dns+wait" edge leaves the composite span `unknown` without a hint
         # (nir/timeline.py: the hint loop covers tl.phases only, not tl.composites; report.py prints composites).
         cases = [c for c in self.run_fixture("compare") if "dns+wait" in c["id"]]
         _assert_all_pass(self, cases)

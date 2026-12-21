@@ -228,7 +228,7 @@ def _analysis_html(a, qs: str) -> str:
                  f"{esc(', '.join(u.candidates) or 'none')}. <span class='muted'>How to join it next time: "
                  f"{esc(u.hint)}</span></li>")
     for t in a.requests:
-        for ph in t.phases.values():
+        for ph in list(t.phases.values()) + list(t.composites.values()):
             if ph.status in ("unknown", "ambiguous") and ph.hint:
                 h.append(f"<li><b>{esc(t.request_id)} {esc(PHASE_LABEL[ph.phase])} is {esc(ph.status)}</b>: "
                          f"{esc(ph.reason)}. <span class='muted'>How to get this next time: {esc(ph.hint)}</span></li>")

@@ -377,7 +377,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
                                 f"separate phases sum to {total:.1f} ms"
                                 + (" (agrees)" if not c.disagreement else " (DISAGREES)"))
                 tl.composites[name] = c
-        for ph in tl.phases.values():
+        for ph in list(tl.phases.values()) + list(tl.composites.values()):
             if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys:
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
         _finding(tl)
