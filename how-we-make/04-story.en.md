@@ -1,0 +1,121 @@
+# 4. The whole story, step by step
+
+Everything here comes from the Git history and saved files. Dates are December 2026, UTC.
+
+**Who did what?** Ahmed set the problem and requirements, made the decisions (the name, what "branch" means, what gets merged) and tried the program on a laptop. Claude wrote the code, tests and documents. The commits show this.
+
+## Stage 1: the smallest working version (12 December)
+
+**First** we fixed the question: "a request was slow; where did the delay start?"
+
+**Then** we split a request into steps: DNS, TCP, TLS, waiting for the server, downloading.
+
+**Then** we defined one common event format (the schema). Each line says when, where, which step, and whether it is a start or an end.
+
+**Then** we wrote:
+1. An **importer** that reads the lines, rejects bad ones and records why.
+2. An **SQLite** database that keeps every event with its original line.
+3. A **timeline** that groups each request's events and subtracts start from end.
+4. A **report** that writes the result.
+5. A hand-written example incident and **20 tests**.
+
+**Why start small?** To have something complete and working on day one, then grow it.
+
+## Stage 2: a real lab and REA (12 December)
+
+**Then** we needed real data. We made an isolated network inside Linux with DNS and HTTP servers that are slow on purpose, and recorded packets with tcpdump.
+
+**Then** we used REA to learn how TShark and curl measure. [Details](03-rea.en.md).
+
+**Then** we wrote the pcap and curl converters. **36 tests**.
+
+## Stage 3: a viewer and more tools (12 December)
+
+**Then** came the first web page, and the clock offset between sources.
+
+**Then** we added mitmproxy HAR (46 tests), k6 and blackbox_exporter (54), Zeek (77) and browser HAR (88).
+
+**A problem:** the program crashed on Arabic text. **The fix:** all reading and writing is UTF-8.
+
+## Stage 4: first run on Windows (13 December)
+
+The tests ran on Ahmed's laptop. **4 errors** appeared.
+
+- **Cause:** Windows does not let you delete a file that is still open, and the database was left open.
+- **Fix:** the file is closed explicitly after each use.
+- The sync script also failed on old PowerShell 5.1, and was fixed.
+
+The project was then pushed to a private GitHub repository.
+
+## Stage 5: HTTPS and ease of use (14 and 15 December)
+
+1. **TLS** timing, and reading HTTPS when you have the key file.
+2. **`nir add`**: give it any file and it works out the type. The web page does the same.
+3. **OpenTelemetry**.
+4. One-click install on Windows.
+5. **CI**: GitHub runs the tests by itself. It found two Windows problems that Linux hid: PowerShell drops quotation marks, and Git changes line endings, which changes a file's hash.
+
+**120 tests**, and the first pull request was merged.
+
+**Then** a strange problem: another program on the laptop was using the same port, 8765. **The fix:** Stallmark looks for a free port.
+
+## Stage 6: Sysmon and QUIC (16 December)
+
+- **Sysmon** says which program opened a connection. It gives no durations, so those stay `unknown`.
+- **QUIC / HTTP3:** we time the handshake. The request itself is encrypted. **137 tests**.
+
+## Stage 7: cleanup and competitors (20 December)
+
+**First** we tidied the folders.
+
+**Then** we studied 10 similar tools from their public documentation. [The study](../docs/COMPETITOR_STUDY.md).
+
+**Then** we added five must-haves:
+1. Read a cut-off capture instead of refusing it.
+2. Note packets that were sent again.
+3. If packets are missing from the recording, the step becomes `ambiguous`.
+4. A DNS error answer is a **FAIL**, not "fine".
+5. Every missing number comes with advice on how to record it next time.
+
+## Stage 8: hard tests (20 and 21 December)
+
+We tried to break the program with **3009 cases**: known delays, missing data, broken files and a 427 MB capture.
+
+| | Pass | Fail | Not run |
+|---|---:|---:|---:|
+| Before the fixes | 2288 | 676 | 45 |
+| After the fixes | 2947 | 17 | 45 |
+
+**None of the 17 left is a wrong number**, and each has its cause in [the report](../docs/HARD_TESTS_REPORT.md).
+
+**The main fixes:**
+- Broken files used to print a long, scary error. Now it is one clear line.
+- Packets out of order: they are sorted in a copy.
+- Large files: packets are read one at a time instead of all being held in memory.
+- Chrome opens spare connections, and they used to take the real request's DNS lookup.
+
+In this stage only, two parts were built in parallel by extra Claude agents.
+
+## Stage 9: a simpler viewer (21 December)
+
+One answer in one sentence, with a More details button. `START_NIR.bat` starts everything with a double-click. **234 tests**.
+
+**Then** all the pull requests were merged with Ahmed's approval.
+
+**Then** Ahmed tried it on the laptop with the real lab capture. The answer was right: the server took **1,501 ms**, and there were slow DNS lookups of **801** and **1,002 ms**.
+
+## Stage 10: Stallmark (21 December)
+
+1. Ahmed picked the name **Stallmark**, from *stall* and *mark*: a mark on the place where the request stalled.
+2. A new viewer: colour, dark and light modes, an interactive chart, a step-by-step request journey and a Learn page.
+3. The colours were checked for colour blindness, and each one has its name beside it.
+4. We looked at it in a real browser at computer and phone sizes. The page was too wide on a phone, and that was fixed.
+5. **237 tests**. The GitHub tests became manual only, at Ahmed's request.
+6. We checked the files and history for private data.
+7. We wrote these two folders.
+
+The 3009 hard tests were **not run again** after the new viewer, because the measuring code did not change.
+
+---
+
+[Previous](03-rea.en.md) · [Index](README.md) · [Next](05-how-the-code-works.en.md) · [العربي](04-story.ar.md)

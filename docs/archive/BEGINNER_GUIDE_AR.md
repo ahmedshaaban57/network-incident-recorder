@@ -1,6 +1,8 @@
 # دليل المبتدئ (بالمصري): إزاي تشغّل nir على Windows
 
-النسخة الإنجليزي: [BEGINNER_GUIDE_EN.md](BEGINNER_GUIDE_EN.md). المراجعة الكاملة: [PROJECT_AUDIT.md](archive/PROJECT_AUDIT.md).
+> Old guide, kept for history. The current one is [how-to-use](../../how-to-use/README.md).
+
+النسخة الإنجليزي: [BEGINNER_GUIDE_EN.md](BEGINNER_GUIDE_EN.md). المراجعة الكاملة: [PROJECT_AUDIT.md](PROJECT_AUDIT.md).
 
 **ملاحظة بصراحة.** كل أمر هنا أنا شغلته في المراجعة يوم 2026-12-12 (على الـ commit `c164f92`) على Linux (بكتابة `python3` بدل `py`)، والمربعات اللي مكتوب عليها "المفروض تشوف" هي المخرجات الحقيقية. **لسه ما اتجربتش على Windows.** Python و`nir` بيتصرفوا نفس التصرف على النظامين، فالمتوقع إنها تشتغل، ولو حصل حاجة مختلفة بص على جزء "حل المشاكل" في الآخر.
 
@@ -13,17 +15,6 @@
 2. **صفحة ويب على جهازك إنت** (`http://127.0.0.1:8765/`) بتعرض النتايج. العنوان `127.0.0.1` معناه "الجهاز ده نفسه"، يعني محدش غيرك يقدر يفتحها.
 
 محتاج **PowerShell** و**متصفح** بس. مش محتاج CMD، ومش محتاج إنترنت بعد ما تنزّل الملف.
-
-## 1. إيه اللي موجود على جهازك أصلاً
-
-في المراجعة قدرت أشوف أسماء الفولدرات على اللابتوب بتاعك (ما قدرتش أفتحها ولا أشغّل حاجة):
-
-| لقيت | معناه | محتاجه في إيه |
-|---|---|---|
-| `C:\Users\<اسمك>\AppData\Local\Programs\Python` | غالباً Python متسطب (مش عارف النسخة) | كل حاجة (لازم 3.10 أو أحدث) |
-| `C:\Program Files\Wireshark` | Wireshark، وعادةً جواه `tshark.exe` | تجربة الـ pcap بس (التجربة المتقدمة) |
-| `Git` و `nodejs` و `WSL` | أدوات مبرمجين تانية | مش محتاجهم لـ nir |
-| مفيش فولدر `network-incident-recorder` | المشروع لسه مش على جهازك | الخطوة 2 |
 
 ## 2. نزّل المشروع على جهازك (مرة واحدة بس)
 
@@ -39,7 +30,7 @@ Expand-Archive -Path "$HOME\Downloads\network-incident-recorder-audit.zip" -Dest
 
 المسار الكامل للمشروع دلوقتي: **`C:\Users\<اسمك>\Documents\network-incident-recorder`** (وفي PowerShell تقدر تكتبه `$HOME\Documents\network-incident-recorder`، و`$HOME` معناها فولدر اليوزر بتاعك).
 
-**طريقة تانية (بتتجهز في نفس الوقت، وأنا ما اتأكدتش منها):** فيه thread تانية بتجهز نسخة من المشروع على GitHub (خاصة بيك) ومعاها scripts بتعمل sync (مزامنة) لجهازك، وملف `START_PROJECT.bat` تدوس عليه دبل كليك فيستورد البيانات التجريبية ويفتح صفحة العرض. وقت المراجعة الملفات دي لسه ما اتعملهاش commit، واللي كتبها مكتوب عليها "ما اتجربتش على Windows". لما الـ thread دي تقولك إنها جاهزة، امشي على `docs/archive/SYNC_README.md` بدل الـ zip. كل الخطوات من 3 ورايح هي هي في الحالتين؛ بس اعمل `cd` للفولدر اللي استخدمته.
+**طريقة تانية (بتتجهز في نفس الوقت، وأنا ما اتأكدتش منها):** فيه thread تانية بتجهز نسخة من المشروع على GitHub (خاصة بيك) ومعاها scripts بتعمل sync (مزامنة) لجهازك، وملف `START_PROJECT.bat` تدوس عليه دبل كليك فيستورد البيانات التجريبية ويفتح صفحة العرض. وقت المراجعة الملفات دي لسه ما اتعملهاش commit، واللي كتبها مكتوب عليها "ما اتجربتش على Windows". لما الـ thread دي تقولك إنها جاهزة، امشي على `SYNC_README.md` بدل الـ zip. كل الخطوات من 3 ورايح هي هي في الحالتين؛ بس اعمل `cd` للفولدر اللي استخدمته.
 
 ## 3. اتأكد من Python
 
@@ -93,7 +84,7 @@ py -m nir --db demo.db serve
 
 ## 4أ. الطريقة السهلة (جديد في v0.3): INSTALL.bat وبعدين ضيف الأدلة بتاعتك
 
-نسختك على اللابتوب في `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` وبتتحدّث لوحدها من GitHub (`SYNC_NOW.bat`).
+نسختك على اللابتوب في `C:\Users\YOU\Desktop\Projects\Network Incident Recorder\network-incident-recorder` وبتتحدّث لوحدها من GitHub (`SYNC_NOW.bat`).
 
 1. **التثبيت مرة واحدة.** دوس دبل كليك على `INSTALL.bat` في الفولدر ده.
    *بيعمل إيه:* بيدوّر على Python، يعمل فولدر خاص اسمه `.venv` لـ nir، يسطّب nir جوّاه، ويلاقي TShark بتاع Wireshark في `C:\Program Files\Wireshark` (وبيحفظ `NIR_TSHARK` عشان متحتاجش تغيّر الـ PATH).
@@ -286,4 +277,4 @@ py -m unittest discover -s tests
 
 ## 9. محتاجين إيه عشان واجهة رسومية (GUI) حقيقية
 
-النهارده: سطر أوامر وصفحة عرض بس. عشان GUI حقيقي محتاجين (تقديرات): ملف `start.ps1` تدوس عليه دبل كليك (حوالي ساعة)، ونموذج لرفع الملفات واستيرادها من صفحة الويب (يوم ليومين)، وتحويله لـ `.exe` على Windows (2 لـ 4 أيام). شوف [DEVELOPMENT_ROADMAP.md](archive/DEVELOPMENT_ROADMAP.md).
+النهارده: سطر أوامر وصفحة عرض بس. عشان GUI حقيقي محتاجين (تقديرات): ملف `start.ps1` تدوس عليه دبل كليك (حوالي ساعة)، ونموذج لرفع الملفات واستيرادها من صفحة الويب (يوم ليومين)، وتحويله لـ `.exe` على Windows (2 لـ 4 أيام). شوف [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).

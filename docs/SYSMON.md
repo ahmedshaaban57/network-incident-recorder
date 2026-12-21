@@ -41,19 +41,19 @@ PowerShell. Nothing here installs anything.
 
 ```powershell
 Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=3,22; StartTime=(Get-Date).AddHours(-1)} |
-  ForEach-Object { $_.ToXml() } | Set-Content -Encoding UTF8 C:\Users\Asus\Desktop\sysmon.xml
+  ForEach-Object { $_.ToXml() } | Set-Content -Encoding UTF8 C:\Users\YOU\Desktop\sysmon.xml
 ```
 
 **B. XML with wevtutil (newest 5000 events 3 and 22):**
 
 ```powershell
-wevtutil qe Microsoft-Windows-Sysmon/Operational /q:"*[System[(EventID=3 or EventID=22)]]" /f:xml /rd:true /c:5000 > C:\Users\Asus\Desktop\sysmon.xml
+wevtutil qe Microsoft-Windows-Sysmon/Operational /q:"*[System[(EventID=3 or EventID=22)]]" /f:xml /rd:true /c:5000 > C:\Users\YOU\Desktop\sysmon.xml
 ```
 
 **C. EVTX file (keeps everything, readable later in Event Viewer):**
 
 ```powershell
-wevtutil epl Microsoft-Windows-Sysmon/Operational C:\Users\Asus\Desktop\sysmon.evtx /q:"*[System[(EventID=3 or EventID=22)]]"
+wevtutil epl Microsoft-Windows-Sysmon/Operational C:\Users\YOU\Desktop\sysmon.evtx /q:"*[System[(EventID=3 or EventID=22)]]"
 ```
 
 **D. Event Viewer (no typing):** Event Viewer > Applications and Services Logs > Microsoft >
@@ -63,9 +63,9 @@ Filtered Log File As...* (`.evtx`) or select the events and *Save Selected Event
 Then, from the nir folder:
 
 ```powershell
-.\NIR.bat add C:\Users\Asus\Desktop\sysmon.xml --branch cairo-office --service web
+.\NIR.bat add C:\Users\YOU\Desktop\sysmon.xml --branch cairo-office --service web
 # best: capture with Wireshark at the same time and add both together
-.\NIR.bat add C:\Users\Asus\Desktop\nir-test.pcapng C:\Users\Asus\Desktop\sysmon.xml --branch cairo-office --service web
+.\NIR.bat add C:\Users\YOU\Desktop\nir-test.pcapng C:\Users\YOU\Desktop\sysmon.xml --branch cairo-office --service web
 ```
 
 ## بالمصري (باختصار)
@@ -74,4 +74,4 @@ Then, from the nir folder:
   لوحده، فـ nir بيكتبهم **unknown** ومش بيخمّن. حطّه جنب ملف Wireshark من نفس الوقت عشان تشوف الأوقات.
 * افتح PowerShell **كـ Administrator** واكتب الأمر A فوق (بيحفظ آخر ساعة من Event 3 و 22 في
   `sysmon.xml` على الـ Desktop). مفيش أي حاجة بتتسطّب.
-* بعدين من فولدر nir: `.\NIR.bat add C:\Users\Asus\Desktop\sysmon.xml --branch cairo-office --service web`
+* بعدين من فولدر nir: `.\NIR.bat add C:\Users\YOU\Desktop\sysmon.xml --branch cairo-office --service web`

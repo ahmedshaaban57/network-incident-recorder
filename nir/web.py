@@ -494,7 +494,7 @@ class ViewerServer(ThreadingHTTPServer):
 
     Python's HTTPServer sets SO_REUSEADDR. On Windows that lets a second program bind the same
     port as a running one, and the browser keeps reaching the old program (seen in the field: an
-    unrelated "dir3" tool answered http://127.0.0.1:8765 while nir printed that it was serving).
+    unrelated program answered http://127.0.0.1:8765 while nir printed that it was serving).
     SO_EXCLUSIVEADDRUSE makes Windows report the conflict instead.
     """
     allow_reuse_address = os.name != "nt"

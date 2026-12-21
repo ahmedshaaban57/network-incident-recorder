@@ -20,7 +20,7 @@ frame. Owner: Ahmed.
 | Private GitHub repo | `https://github.com/ahmedshaaban57/network-incident-recorder` (see PROJECT_STATUS.md for whether the push is done) |
 | Branches | `master` = verified checkpoints; `cloud-dev` = ongoing cloud work (the laptop sync follows this one) |
 | Cloud project folder (Claude project) | `/mnt/project-files/network-incident-recorder/` (has `.git`; mount drops exec bits, so run `sh demo.sh`, not `./demo.sh`) |
-| Laptop | Windows, clone at `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (since 2026-12-13, branch `cloud-dev`). `..\Reports` holds copies of the report files; `..\Backups` holds bundles |
+| Laptop | Windows, clone at `C:\Users\YOU\Desktop\Projects\Network Incident Recorder\network-incident-recorder` (since 2026-12-13, branch `cloud-dev`). `..\Reports` holds copies of the report files; `..\Backups` holds bundles |
 
 ## How to run and test
 

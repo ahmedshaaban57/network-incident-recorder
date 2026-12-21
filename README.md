@@ -1,14 +1,22 @@
-# NIR: Network Incident Recorder
+# Stallmark
 
-**When a web request was slow, NIR tells you where the time went.** You give it the evidence you
+**Find where the delay started.** An offline network incident recorder.
+
+**When a web request was slow, Stallmark tells you where the time went.** You give it the evidence you
 already have (a packet capture, a browser HAR file, curl output, a Sysmon export and more), and it
 answers in one plain sentence, for example *"Most of the delay was TLS handshake to
 collector.example.com: 447 ms."* Every number links back to the exact file line or packet it came
-from, and what the evidence cannot show stays **unknown**: NIR never guesses.
+from, and what the evidence cannot show stays **unknown**: Stallmark never guesses.
 
 It runs offline on your own computer (Windows, Linux, macOS), needs only Python, and uses
 Wireshark's TShark for packet captures.
 
+![Stallmark: one answer for a slow request, with the slowest connections](docs/images/gui-simple.png)
+
+**New here?** [How to use it](how-to-use/README.md) · [How we made it, step by step](how-we-make/README.md)
+(both in Egyptian Arabic and English).
+
+> The command is called `nir` (network incident recorder), so you will see that name in commands.
 > "Branch" means a network site (for example `cairo-office`), not a git branch.
 
 ## Quick start (3 steps)
@@ -17,7 +25,7 @@ Wireshark's TShark for packet captures.
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/) (tick "Add python.exe to PATH")
    and, for packet captures, [Wireshark](https://www.wireshark.org/download.html).
-2. Download this repository and double-click **`START_NIR.bat`**. The first time it installs NIR
+2. Download this repository and double-click **`START_NIR.bat`**. The first time it installs Stallmark
    into the folder (about a minute), then your browser opens on http://127.0.0.1:8765/.
 3. Drop your file on the page, type the branch and service, and press
    **Find where the delay started**. (`START_NIR.bat demo` shows an example incident.)
@@ -28,14 +36,19 @@ Wireshark's TShark for packet captures.
 2. In the repository folder: `python3 -m nir --db incidents.db dashboard`
 3. Drop your file on the page, as above.
 
-Step-by-step guides for beginners: [English](docs/BEGINNER_GUIDE_EN.md) ·
-[العربي المصري](docs/BEGINNER_GUIDE_AR.md).
+Step-by-step guides for beginners: [English](how-to-use/README.en.md) ·
+[العربي المصري](how-to-use/README.ar.md).
 
 ## What you see
 
-**Simple view**: one answer, what it means, and the slowest connections.
+**First page**: drop a file, or press the example button to look around.
 
-![Simple view: "Most of the delay was application response to payments.branch-north.internal: 3,200 ms", with the slowest connections](docs/images/gui-simple.png)
+![Welcome page with the upload box and the example button](docs/images/welcome.png)
+
+**Simple view** (the picture at the top): one answer, what it means, and the slowest connections.
+Click a connection to follow it step by step. There is a dark mode too.
+
+![One request step by step, in dark mode](docs/images/journey-dark.png)
 
 **More details**: every step of every request in plain words, and where each number came from
 (file and line, or packet number). An unknown step says why and what to record next time.
@@ -45,18 +58,18 @@ Step-by-step guides for beginners: [English](docs/BEGINNER_GUIDE_EN.md) ·
 Marks used everywhere: `unknown` = the evidence does not show this step; `ambiguous` = sources or
 packets disagree or are missing, so no number is given; `*` = slower than the limit; `~` = joined
 by name and order (inferred), not by an ID; `!` = two sources disagree by more than max(5 ms, 10 %);
-`FAIL` = the step failed (for example DNS SERVFAIL). Both screenshots use the synthetic example
+`FAIL` = the step failed (for example DNS SERVFAIL). All screenshots use the synthetic example
 incident in `fixtures/`, not real data.
 
 ## How well does it work? (hard tests)
 
-NIR is checked against known answers and against independent tools, not only against itself.
+Stallmark is checked against known answers and against independent tools, not only against itself.
 Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`](docs/HARD_TESTS_REPORT.md).
 
 | what was tested | cases | pass | fail | not run |
 |---|---:|---:|---:|---:|
-| Known-answer lab: delays added on purpose (slow DNS, high RTT, slow TLS, slow server, lost packets), real curl and headless Chrome; NIR must blame the right step and match TShark within 1 ms | 88 | 68 | 8 | 12 |
-| Honesty: evidence or packets deleted; NIR must say `unknown`, never guess | 538 | 529 | 0 | 9 |
+| Known-answer lab: delays added on purpose (slow DNS, high RTT, slow TLS, slow server, lost packets), real curl and headless Chrome; Stallmark must blame the right step and match TShark within 1 ms | 88 | 68 | 8 | 12 |
+| Honesty: evidence or packets deleted; Stallmark must say `unknown`, never guess | 538 | 529 | 0 | 9 |
 | Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 121 | 8 | 22 |
 | Bad input: 2,200 fuzzed files for 11 importers and 29 command-line mistakes; no crash, a clear message | 2229 | 2229 | 0 | 0 |
 | Very large capture (427 MB, 4.1 million packets) | 3 | 0 | 1 | 2 |
@@ -64,17 +77,17 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 
 Before the fixes of phase 4 the same suite had 676 failures. None of the 17 left is a wrong number:
 8 are browser behaviour or a wrong lab expectation, 4 are packets with identical timestamps that
-NIR honestly reports as `ambiguous`, 4 are a known design limit for cut-off captures, and 1 is
+Stallmark honestly reports as `ambiguous`, 4 are a known design limit for cut-off captures, and 1 is
 memory on the 427 MB capture (4.35 GiB, limit 4 GiB). Each has its root cause in the report.
 
 ## Honest limitations
 
-- **It measures, it does not explain.** NIR says which step was slow and by how much, not why the
+- **It measures, it does not explain.** Stallmark says which step was slow and by how much, not why the
   server or network was slow.
 - **It sees only what your evidence saw.** Without a TLS key log, the time inside HTTPS (server
   wait and download) is unknown; QUIC/HTTP3 gives only the handshake.
 - **Browser tricks are invisible.** Chrome opens spare and backup connections; time spent waiting
-  for one of them (for example after a lost SYN) is visible neither to NIR nor in Chrome's own HAR.
+  for one of them (for example after a lost SYN) is visible neither to Stallmark nor in Chrome's own HAR.
 - **Per request, not per connection.** If a capture is cut before a request was sent, that
   connection does not appear at all, even if its DNS and TCP steps were complete.
 - **Very large captures need a lot of memory.** A 4-million-packet (427 MB) capture converts in
@@ -82,7 +95,8 @@ memory on the 427 MB capture (4.35 GiB, limit 4 GiB). Each has its root cause in
   filter them first.
 - **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
   with real `tc netem` (for example in WSL) has not been run yet.
-- **Not tested yet on a real Windows laptop with START_NIR.bat**, only on GitHub's Windows runner.
+- **Little Windows testing.** One Windows laptop ran an earlier version with the lab capture and gave
+  the right answer. The new viewer has been checked only in Chromium on Linux.
 
 ## Future work (not built yet)
 
@@ -93,7 +107,7 @@ stage:
 - **A data collector running in each branch**: a small service that records captures and timings
   all the time, so the evidence is already there when an incident happens.
 - **Multiple users and an API**: shared incidents, accounts, and an HTTP API for other tools.
-- **NIR 2.0, an enterprise edition**: central dashboards across many branches, alerting and
+- **An enterprise edition**: central dashboards across many branches, alerting and
   long-term storage.
 
 Other ideas from the competitor study (`docs/COMPETITOR_STUDY.md`) are listed there as
@@ -101,7 +115,7 @@ nice-to-have.
 
 ## Reference
 
-Supported evidence: NIR's own event files, packet captures (HTTP, HTTPS with or without TLS keys,
+Supported evidence: Stallmark's own event files, packet captures (HTTP, HTTPS with or without TLS keys,
 QUIC/HTTP3 handshakes), curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces and
 Sysmon Event 3/22. It reports DNS resolution, TCP connect, TLS, application response (time to
 first byte) and response transfer. Dependencies and tool licenses:
@@ -212,12 +226,15 @@ registers the same server for a Claude Code session opened in this folder.
 ### Layout
 
 ```
-nir/schema.py           schema v1.1 validation, timestamps, dedupe keys
+nir/schema.py           event schema validation, timestamps, dedupe keys
 nir/store.py            SQLite tables: sources, events, duplicates, rejects, claims
 nir/importer.py         JSONL importer
 nir/timeline.py         correlation, per-source phase measurement, findings, claim checks
 nir/report.py           text / Markdown / JSON
 nir/web.py              local web viewer (stdlib http.server, no external assets)
+nir/ui.py               the pieces of the page: chart, tiles, request journey
+nir/static/             the page's CSS and JavaScript
+nir/brand.py            the product name and slogan
 nir/gui.py              plain-English answer and step explanations for the viewer
 nir/hints.py            what to record next time, for every unknown step
 nir/adapters/pcap.py    pcap -> events via TShark (separate process)
@@ -226,6 +243,8 @@ lab/                    isolated capture lab (namespace, DNS + HTTP servers, tcp
 tests/hard/              hard tests: known-answer lab, independent oracles, fuzzing
 tools/                  REA client and evidence script
 evidence/               captures and lab evidence used by tests and docs
+how-to-use/             user guide (Arabic, English)
+how-we-make/            concepts, technologies, REA, the story, the code, questions
 docs/evidence/          REA transcripts and research notes
 START_NIR.bat           one-click start on Windows
 ```

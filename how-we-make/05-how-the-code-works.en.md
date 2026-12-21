@@ -1,0 +1,95 @@
+# 5. How the code works inside
+
+## The whole trip in one picture
+
+```text
+your file  ->  ingest  ->  adapter  ->  importer  ->  SQLite  ->  timeline  ->  viewer / report
+(pcap...)      (what is    (translate   (check and    (keep it)   (measure)     (show it)
+               this?)      to events)   reject bad)
+```
+
+## 1. What kind of file is it? `nir/ingest.py`
+
+When you drop a file, the program looks **inside** it, not at its name. A pcap, for example, starts with 4 known bytes (called magic bytes). It then keeps a copy in a folder beside the database, `incidents.db.evidence`, so the evidence is not lost.
+
+## 2. Translation: `nir/adapters/`
+
+Each tool has an **adapter**, a translator from that tool's format to one common format. Two example events:
+
+```json
+{"ts":"2026-12-10T09:00:00.000Z","branch":"cairo","service":"payments","request_id":"r1","phase":"dns","edge":"start"}
+{"ts":"2026-12-10T09:00:00.800Z","branch":"cairo","service":"payments","request_id":"r1","phase":"dns","edge":"end"}
+```
+
+| Field | Meaning |
+|---|---|
+| `ts` | The time; it must include a timezone |
+| `branch` | The site, such as the Cairo office |
+| `service` | The service |
+| `request_id` | The request's number |
+| `phase` | The step: dns, tcp, tls, app or transfer |
+| `edge` | `start`, `end`, or `skipped` (it did not happen) |
+
+**Why one format?** To support a new tool we write only a translator. The rest of the program does not change.
+
+The pcap adapter runs TShark as a separate program and reads its output one packet at a time.
+
+## 3. Checking: `nir/schema.py` and `nir/importer.py`
+
+- A time without a timezone? **Rejected.** We do not guess.
+- A broken line? Stored in the rejects table with the reason.
+- A repeated event? Set aside so it cannot spoil the calculation.
+
+## 4. Storage: `nir/store.py`
+
+Five SQLite tables: `sources` (files), `events`, `duplicates`, `rejects`, and `claims` (what people said during the incident). Each event keeps its original line and line number, and each file its SHA-256.
+
+## 5. Measuring: `nir/timeline.py`
+
+This is the heart of the program.
+
+**a. Joining events to a request, in this order:**
+1. It has a `request_id`? Joined.
+2. It has a connection number (`conn_id`) that belongs to only one request? Joined.
+3. The connection carried several requests? **Not joined**; reported as unclear.
+4. No number at all? **Not joined**, but we list what was close in time so that you can judge.
+
+A DNS question in a packet has no request number. It is joined by name and order only when there is a single possibility, and it is marked `~`.
+
+**b. The sum:** end minus start. In the example above: 0.800 − 0.000 = **800 ms**.
+
+**c. The status:**
+
+| Status | Meaning |
+|---|---|
+| `observed` | We saw both the start and the end |
+| `unknown` | One is missing, so no number |
+| `ambiguous` | The evidence conflicts or has missing packets |
+| `not performed` (shown as `skipped`) | The step did not happen |
+| `not recorded` (shown as `-`) | No source records this step |
+
+**d. Slow or not?** Default limits: DNS 100, TCP 100, TLS 200, server 1000, download 1000 ms. These are our choices, and `--threshold` changes them.
+
+**e. Two sources, two numbers?** The pcap leads, because it saw the network itself. If they differ by more than both 5 ms and 10%, the number is marked `!`.
+
+## 6. Plain words: `nir/gui.py` and `nir/hints.py`
+
+`gui.py` turns numbers into a sentence. `hints.py` says, for each missing number, how to record it next time.
+
+## 7. The page: `nir/web.py`, `nir/ui.py` and `nir/static/`
+
+- `web.py` is a small server from Python's own library. It listens on `127.0.0.1`, which means your computer only.
+- `ui.py` draws the page, `app.css` holds the colours, `app.js` the interaction.
+- `brand.py` holds the name, so it changes in one place.
+
+**Safety:** text from your files is escaped, so it cannot run as code. A **CSP** rule lets the browser run only the program's own scripts. Uploads need a secret token, so another website cannot upload something behind your back.
+
+## 8. Tests: `tests/`
+
+- **237** normal tests, in about a minute.
+- `tests/hard/` holds the 3009 hard cases.
+- The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
+
+---
+
+[Previous](04-story.en.md) · [Index](README.md) · [Next](06-questions.en.md) · [العربي](05-how-the-code-works.ar.md)
