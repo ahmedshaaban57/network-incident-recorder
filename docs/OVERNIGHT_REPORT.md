@@ -21,7 +21,7 @@
 - **8 حالات في المعمل** مش bugs: 3 سلوك Chrome (اتصال احتياطي) و 5 توقّع غلط في التست نفسه. سبتهم FAIL بأمانة.
 - **REA:** مفيش أداة مقفولة رخصتها بتسمح، فملف `docs/rea-requests.md` مفيهوش طلبات.
 
-- **CI على GitHub وقف:** من الساعة 10:10 UTC يوم 21 ديسمبر GitHub بيرفض يشغّل أي job: "recent account payments have failed or your spending limit needs to be increased". فـ PRs من #16 لـ #21 باينة حمرا بس مفيش تست اتشغّل أصلاً. التستات كلها عدّت عندي (234 تست OK)، وقبل الوقف كان CI على #13 لـ #18 أخضر (ما عدا fuzz case اتصلّحت). محتاج تظبط Billing & plans في GitHub، وبعدها أعمل re-run.
+- **CI على GitHub وقف:** من الساعة 09:06 UTC يوم 21 ديسمبر GitHub بيرفض يشغّل أي job: "recent account payments have failed or your spending limit needs to be increased". فـ PRs من #16 لـ #21 باينة حمرا بس مفيش تست اتشغّل أصلاً. التستات كلها عدّت عندي (234 تست OK)، وقبل الوقف كان CI على #12 لـ #15 و #18 أخضر، و #16 و #17 كان فيهم fuzz case اتصلّحت قبل الوقف مباشرة. محتاج تظبط Billing & plans في GitHub، وبعدها أعمل re-run.
 
 ## 3. التحميلات
 
