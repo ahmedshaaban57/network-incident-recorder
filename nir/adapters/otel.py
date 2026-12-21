@@ -128,12 +128,16 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
         children.setdefault((s["trace"], s["parent"]), []).append(s)
 
     def descendants(s):
-        out, todo = [], [s]
+        # visited set: a span that names itself (or an ancestor) as parent must not loop forever
+        # (found by the phase 3 fuzzer: spans with empty ids hung `nir convert otel`)
+        out, todo, seen = [], [s], {id(s)}
         while todo:
             cur = todo.pop()
             for c in children.get((cur["trace"], cur["id"]), []):
-                out.append(c)
-                todo.append(c)
+                if id(c) not in seen:
+                    seen.add(id(c))
+                    out.append(c)
+                    todo.append(c)
         return out
 
     def where(s):
