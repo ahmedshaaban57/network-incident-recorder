@@ -358,6 +358,17 @@ def _tls_handshake(st: dict) -> int | None:
     return max(c, s)
 
 
+def _carried_request(st: dict) -> bool:
+    """True if the client sent a request on this connection: an HTTP request TShark could read, or
+    an encrypted TLS record after the handshake (a spare connection only does the handshake)."""
+    if st["requests"]:
+        return True
+    hs = _tls_handshake(st)
+    if hs is None:
+        return not st["tls"] and bool(st["server_data"])   # plain TCP that is not HTTP
+    return any(side == "c" and n > hs for n, side, _ in st["tls_recs"])
+
+
 def _retrans_note(st: dict, after: int, upto: int) -> str:
     """Detail suffix counting the segments TShark flagged as retransmitted in frames (after, upto]."""
     frames = [n for n in st["retr"] if after < n <= upto]
@@ -764,8 +775,12 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             # Order connections by their first request: a browser may open a spare connection
             # first that only carries a later request (Chrome; hard-test bug L2). The lookup
             # belongs to the request that waited for it.
+            # A spare connection that never carried a request (Chrome opens one or two while the
+            # first handshake is slow) comes after every connection that did, so it cannot take
+            # the lookup; when no connection shows traffic, SYN order decides as before.
             order_ts = float(by_frame[st["requests"][0]]["frame.time_epoch"]) if st["requests"] else syn_ts
-            dns_jobs.append((order_ts, syn_ts, st["syn"], host, conn, f"SYN frame {st['syn']}"))
+            dns_jobs.append((0 if _carried_request(st) else 1, order_ts, syn_ts, st["syn"], host, conn,
+                             f"SYN frame {st['syn']}"))
 
     # ---- QUIC connections (HTTP/3) ---------------------------------------------------
     for q in _quic_connections(rows):
@@ -773,7 +788,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         block_end[q["conn"]] = len(events)
         if q["host"]:
             q_ts = float(by_frame[q["start"]]["frame.time_epoch"])
-            dns_jobs.append((q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
+            dns_jobs.append((0, q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
 
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.
@@ -792,7 +807,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             first_any.setdefault(c, e)
             if e["phase"] == "app" and e["edge"] == "start":
                 first_app.setdefault(c, e)
-    for _, conn_ts, _, host, conn, start_label in sorted(dns_jobs):
+    for _, _, conn_ts, _, host, conn, start_label in sorted(dns_jobs):
         after = last_conn_to_host.get(host, float("-inf"))
         lst, keys = by_name.get(host, []), qts_of.get(host, [])
         window = lst[bisect.bisect_right(keys, after):bisect.bisect_left(keys, conn_ts)]
