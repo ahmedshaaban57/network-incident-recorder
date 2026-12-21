@@ -5,14 +5,55 @@ Numbers are copied from real runs; nothing was tuned after seeing results. Detai
 `tests/hard/REPORT_LAB.md` (lab) and `tests/hard/REPORT_DATA.md` (data), raw totals in
 `tests/hard/results/summary.json`. How to run: `tests/hard/README.md`.
 
-> **Version of this report: phase 3 (before fixes).** Phase 4 fixes the NIR bugs listed below and
-> updates this file with a re-run.
+> **Version of this report: phase 4, after the fixes** (re-run 2026-12-21 on the final code of the
+> phase-4 PRs, which is also the code of PRs 19 to 21). The phase-3 results (before fixes) are kept
+> below for comparison.
 
 Machine: cloud Linux VM, kernel 6.18 (no `sch_netem`), 4 CPUs, Python 3.13, TShark 4.2.2, curl
-8.5.0, Chromium headless (Playwright), Zeek 9.0.2, Suricata 7.0.3. Runs: lab 2026-12-20 (229 s),
-data 2026-12-21 (379 s).
+8.5.0, Chromium headless (Playwright), Zeek 9.0.2, Suricata 7.0.3.
 
-## Results (phase 3, before fixes)
+## Results after the fixes (phase 4)
+
+| part | group | cases | pass | fail | not run | before fixes (pass / fail) |
+|---|---|---:|---:|---:|---:|---|
+| lab | known-answer scenarios (curl x5, Chrome x3, 11 scenarios) | 88 | 68 | 8 | 12 | 57 / 19 |
+| data | CLI edge cases (bad paths, bad options) | 29 | 29 | 0 | 0 | 5 / 24 |
+| data | honesty: remove every edge of every fixture | 425 | 425 | 0 | 0 | 417 / 8 |
+| data | honesty: delete packets (SYN-ACK, DNS answer, first byte, ServerHello) | 113 | 104 | 0 | 9 | 104 / 0 |
+| data | public captures vs TShark's own fields | 120 | 98 | 0 | 22 | 98 / 0 |
+| data | out-of-order copies | 8 | 4 | 4 | 0 | 1 / 7 |
+| data | truncated copies (cut at 10 points, 2 files) | 20 | 16 | 4 | 0 | 16 / 4 |
+| data | synthetic IPv6 | 3 | 3 | 0 | 0 | 3 / 0 |
+| data | fuzzing, 200 mutations x 11 importers | 2200 | 2200 | 0 | 0 | 1597 / 603 |
+| data | very large capture (427 MB, 4.1 million packets) | 3 | 0 | 1 | 2 | 0 / 1 |
+| **all** | | **3009** | **2947** | **17** | **45** | 2288 / 676 |
+
+Lab: 88 runs on the final code (229 s of scenarios, about 25 min with captures and oracles). Data:
+the full run took 796 s; the big-file group was run again after the last speed fix.
+
+**Every remaining failure has a root cause, and none of them is a wrong number from NIR:**
+
+| id | failing cases | root cause | kind |
+|---|---:|---|---|
+| L3 | 3 (lab Chrome `synloss`) | Chrome opens a backup connection 250 ms after the first SYN is lost and sends the request on it. NIR measures each connection correctly (the used one connects in under 1 ms, HAR agrees); the 1 s the lab expects is on the unused connection. Invisible to NIR and to Chrome's own HAR. | client behaviour (limit) |
+| L4 | 5 (lab curl `dataloss`) | the lab expected a 200 ms retransmission timeout, but Linux did a fast retransmit in about 2 ms (TShark agrees). No phase was slow, so NIR rightly blamed none. | test expectation error (kept as FAIL, see D11) |
+| O2 | 4 (out-of-order, `zeek-http_bro.org`) | this capture has runs of up to 9 packets with the **same** timestamp. Once shuffled, their true order cannot be recovered by sorting (reordercap keeps the shuffled order), so TShark sees out-of-order segments and NIR reports the transfer as `ambiguous` instead of a number. The other capture is now fully fixed (O1). | limit (honest: ambiguous, not a wrong number) |
+| T1 | 4 (truncated) | when the cut removes the HTTP request, the request disappears and with it its complete DNS and TCP numbers (NIR reports per request). | design limit (Future work: per-connection entries) |
+| B1 | 1 (+2 not run) (big file) | improved, not fully fixed: phase 3 needed 7.9 GiB; after streaming TShark's output and removing three quadratic steps in NIR's own code the 427 MB capture converts in 300 s with a peak of 4.35 GiB, still 9 % over the 4 GiB limit. The rest is the per-packet rows and events kept in memory (a design change, Future work). Import and summary are not run when conversion fails the limit. | NIR limit (partly fixed) |
+
+**Fixed in phase 4** (PR in brackets): E1 CLI errors (#13), F1-F5 importer crashes and an OTel hang
+(#13), F6 a JSON file given as a capture made TShark 4.6 slow (#16), H1 hints for composite phases
+(#14), O1 out-of-order captures (#15), B1 memory and quadratic time on big captures (#16), L1 late
+retransmissions named (#17), L2 DNS joined to Chrome's spare connection (#18, two commits).
+
+The weekly CI job (`.github/workflows/hard-tests.yml`) runs both heavy parts and fails only on a
+failure that is not in this table (`tests/hard/check_known.py`).
+
+## History: results of phase 3, before the fixes
+
+The rest of this file is the phase-3 report as written then.
+
+### Results (phase 3, before fixes)
 
 | part | group | cases | pass | fail | not run |
 |---|---|---:|---:|---:|---:|

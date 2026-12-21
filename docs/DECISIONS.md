@@ -14,6 +14,13 @@ them can be reversed in the morning.
 | D7 | 1 | `lab/quic-requirements.txt` pins only `aioquic`; its dependencies float. Recorded in `docs/THIRD_PARTY.md`, not changed. | Out of scope for cleanup. |
 
 | D8 | 3-7 | The night was cut by two usage-limit pauses (00:51-05:22 and 05:35-23:01 UTC, then 23:30-04:03). To finish, phase 3's two parts ran as Sonnet subagents in parallel (separate git worktrees), and from phase 4 on I built the fixes directly instead of through a subagent (same plan files, same review and full test runs). | Finishing the phases mattered more than who typed the code; every change is still planned in docs/plans and tested. |
+| D9 | 4 | Added a check that refuses a JSON or XML file given as a packet capture, before TShark runs (fuzz finding F6, found when CI on PR 16/17 timed out with TShark 4.6). Put on the p4-memory branch (PR 16) and merged forward. | TShark 4.6 can read JSON itself and was slow on a deeply nested file; a capture never starts with `[`, `{` or `<`. The message names the right importer. |
+| D10 | 4 | The re-run after fixes showed the L2 fix (PR 18) was incomplete: Chrome's spare connection sends no request at all. The second fix went on the same PR 18 branch. | Same bug, same PR. |
+| D11 | 4 | Lab failures L3 (Chrome backup connection) and L4 (lab expected an RTO, Linux did a fast retransmit) stay counted as FAIL; test expectations were not changed after seeing results. The weekly CI job uses `tests/hard/check_known.py`, which lists every documented failure with its id, so it turns red only for a NEW failure. | Honest numbers. Ahmed can decide to rewrite L4's expectation. |
+| D12 | 4 | Big-file speed: a second B1 fix (one-pass DNS placement, PR 16 branch). TShark's two-pass mode (`-2`) was kept although it is most of TShark's time. | Removing `-2` could change numbers in edge cases; not safe overnight without review. Listed as nice-to-have. |
+| D13 | 7 | The release candidate is tag `v0.4.0-rc1` on the phase-7 branch head (not merged), published as a GitHub pre-release. The final tag waits until Ahmed merges the stack. | A tag can be deleted; it merges nothing. |
+| D14 | 6 | `START_NIR.bat` does not sync from GitHub (START_PROJECT.bat still does, for Ahmed's laptop) and uses `incidents.db` in the project folder, the same database as NIR.bat. | A one-click file for anyone must not run git; one database avoids "where did my data go". |
+| D15 | 7 | README screenshots come from the synthetic example incident (`fixtures/`), never from a real capture. | No real addresses or names in a public README. |
 
 ## Downloads installed in the cloud machine (pre-approved rules)
 
@@ -31,3 +38,6 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 
 | # | Name | What it does | Phase | Size | Where | License |
 |---|---|---|---|---|---|---|
+| 1 | Wireshark/TShark 4.6 for the cloud test machine | the same TShark version as CI, to reproduce 4.6-only behaviour (like F6) here | 3, 4 | about 35 MB | cloud | GPL-2.0-or-later |
+
+Why it waits: Ubuntu 24.04 ships only 4.2.2. 4.6 comes from the Wireshark team's Launchpad PPA, which is neither the distro archive nor wireshark.org itself, so it is not clearly inside the pre-approved sources.

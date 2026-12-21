@@ -109,11 +109,11 @@ new work on top of them and tell Ahmed the order to merge them.
 | Phase | Status | PR |
 |---|---|---|
 | Start (PR 3 + PR 4 merged locally as the base) | done, 151 tests run, 150 OK, 1 skipped | base of phase 1 |
-| 1 Cleanup | in progress | |
-| 2 Competitor study + must-haves | not started | |
-| 3 Hard tests | not started | |
-| 4 Fixes | not started | |
-| 5 GUI | not started | |
-| 6 START_NIR.bat | not started | |
-| 7 GitHub-ready | not started | |
+| 1 Cleanup | done: archive, evidence moved, license table, history audit | #5 |
+| 2 Competitor study + must-haves | done: 10 tools studied, 5 must-haves built, 7 nice-to-haves left for review | #6, #7-#11 |
+| 3 Hard tests | done: 3009 cases, first report (2288 pass / 676 fail / 45 not run) | #12 |
+| 4 Fixes | done: E1, F1-F6, H1, O1, B1 (partly), L1, L2; re-run 2947 pass / 17 fail / 45 not run, every failure root-caused | #13-#18 |
+| 5 GUI | done: drop a file, one plain answer, More details | #19 |
+| 6 START_NIR.bat | done, CI-tested on Windows; laptop test is on the morning list | #20 |
+| 7 GitHub-ready | done: README with screenshots and results, weekly hard-test CI, tag v0.4.0-rc1 | #21 |
 | 8 License, public | not now (Ahmed only) | |
