@@ -21,7 +21,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import report, store
+from . import gui, report, store
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
 
@@ -49,6 +49,11 @@ code{font:12px ui-monospace,Menlo,Consolas,monospace;background:#f1f3f6;padding:
 details summary{cursor:pointer;color:#2f6fde}
 .drop{flex:1 1 100%;border:2px dashed #9aa6b8;border-radius:6px;padding:18px;text-align:center;color:#555;background:#fafbfc}
 .drop input{border:0;margin-top:6px}.ok{color:#1d7a35}.err{color:#b3261e;font-weight:600}
+.drop.over{border-color:#2f6fde;background:#eef4ff}
+.answer{font-size:20px;font-weight:650;margin:2px 0 8px}.answer.ok{color:#1d7a35}
+.tabs a{display:inline-block;padding:6px 14px;margin-right:6px;border-radius:5px 5px 0 0;background:#e6e9ef;color:#1d2330;text-decoration:none}
+.tabs a.on{background:#fff;border:1px solid #dde1e7;border-bottom-color:#fff;font-weight:600}
+dl.marks dt{font-weight:700;float:left;width:90px;clear:left}dl.marks dd{margin:0 0 6px 100px}
 """
 
 
@@ -106,19 +111,84 @@ def _waterfall(t) -> str:
     return "".join(out)
 
 
-def _upload_form(token: str, branch: str, service: str) -> str:
-    return f"""<form method="post" action="/upload" enctype="multipart/form-data" style="margin-top:14px">
+def _upload_form(token: str, branch: str, service: str, scopes=()) -> str:
+    branches = "".join(f"<option value='{esc(b)}'>" for b in sorted({sc[0] for sc in scopes}))
+    services = "".join(f"<option value='{esc(v)}'>" for v in sorted({sc[1] for sc in scopes}))
+    return f"""<form method="post" action="/upload" enctype="multipart/form-data" id="addform">
       <input type="hidden" name="token" value="{esc(token)}">
-      <label>Branch (site)<input name="branch" required value="{esc(branch)}" placeholder="cairo-office"></label>
-      <label>Service<input name="service" required value="{esc(service)}" placeholder="payments-api"></label>
+      <label class="drop" id="drop"><b>1. Drop your file here</b> or click to choose it<br>
+        <span class="muted">packet capture (pcap/pcapng), browser HAR, curl output, Sysmon export, k6, blackbox,
+        Zeek logs, OpenTelemetry traces, a TLS key log, or a .zip of them</span>
+        <input type="file" name="files" id="files" multiple required>
+        <span id="picked" class="muted"></span></label>
+      <label>2. Branch (site)<input name="branch" required value="{esc(branch)}" placeholder="cairo-office" list="branches"></label>
+      <label>3. Service<input name="service" required value="{esc(service)}" placeholder="payments-api" list="services"></label>
       <label>Started at (curl/blackbox only)<input name="started_at" placeholder="2026-12-10T09:00:00+02:00"></label>
-      <label class="drop">Add evidence: drop files here or click to choose (pcap/pcapng, HAR, curl JSON, k6 JSON,
-        blackbox probe, Zeek logs, OTLP JSON traces, nir JSONL, TLS key log, or a .zip of them)
-        <input type="file" name="files" multiple required></label>
-      <button>Upload and import</button></form>"""
+      <datalist id="branches">{branches}</datalist><datalist id="services">{services}</datalist>
+      <button>Find where the delay started</button></form>
+      <script>
+      (function(){{var d=document.getElementById('drop'),f=document.getElementById('files'),p=document.getElementById('picked');
+      function show(){{p.textContent=f.files.length?' Chosen: '+Array.prototype.map.call(f.files,function(x){{return x.name}}).join(', '):'';}}
+      ['dragenter','dragover'].forEach(function(e){{d.addEventListener(e,function(ev){{ev.preventDefault();d.classList.add('over');}});}});
+      ['dragleave','drop'].forEach(function(e){{d.addEventListener(e,function(ev){{ev.preventDefault();d.classList.remove('over');}});}});
+      d.addEventListener('drop',function(ev){{if(ev.dataTransfer&&ev.dataTransfer.files.length){{f.files=ev.dataTransfer.files;show();}}}});
+      f.addEventListener('change',show);}})();
+      </script>"""
 
 
-def page_upload_result(items, branch: str, service: str) -> str:
+def _simple_html(a, qs: str) -> str:
+    """The simple view: one plain-English answer and the slowest connections."""
+    ans = gui.simple_answer(a)
+    cls = "answer" + ("" if ans["phase"] and any(t.phases[p].slow for t in a.requests for p in PHASES) else " ok")
+    h = [f"<section><h2>Answer</h2><p class='{cls}'>{esc(ans['headline'])}</p>"]
+    h += [f"<p>{esc(line)}</p>" for line in ans["lines"]]
+    rows = gui.slowest_connections(a)
+    if rows:
+        h.append("<h3>Slowest connections</h3><table><tr><th>request</th><th>server</th><th>total measured</th>"
+                 "<th>biggest step</th></tr>")
+        for r in rows:
+            big = (f"{esc(gui.PLAIN.get(r['biggest'], (r['biggest'],))[0])}: {gui._ms(r['biggest_ms'])}"
+                   if r["biggest"] else "<span class='unknown'>nothing could be timed</span>")
+            tot = gui._ms(r["total_ms"]) if r["total_ms"] is not None else "unknown"
+            h.append(f"<tr><td>{esc(r['request'])}</td><td>{esc(r['host'] or '-')}</td><td>{tot}</td><td>{big}</td></tr>")
+        h.append("</table>")
+    if a.requests:
+        h.append("<details><summary>Where the delay started, request by request</summary><ul>"
+                 + "".join(f"<li><b>{esc(t.request_id)}</b>: {esc(t.finding)}</li>" for t in a.requests)
+                 + "</ul></details>")
+    h.append(f"<p class='muted'>Measured times only, from your evidence; NIR does not guess a cause. "
+             f"<a href='/?{esc(qs)}&amp;view=details'>More details</a> · <a href='/report.md?{esc(qs)}'>Report</a></p></section>")
+    return "".join(h)
+
+
+def _explained_html(a) -> str:
+    """Details view: every phase in plain words with the file and line (and packet) behind it."""
+    h = ["<section><h2>Each request, step by step</h2>"]
+    for t in a.requests:
+        h.append(f"<h3>{esc(t.request_id)}</h3><table><tr><th>step</th><th>result</th><th>what it means</th>"
+                 "<th>where the number came from</th></tr>")
+        for p in PHASES:
+            ph = t.phases[p]
+            name, meaning = gui.PLAIN[p]
+            res = esc(ph.display()) if hasattr(ph, "display") else esc(ph.status)
+            if ph.status == "observed":
+                src = (f"start: <code>{esc(ph.start.ref)}</code> {esc(ph.start.detail or '')}<br>"
+                       f"end: <code>{esc(ph.end.ref)}</code> {esc(ph.end.detail or '')}")
+            else:
+                src = esc(ph.reason or "") + (f"<br><span class='muted'>How to get this next time: {esc(ph.hint)}</span>"
+                                              if ph.hint else "")
+            cls = "slow" if ph.slow else ("unknown" if ph.status in ("unknown", "ambiguous") else "")
+            h.append(f"<tr><td>{esc(name)}<br><span class='muted'>{esc(PHASE_LABEL[p])}</span></td>"
+                     f"<td class='{cls}'>{res}</td><td>{esc(meaning)}</td><td>{src}</td></tr>")
+        h.append("</table>")
+    h.append("</section><section><h2>What the marks mean</h2><dl class='marks'>")
+    h += [f"<dt>{esc(m)}</dt><dd>{esc(txt)}</dd>" for m, txt in gui.MARKS]
+    h.append("</dl><p class='muted'>Every number is the time between two moments in your evidence; the file and "
+             "line (and packet frame number for captures) of both moments are shown above.</p></section>")
+    return "".join(h)
+
+
+def page_upload_result(items, branch: str, service: str, db: str = "") -> str:
     rows = []
     for it in items:
         if it.error:
@@ -132,9 +202,18 @@ def page_upload_result(items, branch: str, service: str) -> str:
                 status += f"<br><span class='err'>rejected {esc(m)}</span>"
         rows.append(f"<tr><td><code>{esc(it.name)}</code></td><td>{esc(it.kind or '?')}</td><td>{status}</td></tr>")
     qs = urlencode({"branch": branch, "service": service})
-    return _wrap(f"<section><h2>Upload result</h2><table><tr><th>file</th><th>detected as</th><th>result</th></tr>"
-                 f"{''.join(rows)}</table><p><a href='/?{esc(qs)}'>Show the timeline for {esc(branch)} / {esc(service)}</a>"
-                 f" · <a href='/'>Back</a></p></section>")
+    answer = ""
+    if db and any(not it.error for it in items):
+        try:
+            with closing(store.connect(db)) as conn:
+                answer = _simple_html(analyse(conn, branch, service), qs)
+        except ValueError as exc:
+            answer = f"<section class='amb'>Could not analyse: {esc(exc)}</section>"
+    ok = sum(1 for it in items if not it.error)
+    return _wrap(answer + f"<section><details {'open' if not answer else ''}><summary>Files read: {ok} of {len(items)}"
+                 f"</summary><table><tr><th>file</th><th>detected as</th><th>result</th></tr>"
+                 f"{''.join(rows)}</table></details><p><a href='/?{esc(qs)}'>Open {esc(branch)} / {esc(service)}</a>"
+                 f" · <a href='/'>Add another file</a></p></section>")
 
 
 def page_index(db: str, q: dict, token: str = "") -> str:
@@ -154,7 +233,7 @@ def page_index(db: str, q: dict, token: str = "") -> str:
       <label>Until<input name="until" value="{esc(until)}" placeholder="2026-12-10T09:10:00Z"></label>
       <button>Show timeline</button></form>"""]
     if token:
-        body.append(_upload_form(token, branch, service))
+        body.append(_upload_form(token, branch, service, scopes))
     if not scopes:
         body.append("<section>No events imported yet. Add evidence with the form above, or run "
                     "<code>nir --db FILE add ...</code>.</section>")
@@ -167,7 +246,14 @@ def page_index(db: str, q: dict, token: str = "") -> str:
         return _wrap("".join(body))
     qs = urlencode({k: v for k, v in (("branch", branch), ("service", service), ("since", since),
                                      ("until", until)) if v})
-    body.append(_analysis_html(a, qs))
+    details = q.get("view") == "details"
+    body.append(f"<p class='tabs' style='margin:14px 0 0'><a href='/?{esc(qs)}' class='{'' if details else 'on'}'>"
+                f"Simple</a><a href='/?{esc(qs)}&amp;view=details' class='{'on' if details else ''}'>More details</a></p>")
+    if details:
+        body.append(_explained_html(a))
+        body.append(_analysis_html(a, qs))
+    else:
+        body.append(_simple_html(a, qs))
     return _wrap("".join(body))
 
 
@@ -355,7 +441,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                 return self._send(400, "text/plain", f"upload failed: {exc}\n")
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
-            return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service))
+            return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service, db))
 
         def log_message(self, *args):
             pass
