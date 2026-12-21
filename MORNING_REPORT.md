@@ -11,6 +11,15 @@
   inferred there (no Chrome key log), with at most 5.3 ms of spread.
 - Tests: 137 run, 137 OK locally (TShark 4.2.2).
 
+## Update 2026-12-16: Sysmon importer (PR, not merged)
+
+* `nir add` / `nir convert sysmon` read Sysmon **Event 3** (network connection) and **Event 22**
+  (DNS query) from XML, JSON or EVTX (EVTX via Windows' built-in wevtutil). No new dependencies.
+* Sysmon logs one moment per event, so it gives `tcp end` and `dns end` edges only: durations
+  stay unknown, never estimated. Its value is "which program talked to which host, and did DNS fail".
+* Tested on 3 small files from splunk/attack_data (64 Event 3, 8 Event 22, 1 non-Sysmon) plus
+  synthetic cases for joins and formats. How to export your own log: `docs/SYSMON.md`.
+
 ## Update 2026-12-14: v0.3 (TLS, OpenTelemetry, upload, Windows installer, CI)
 
 **Honest status by roadmap stage** (`DEVELOPMENT_ROADMAP.md`):
