@@ -85,7 +85,11 @@ py -m nir --db demo.db serve
 
 **Stop it:** click the PowerShell window and press **Ctrl+C**.
 
-## 4a. The easy way (new in v0.3): INSTALL.bat, then add your own evidence
+## 4. The easiest way (new): double-click START_NIR.bat
+
+Double-click **`START_NIR.bat`** in the project folder. The first time it installs everything it needs into that folder (about a minute, internet needed once). Then your browser opens on **http://127.0.0.1:8765/**: drop a capture or log file on the page, type the branch and service, and press **Find where the delay started**. Keep the black window open while you use NIR; close it to stop. `START_NIR.bat demo` shows a small example incident. If Python or Wireshark is missing, the window says so and gives the download link.
+
+## 4a. The older way (v0.3): INSTALL.bat, then add your own evidence
 
 Your laptop copy is in `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` and updates itself from GitHub (`SYNC_NOW.bat`).
 

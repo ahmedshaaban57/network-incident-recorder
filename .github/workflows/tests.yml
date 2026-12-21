@@ -67,3 +67,22 @@ jobs:
           set NIR_TSHARK=%ProgramFiles%\Wireshark\tshark.exe
           NIR.bat --db ci.db add evidence\lab-tls\tls.pcap evidence\lab-tls\tls-keylog.txt --branch lab --service tls
           NIR.bat --db ci.db timeline --branch lab --service tls
+      - name: START_NIR.bat opens the page (one-click start)
+        shell: pwsh
+        env:
+          NIR_NO_BROWSER: "1"
+          NIR_NO_PAUSE: "1"
+        run: |
+          $p = Start-Process cmd.exe -ArgumentList '/c', 'START_NIR.bat', 'demo' -PassThru -NoNewWindow
+          $body = $null
+          foreach ($i in 1..60) {
+            Start-Sleep -Seconds 2
+            try { $body = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8765/).Content; break } catch { }
+          }
+          Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Get-Process nir -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $body) { throw 'START_NIR.bat did not open http://127.0.0.1:8765/ within 120 s' }
+          if ($body -notmatch 'Drop your file here') { throw 'the page has no drop zone' }
+          if ($body -notmatch 'Most of the delay was') { throw 'the demo answer is missing' }
+          'START_NIR.bat demo: page answered with the drop zone and the plain answer'
