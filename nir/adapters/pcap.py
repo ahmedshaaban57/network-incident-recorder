@@ -56,6 +56,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 from ..hints import HTTPS_NO_KEYS, QUIC_MARK
 from ..schema import lookup_failed
@@ -117,6 +118,11 @@ def _request_ids(lines) -> set:
                 out.add(parts[1].lower())
     return out
 
+
+# Pure TCP ACKs carry nothing NIR measures (no payload, no SYN/FIN/RST, no TShark analysis flag);
+# leaving them out halves the rows of a big capture (hard-test bug B1, memory).
+DISPLAY_FILTER = ("dns || quic || (tcp && (tcp.len > 0 || tcp.flags.syn == 1 || tcp.flags.fin == 1 "
+                  "|| tcp.flags.reset == 1 || tcp.analysis.flags || http || tls))")
 
 _FRAME_TEXT = re.compile(r"\b(frames?) (\d+(?:(?:, |-)\d+)*)")
 
@@ -218,7 +224,7 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
     """Rows for every dns/tcp/quic packet in file order. A capture cut short (TShark exits non-zero, saying the
     file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
     any other non-zero exit raises PcapError."""
-    cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp || quic", "-T", "json"]
+    cmd = [tshark, "-n", "-2", "-r", path, "-Y", DISPLAY_FILTER, "-T", "json"]
     if keylog:
         if not os.path.isfile(keylog):
             raise PcapError(f"TLS key log not found: {keylog}")
@@ -235,14 +241,22 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
         if returncode != 0 and not damaged:
             raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
         rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
+        shared: dict = {}
         with open(out, encoding="utf-8", errors="replace") as fh:
             for pkt in _iter_json_array(fh):
                 if pkt is _END:
                     complete = True
                     break
                 layers = pkt["_source"]["layers"]
-                rows.append({k: v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
-                             for k, v in layers.items()})
+                # Share the field names and short values between rows: each packet is decoded on
+                # its own, so without this every row held its own copies (B1, memory).
+                row = {}
+                for k, v in layers.items():
+                    v = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
+                    if isinstance(v, str) and len(v) <= 24:
+                        v = shared.setdefault(v, v)
+                    row[sys.intern(k)] = v
+                rows.append(row)
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
     if not complete:
