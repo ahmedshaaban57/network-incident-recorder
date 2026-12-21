@@ -13,6 +13,8 @@ Recognised inputs (by content, not by file name):
   blackbox  blackbox_exporter /probe output with probe_http_duration_seconds (needs a start time)
   zeek      conn.log / dns.log / http.log (TSV or JSON) in the same batch or zip
   otel      OTLP/JSON traces (resourceSpans), e.g. the OpenTelemetry Collector file exporter
+  sysmon    Sysmon Event 3 / Event 22 records: XML (wevtutil, Event Viewer, Splunk), JSON
+            (evtx_dump, Winlogbeat, PowerShell ConvertTo-Json) or EVTX (Windows only, via wevtutil)
   nir       nir's own schema-v1 JSONL (events and claims)
 A .zip is unpacked first (no absolute paths or "..", size-capped).
 """
@@ -80,6 +82,9 @@ def detect(path: str) -> str | None:
         return "zip"
     if KEYLOG.search(head):
         return "keylog"
+    from .adapters import sysmon
+    if sysmon.sniff(head):
+        return "sysmon"
     name = os.path.basename(path).lower()
     if name.endswith(".meta.json"):
         return "sidecar"
@@ -286,7 +291,20 @@ def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[l
         from .adapters import otel
         events, meta = otel.convert(path, branch, service)
         return events, f"{meta['spans']} span(s), {meta['traces']} trace(s)"
+    if kind == "sysmon":
+        from .adapters import sysmon
+        events, meta = sysmon.convert(path, branch, service)
+        return events, sysmon_note(meta)
     raise IngestError(f"no converter for {kind}")
+
+
+def sysmon_note(meta) -> str:
+    s = (f"Sysmon {meta['format']}: {meta['event3']} Event 3, {meta['event22']} Event 22, "
+         f"{meta['joined_dns']} lookup(s) joined to a connection")
+    skipped = [f"{meta[k]} {label}" for k, label in (("inbound", "inbound"), ("udp", "UDP"),
+               ("other", "other event(s)"), ("unreadable", "unreadable"), ("no_time", "without time"))
+               if meta[k]]
+    return s + (f"; not converted: {', '.join(skipped)}" if skipped else "")
 
 
 def _merge_keylogs(keylogs, pcap_path) -> str:
