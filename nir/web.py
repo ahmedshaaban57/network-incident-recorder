@@ -229,6 +229,8 @@ def _analysis_html(a, qs: str) -> str:
     for c in a.clock_offsets:
         h.append(f"<li>Clock offset: {esc(c['observer'])} is {c['median_ms']:+.1f} ms vs {esc(c['reference'])} "
                  f"({c['samples']} shared edges). Durations are unaffected.</li>")
+    for obs, text in a.caveats:
+        h.append(f"<li><b>Evidence caveat</b> ({esc(obs)}): {esc(text)}</li>")
     h.append(f"<li>Events that arrived out of order: {a.out_of_order}</li>"
              f"<li>Rejected lines: {len(a.rejects)}</li></ul></section>")
     if a.claims:

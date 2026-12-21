@@ -23,6 +23,9 @@ ALL_PHASES = PHASES + tuple(COMPOSITES)
 EDGES = ("start", "end", "skipped")
 REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
+# Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
+# content hash when absent, so events that do not use them hash exactly as before.
+EXTENDED = ("caveat",)
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
 
@@ -68,16 +71,17 @@ def normalise_event(rec: dict) -> dict:
     for key in REQUIRED:
         if key != "ts":
             _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation"):
+    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + EXTENDED:
         _check_str(rec, key, False)
     if rec["phase"] not in ALL_PHASES:
         raise SchemaError(f"phase must be one of {ALL_PHASES}, got {rec['phase']!r}")
     if rec["edge"] not in EDGES:
         raise SchemaError(f"edge must be one of {EDGES}, got {rec['edge']!r}")
-    unknown = set(rec) - set(REQUIRED) - set(OPTIONAL) - {"kind", "schema"}
+    unknown = set(rec) - set(REQUIRED) - set(OPTIONAL) - set(EXTENDED) - {"kind", "schema"}
     if unknown:
         raise SchemaError(f"unknown fields {sorted(unknown)}")
     out = {k: rec.get(k) for k in REQUIRED + OPTIONAL}
+    out.update({k: rec[k] for k in EXTENDED if rec.get(k) is not None})
     out["ts_us"] = parse_ts(rec.get("ts"))
     return out
 
@@ -97,6 +101,7 @@ def normalise_claim(rec: dict) -> dict:
 def content_hash(ev: dict) -> str:
     """Hash of the semantic content of an event (time normalised to microseconds)."""
     payload = {k: ev.get(k) for k in REQUIRED + OPTIONAL if k not in ("ts", "event_id")}
+    payload.update({k: ev[k] for k in EXTENDED if ev.get(k) is not None})
     payload["ts_us"] = ev["ts_us"]
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 

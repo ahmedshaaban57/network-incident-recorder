@@ -159,6 +159,9 @@ def _convert(args) -> int:
                   + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",
                   "frame numbers in 'detail' refer to the pcap above"]
+        for w in meta["warnings"]:
+            header.append(f"WARNING: the capture {w}; packets after the cut are missing")
+            print(f"warning: {meta['pcap']} {w}; packets after the cut are missing", file=sys.stderr)
     elif args.kind == "k6":
         from .adapters import k6
         events, meta = k6.convert(args.file, args.branch, args.service)

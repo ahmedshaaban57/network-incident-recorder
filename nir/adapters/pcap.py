@@ -97,7 +97,11 @@ def _request_ids(lines) -> set:
     return out
 
 
-def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None) -> list[dict]:
+def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
+               warnings: list | None = None) -> list[dict]:
+    """Rows for every dns/tcp/quic packet. A capture cut short (TShark exits non-zero, saying the
+    file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
+    any other non-zero exit raises PcapError."""
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
         raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
@@ -109,10 +113,23 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None) 
     for f in FIELDS:
         cmd += ["-e", f]
     proc = subprocess.run(cmd, capture_output=True, text=True)
-    if proc.returncode != 0:
-        raise PcapError(f"tshark failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
+    packets = None
+    # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
+    # releases, found by CI), so the message decides; 1 is a usage error and always fails.
+    if proc.returncode not in (0, 1) and ("cut short" in proc.stderr or "appears to be damaged" in proc.stderr):
+        try:
+            packets = json.loads(proc.stdout)
+        except ValueError:
+            pass
+        if packets is not None and warnings is not None:
+            msg = next((l for l in proc.stderr.splitlines() if l.startswith("tshark:")), proc.stderr.strip())
+            warnings.append(msg[msg.find("appears to"):].rstrip(".") if "appears to" in msg else msg)
+    if packets is None:
+        if proc.returncode != 0:
+            raise PcapError(f"tshark failed ({proc.returncode}): {proc.stderr.strip()[-500:]}")
+        packets = json.loads(proc.stdout or "[]")
     rows = []
-    for pkt in json.loads(proc.stdout or "[]"):
+    for pkt in packets:
         layers = pkt["_source"]["layers"]
         row = {}
         for k, v in layers.items():
@@ -284,15 +301,23 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         sha = hashlib.sha256(fh.read()).hexdigest()
     cap = os.path.basename(path)
     tag = sha[:12]
-    rows = run_tshark(path, tshark, keylog)
+    warnings: list[str] = []
+    rows = run_tshark(path, tshark, keylog, warnings)
     obs = f"pcap:{cap}"
     base = {"branch": branch, "service": service, "observer": obs}
     events: list[dict] = []
+    # A capture cut short is read up to the cut (finding: TShark exits 2 but still prints the
+    # packets). Every event carries the caveat so it reaches the report; edges that would have
+    # come from after the cut are simply absent, so those phases stay unknown.
+    caveat = (f"capture is incomplete: TShark reports the file {warnings[0]}; the {len(rows)} dns/tcp "
+              "packets before the cut were read and anything after it is missing" if warnings else None)
 
     def ev(ts_epoch, phase, edge, event_id, detail, **kw):
         e = dict(base, ts=iso_from_epoch(ts_epoch), phase=phase, edge=edge,
                  event_id=f"pcap:{tag}:{event_id}", detail=detail)
         e.update(kw)
+        if caveat:
+            e["caveat"] = caveat
         return e
 
     by_frame = {int(r["frame.number"]): r for r in rows}
@@ -548,5 +573,5 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             events.append(ev(t["ats"], "dns", "end", f"dns-r:{t['aframe']}",
                              f"frame {t['aframe']} answer {t['name']}", **common))
     meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows),
-            "keylog": os.path.basename(keylog) if keylog else None}
+            "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings}
     return events, meta

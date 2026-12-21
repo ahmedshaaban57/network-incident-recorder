@@ -83,6 +83,8 @@ def render_text(a: Analysis) -> str:
         out.append(f"  clock offset: {c['observer']} is {c['median_ms']:+.1f} ms vs {c['reference']} "
                    f"(median of {c['samples']} shared edges, range {c['min_ms']:+.1f}..{c['max_ms']:+.1f} ms); "
                    "durations are measured within one source and are not affected")
+    for obs, text in a.caveats:
+        out.append(f"  evidence caveat ({obs}): {text}")
     out.append(f"  rejected lines: {len(a.rejects)}")
     for r in a.rejects:
         out.append(f"    {r['source']}: {r['error']}")
@@ -154,6 +156,8 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                   f"`{c['reference']}` (median of {c['samples']} shared edges, range "
                   f"{c['min_ms']:+.1f} to {c['max_ms']:+.1f} ms). Durations are measured within one "
                   "source, so this only affects how rows from different sources interleave.")
+    for obs, text in a.caveats:
+        md.append(f"- Evidence caveat (`{obs}`): {text}")
     md.append("")
     md += ["## Evidence", ""]
     for t in a.requests:
@@ -200,6 +204,7 @@ def render_json(a: Analysis) -> str:
         "summary": summarize(a),
         "out_of_order": a.out_of_order,
         "clock_offsets": a.clock_offsets,
+        **({"caveats": [{"observer": o, "text": t} for o, t in a.caveats]} if a.caveats else {}),
         "claims": [{"ts": c.ts, "author": c.author, "text": c.text, "request_id": c.request_id,
                     "asserted_phase": c.asserted_phase, "source": c.source,
                     "assessment": c.assessment} for c in a.claims],
