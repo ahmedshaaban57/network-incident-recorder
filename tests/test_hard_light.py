@@ -91,9 +91,8 @@ class PacketRobustness(unittest.TestCase):
             _assert_all_pass(self, data_public.ipv6_synth_cases(w))
 
     @NEEDS_TOOLS
-    @unittest.expectedFailure
     def test_shuffled_packets_give_same_numbers(self):
-        # NIR bug O1: a capture whose packets are not in time order gives different numbers (some phases ambiguous,
+        # Was NIR bug O1 (fixed in phase 4: run_tshark reads a time-sorted copy via reordercap): a capture whose packets are not in time order gives different numbers (some phases ambiguous,
         # a few phases a number the ordered file does not give); it relies on TShark's file-order conversation tracking
         # (nir/adapters/pcap.py: rows are sorted by frame number, never by timestamp).
         with tempfile.TemporaryDirectory() as w:
