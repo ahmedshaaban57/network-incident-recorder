@@ -1,0 +1,333 @@
+{
+ "note": "Public captures used by tests/hard (never committed; cached in ~/.cache/nir-hard/pub or $NIR_HARD_CACHE). Pinned by SHA-256; total download size below.",
+ "total_bytes": 3557891,
+ "captures": [
+  {
+   "name": "zeek-http_bro.org.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/bro.org.pcap",
+   "size": 506533,
+   "sha256": "db39186852a33f676c9cb6ea2841d5f70776ea54185754a80c73e57c40d96994",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "multi-request",
+    "classic-pcap"
+   ]
+  },
+  {
+   "name": "zeek-http_get.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/get.pcap",
+   "size": 6335,
+   "sha256": "48c8c3a3560a13ffb03d4eb0ed14143fb57350ced7d6874761a963a8091b1866",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http"
+   ]
+  },
+  {
+   "name": "zeek-http_get-gzip.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/get-gzip.pcap",
+   "size": 1613,
+   "sha256": "20229a714d2d12326df158106308ce95b8603b99d7a7e7ef1af048db30a534e4",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http"
+   ]
+  },
+  {
+   "name": "zeek-http_ctu-62604-80.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/ctu-62604-80.pcap",
+   "size": 3520,
+   "sha256": "6f0fb055e2f897b0e774595d8d039e0bc290d7628e605871d231405d9c291673",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http"
+   ]
+  },
+  {
+   "name": "zeek-http_http-large-gap.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/http-large-gap.pcap",
+   "size": 1339,
+   "sha256": "a75f7d6df39a4255ccbc6198bf7e957a40286a1382c3ed515436df51fb5fb3e2",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "gap"
+   ]
+  },
+  {
+   "name": "zeek-http_cooper-grill-dvwa.pcapng",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http/cooper-grill-dvwa.pcapng",
+   "size": 23312,
+   "sha256": "5c90bbcbe4fb2d41f7e7bb146558fbefb45f25942f279e276256734eac5ac9f0",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "pcapng"
+   ]
+  },
+  {
+   "name": "zeek-http-vlan-0.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/http-vlan-0.pcap",
+   "size": 6391,
+   "sha256": "9774b12eff22035e4fd43b3de8fb0ae986d58c94175f08751105ea81c7539124",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "vlan"
+   ]
+  },
+  {
+   "name": "zeek-dns_long-connection.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/dns/long-connection.pcap",
+   "size": 2428,
+   "sha256": "35ff28464984dbcf507549b34f044f558a0e83e3a881802ae055fcbf43ddf2b3",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "dns",
+    "aaaa"
+   ]
+  },
+  {
+   "name": "zeek-dns53.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/dns53.pcap",
+   "size": 515,
+   "sha256": "02324d91deb3853f2c2f498db36dfc7f1018946a48d2fc50e825dff1d9309a2c",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "dns"
+   ]
+  },
+  {
+   "name": "zeek-ipv6-fragmented-dns.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/ipv6-fragmented-dns.pcap",
+   "size": 4772,
+   "sha256": "4bd8db26afda98a7d555a13c0c53230a2046c34ea1319f4e52578ff46e6e87bc",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "dns",
+    "ipv6"
+   ]
+  },
+  {
+   "name": "zeek-ipv6-http-atomic-frag.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/ipv6-http-atomic-frag.pcap",
+   "size": 4040,
+   "sha256": "00f1d3a522d98c2d42a2346add205aee02a83cb4dc8e8b81264eed9ae750574d",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "ipv6",
+    "http"
+   ]
+  },
+  {
+   "name": "zeek-tls_chrome-34-google.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/tls/chrome-34-google.pcap",
+   "size": 11582,
+   "sha256": "706d75a08f7db96cb0877815c9b682df3eab475012606ca074d3a5b47229ab4f",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "tls"
+   ]
+  },
+  {
+   "name": "zeek-tls_chrome-1250-tls-x25519-kyber.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/tls/chrome-1250-tls-x25519-kyber.pcap",
+   "size": 11949,
+   "sha256": "3b974fc05a5c59d103b1a24bb66e50d423cfe77d8dda2dad838a581203eeedb1",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "tls",
+    "tls13"
+   ]
+  },
+  {
+   "name": "zeek-tls_ecdhe.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/tls/ecdhe.pcap",
+   "size": 7510,
+   "sha256": "204e13c9c33d9b3efab41a46c616bcb5a4eebcb731c5db1b9bb7910a8a2c9051",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "tls"
+   ]
+  },
+  {
+   "name": "zeek-quic_chromium-115.0.5790.110-api-cirrus-com.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/quic/chromium-115.0.5790.110-api-cirrus-com.pcap",
+   "size": 5355,
+   "sha256": "1856b038a140033de17950a47b80f357abbf9c6eb3e3c12f545e6b0b12c3c2f6",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "quic"
+   ]
+  },
+  {
+   "name": "zeek-quic_curl-8.1.2-dev-http3-www-google-de.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/quic/curl-8.1.2-dev-http3-www-google-de.pcap",
+   "size": 32832,
+   "sha256": "495752b4eceed55a25989f64074bc4bef6eff3d20801ae701badd2768c83593f",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "quic"
+   ]
+  },
+  {
+   "name": "zeek-quic_firefox-102.13.0esr-blog-cloudflare-com.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/quic/firefox-102.13.0esr-blog-cloudflare-com.pcap",
+   "size": 568028,
+   "sha256": "a255dbb88a2b5854794049389244c3b1c18a94d3ade26d01badc5cad1146dd8e",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "quic"
+   ]
+  },
+  {
+   "name": "zeek-quic_quic_win11_firefox_google.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/quic/quic_win11_firefox_google.pcap",
+   "size": 434215,
+   "sha256": "ac5dc73f4f4e33e542431e2cbd24fb09c5c5e4f4cc4d8202b3c54ed3a1ae41ae",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "quic"
+   ]
+  },
+  {
+   "name": "zeek-quic_quicv2-http3-443.pcap",
+   "url": "https://raw.githubusercontent.com/zeek/zeek/master/testing/btest/Traces/quic/quicv2-http3-443.pcap",
+   "size": 5627,
+   "sha256": "bc5d31b24aa7f40999684b6a615e83d9fe93c6e0b3938b3937ab89d002d6ccc8",
+   "source": "zeek",
+   "license": "BSD-3-Clause (Zeek source tree, testing/btest/Traces; see https://github.com/zeek/zeek/blob/master/COPYING)",
+   "tags": [
+    "quic"
+   ]
+  },
+  {
+   "name": "wireshark-dns-mdns.pcap",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/dns-mdns.pcap",
+   "size": 72858,
+   "sha256": "4627bc7d6b0ae25c5d2f97ad317f1b53a7b050dd13d4c1d8e4a7b2b47f508f32",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "dns",
+    "aaaa",
+    "ipv6",
+    "tls"
+   ]
+  },
+  {
+   "name": "wireshark-challenge01_ooo_stream.pcapng.gz",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/challenge01_ooo_stream.pcapng.gz",
+   "size": 1522510,
+   "sha256": "c9f32bf77ab35b852d2c5d8b246c4ce1e6dddb0378b656279e669c21ae549ddf",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "tls",
+    "pcapng",
+    "multi-request",
+    "out-of-order-stream"
+   ]
+  },
+  {
+   "name": "wireshark-grpc_web.pcapng.gz",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/grpc_web.pcapng.gz",
+   "size": 19366,
+   "sha256": "3ce5b258e1d2966f6a8ba8174cf3b85da650f26a33b1242f78d738f4e598cac7",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "ipv6",
+    "pcapng",
+    "multi-request"
+   ]
+  },
+  {
+   "name": "wireshark-quic-with-secrets.pcapng",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/quic-with-secrets.pcapng",
+   "size": 44236,
+   "sha256": "b7c9de1238aef44d53dbe1add125a7b9e344e9063b98850c78dec23632b83942",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "quic",
+    "ipv6",
+    "tls",
+    "pcapng",
+    "embedded-keys"
+   ]
+  },
+  {
+   "name": "wireshark-tls12-dsb.pcapng",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/tls12-dsb.pcapng",
+   "size": 10260,
+   "sha256": "d6034147bd02a206cca5d335d11c1292e7ed44a42d58f342c05bbd31318f81d8",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "tls",
+    "http",
+    "pcapng",
+    "embedded-keys"
+   ]
+  },
+  {
+   "name": "wireshark-http2_follow_multistream.pcapng",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/http2_follow_multistream.pcapng",
+   "size": 247716,
+   "sha256": "e0a782d9abdf01c20fcf6040a4093d48eb9001207edea422cb1e314ad2796a9d",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "tls",
+    "http2",
+    "pcapng"
+   ]
+  },
+  {
+   "name": "wireshark-http-brotli.pcapng",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/http-brotli.pcapng",
+   "size": 1840,
+   "sha256": "dc3957f2348adc8f148cd776bef9e4bc2b3d062edc1b2aedc7c2a2b92b60b055",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "pcapng"
+   ]
+  },
+  {
+   "name": "wireshark-http-ooo.pcap",
+   "url": "https://raw.githubusercontent.com/wireshark/wireshark/master/test/captures/http-ooo.pcap",
+   "size": 1209,
+   "sha256": "75b515999c27187200d400810063a7ffb0404d4c966ccee731da9e5b3dc2e9ce",
+   "source": "wireshark",
+   "license": "GPL-2.0-or-later (Wireshark source tree, test/captures; see https://gitlab.com/wireshark/wireshark/-/blob/master/COPYING)",
+   "tags": [
+    "http",
+    "out-of-order-stream"
+   ]
+  }
+ ]
+}
