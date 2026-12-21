@@ -12,7 +12,7 @@
 | 4 تصليح اللي التستات لقته | PR لكل bug حقيقي | [#13](https://github.com/ahmedshaaban57/network-incident-recorder/pull/13) لـ [#18](https://github.com/ahmedshaaban57/network-incident-recorder/pull/18) | بعد التصليح: 2947 نجحت، 17 فشلت، 45 ما اتشغلتش. ولا فشل فيهم رقم غلط، وكل واحد له سبب مكتوب |
 | 5 الواجهة البسيطة | اسحب الملف، تاخد جملة واحدة بتقول التأخير فين، و"More details" بتشرح كل رقم | [#19](https://github.com/ahmedshaaban57/network-incident-recorder/pull/19) | 234 تست OK |
 | 6 تشغيل بضغطة | `START_NIR.bat` بيسطّب أول مرة ويفتح الصفحة | [#20](https://github.com/ahmedshaaban57/network-incident-recorder/pull/20) | متجرّب على Windows في CI |
-| 7 جاهز لـ GitHub | README جديد بصور ونتايج التستات والحدود و Future work، و CI أسبوعي للتستات التقيلة، و tag `v0.4.0-rc1` | #21 | نفس الأرقام |
+| 7 جاهز لـ GitHub | README جديد بصور ونتايج التستات والحدود و Future work، و CI أسبوعي للتستات التقيلة، والـ version بقت 0.4.0rc1 | [#21](https://github.com/ahmedshaaban57/network-incident-recorder/pull/21) | نفس الأرقام |
 
 ## 2. اللي ما خلصش وليه
 
@@ -45,4 +45,5 @@ Reply with the numbers you approve, for example OK 1, 3.
 - **ترتيب الـ merge:** PR 3، بعدين PR 4، بعدين #5، #6، #7، #8، #9، #10، #11، #12، #13، #14، #15، #16، #17، #18، #19، #20، #21.
 - **على اللابتوب:** دبل كليك على `START_NIR.bat` (مرة و Python و Wireshark موجودين)، وشغّل معمل التستات بـ netem في WSL (الخطوات في `tests/hard/README.md`).
 - **القرارات اللي خدتها مكانك:** D1 لـ D15 في `docs/DECISIONS.md`. أهمها: الـ tag `v0.4.0-rc1` على branch مش متعملها merge، وسبت فشل L3 و L4 من غير ما أغيّر التستات.
+- **الـ tag:** الكلاود مش مسموح له يعمل push لـ tags أو releases (GitHub رد 403). اعمله انت: في GitHub روح Releases ثم "Draft a new release"، اكتب tag `v0.4.0-rc1`، اختار branch `claude/project-thread-5vxbdr-p7-release`، وعلّم "Set as a pre-release".
 - **المرحلة 8** (الرخصة وإن الريبو يبقى public) مستنياك.

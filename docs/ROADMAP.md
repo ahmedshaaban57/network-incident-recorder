@@ -115,5 +115,5 @@ new work on top of them and tell Ahmed the order to merge them.
 | 4 Fixes | done: E1, F1-F6, H1, O1, B1 (partly), L1, L2; re-run 2947 pass / 17 fail / 45 not run, every failure root-caused | #13-#18 |
 | 5 GUI | done: drop a file, one plain answer, More details | #19 |
 | 6 START_NIR.bat | done, CI-tested on Windows; laptop test is on the morning list | #20 |
-| 7 GitHub-ready | done: README with screenshots and results, weekly hard-test CI, tag v0.4.0-rc1 | #21 |
+| 7 GitHub-ready | done: README with screenshots and results, weekly hard-test CI; tag v0.4.0-rc1 waits for Ahmed (the cloud may not push tags) | #21 |
 | 8 License, public | not now (Ahmed only) | |

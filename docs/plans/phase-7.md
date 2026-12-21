@@ -16,7 +16,7 @@
    run that installs tshark/tcpdump/iproute2 on Ubuntu and runs the heavy data part, and the lab
    part with `--quick` (root is available on GitHub runners), uploading `tests/hard/results/` as an
    artifact. Heavy runs are not on every push because the full data part takes about an hour.
-3. **Release candidate**: tag `v0.4.0-rc1` on the phase-7 branch head and create a GitHub
+3. **Release candidate** (could not be pushed from the cloud, 403; on the morning list): tag `v0.4.0-rc1` on the phase-7 branch head and create a GitHub
    pre-release pointing at it. The tag is on an unmerged branch (D-decision): the final tag waits
    until Ahmed merges the stack.
 4. Version: `pyproject.toml` and `nir/__init__.py` say 0.4.0rc1.
