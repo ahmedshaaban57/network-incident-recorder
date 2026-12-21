@@ -3,7 +3,8 @@
 What is measured, per HTTP/1.x request found in the capture:
   dns       first query -> answer, for the lookup that preceded this request's connection
             (retransmitted queries are emitted as duplicates of the start edge: finding T1)
-  tcp       client SYN -> server SYN-ACK; "skipped" when the request reused a connection (C1)
+  tcp       client SYN -> server SYN-ACK; "skipped" when the request reused a connection (C1).
+            A retransmitted SYN does not restart the clock; the detail names the frames.
   tls       ClientHello -> the frame that completes the handshake for the client: the later of
             the client's and the server's ChangeCipherSpec/Finished flights (TLS 1.3: the client's
             Finished; full TLS 1.2: the server's Finished). "skipped" for cleartext streams and
@@ -14,6 +15,8 @@ What is measured, per HTTP/1.x request found in the capture:
             like response data on the wire (finding L1).
   app       request frame -> first response payload byte (time to first byte, T2/C3)
   transfer  first response payload byte -> frame that completes the response
+            (for both, segments TShark flags as retransmitted inside the phase are counted in the
+            detail; durations are never adjusted)
 
 What is measured per QUIC connection (HTTP/3; findings Q1-Q4):
   tcp       "skipped": there is no TCP; QUIC runs over UDP and sets the connection up inside its
@@ -61,7 +64,11 @@ FIELDS = [
     "tls.handshake.extensions.supported_version", "tls.handshake.extensions_server_name",
     "quic.connection.number", "quic.header_form", "quic.long.packet_type",
     "quic.long.packet_type_v2", "quic.version", "quic.crypto.offset",
+    "tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
+    "tcp.analysis.spurious_retransmission",
 ]
+RETRANSMISSION = ("tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
+                  "tcp.analysis.spurious_retransmission")
 QUIC_V2 = "0x6b3343cf"
 # Long-header packet types (RFC 9000 17.2; RFC 9369 3.2 renumbers them for QUIC v2)
 _LONG_TYPES = {"v1": {"0": "initial", "1": "0rtt", "2": "handshake", "3": "retry"},
@@ -160,6 +167,25 @@ def _tls_handshake(st: dict) -> int | None:
     if c is None or s is None:
         return None
     return max(c, s)
+
+
+def _retrans_note(st: dict, after: int, upto: int) -> str:
+    """Detail suffix counting the segments TShark flagged as retransmitted in frames (after, upto]."""
+    frames = [n for n in st["retr"] if after < n <= upto]
+    if not frames:
+        return ""
+    return (f"; {len(frames)} retransmitted segment(s) in this phase (frame"
+            f"{'s' if len(frames) > 1 else ''} {', '.join(map(str, frames))}); duration not adjusted")
+
+
+def _handshake_note(st: dict, kind: str) -> str:
+    """Detail suffix when the SYN or SYN-ACK was sent again; the clock keeps the first one."""
+    frames = st[kind + "_retr"]
+    if not frames:
+        return ""
+    label = "SYN" if kind == "syn" else "SYN-ACK"
+    return (f"; {label} retransmitted (frames {', '.join(map(str, [st[kind]] + frames))}); "
+            f"measured from the first {label}")
 
 
 def _tls_events(ev, by_frame, st: dict, sid, common: dict) -> list:
@@ -355,9 +381,14 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         st = streams.setdefault(s, {"syn": None, "synack": None, "client_port": None,
                                     "server_port": None, "requests": [], "responses": {},
                                     "server_data": [], "tls": False, "tls_ch": None,
-                                    "tls_sh": None, "tls13": False, "tls_recs": [], "sni": None})
+                                    "tls_sh": None, "tls13": False, "tls_recs": [], "sni": None,
+                                    "retr": [], "syn_retr": [], "synack_retr": []})
         n = int(r["frame.number"])
         syn, ack = _true(r.get("tcp.flags.syn")), _true(r.get("tcp.flags.ack"))
+        if any(_true(r.get(k)) for k in RETRANSMISSION):
+            st["retr"].append(n)
+            if syn:
+                st["synack_retr" if ack else "syn_retr"].append(n)
         if syn and not ack and st["syn"] is None:
             st["syn"] = n
             st["client_port"], st["server_port"] = r.get("tcp.srcport"), r.get("tcp.dstport")
@@ -423,10 +454,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             common = dict(request_id=f"{cap}:tcp{sid}#1", conn_id=conn, host=host, correlation=note)
             if st["syn"] is not None:
                 events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start",
-                                 f"tcp{sid}:syn", f"frame {st['syn']} SYN", **common))
+                                 f"tcp{sid}:syn", f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **common))
             if st["synack"] is not None:
                 events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end",
-                                 f"tcp{sid}:synack", f"frame {st['synack']} SYN-ACK", **common))
+                                 f"tcp{sid}:synack", f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **common))
             events.extend(_tls_events(ev, by_frame, st, sid, common))
         else:
             first_req = by_frame[st["requests"][0]]
@@ -454,10 +485,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 if i == 0:
                     if st["syn"] is not None:
                         events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start",
-                                         f"tcp{sid}:syn", f"frame {st['syn']} SYN", **common))
+                                         f"tcp{sid}:syn", f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **common))
                     if st["synack"] is not None:
                         events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end",
-                                         f"tcp{sid}:synack", f"frame {st['synack']} SYN-ACK", **common))
+                                         f"tcp{sid}:synack", f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **common))
                 else:
                     events.append(ev(t_req, "tcp", "skipped", f"tcp{sid}:{reqn}:tcp-skip",
                                      f"connection reused: TCP stream {sid} was opened"
@@ -482,14 +513,17 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 if first is not None:
                     t_first = by_frame[first]["frame.time_epoch"]
                     events.append(ev(t_first, "app", "end", f"tcp{sid}:{reqn}:first-byte",
-                                     f"frame {first} first response payload byte", **common))
+                                     f"frame {first} first response payload byte"
+                                     + _retrans_note(st, reqn, first), **common))
                     events.append(ev(t_first, "transfer", "start", f"tcp{sid}:{reqn}:xfer-start",
                                      f"frame {first} first response payload byte", **common))
                 if resp_n is not None:
                     resp = by_frame[resp_n]
                     events.append(ev(resp["frame.time_epoch"], "transfer", "end",
                                      f"tcp{sid}:{reqn}:resp", f"frame {resp_n} completes HTTP "
-                                     f"{resp.get('http.response.code', '')} response", **common))
+                                     f"{resp.get('http.response.code', '')} response"
+                                     + (_retrans_note(st, first, resp_n) if first is not None else ""),
+                                     **common))
         block_end[conn] = len(events)
         if host and st["syn"] is not None:
             dns_jobs.append((float(by_frame[st["syn"]]["frame.time_epoch"]), st["syn"], host, conn,
