@@ -268,7 +268,8 @@ def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[l
         events, meta = pcap.convert(path, branch, service, keylog=keylog)
         return events, (f"{meta['tshark']}" + (", decrypted with the TLS key log" if keylog else "")
                         + "".join(f"; WARNING: the capture {w}, packets after the cut are missing"
-                                  for w in meta["warnings"]))
+                                  for w in meta["warnings"])
+                        + "".join(f"; NOTE: {n}" for n in meta.get("notes", [])))
     if kind == "har":
         from .adapters import har
         events, meta = har.convert(path, branch, service)

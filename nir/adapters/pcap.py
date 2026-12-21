@@ -52,6 +52,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 
@@ -116,14 +117,106 @@ def _request_ids(lines) -> set:
     return out
 
 
+_FRAME_TEXT = re.compile(r"\b(frames?) (\d+(?:(?:, |-)\d+)*)")
+
+
+def _map_frames(text, back: dict):
+    """Rewrite "frame 12", "frames 3, 7" and "frames 3-9" with the original file's numbers."""
+    if not text or not back:
+        return text
+
+    def one(m):
+        nums = re.split(r"(, |-)", m.group(2))
+        return m.group(1) + " " + "".join(str(back.get(int(x), x)) if x.isdigit() else x for x in nums)
+    return _FRAME_TEXT.sub(one, text)
+
+
 def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
-               warnings: list | None = None) -> list[dict]:
-    """Rows for every dns/tcp/quic packet. A capture cut short (TShark exits non-zero, saying the
-    file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
-    any other non-zero exit raises PcapError."""
+               warnings: list | None = None, notes: list | None = None,
+               frame_map: dict | None = None) -> list[dict]:
+    """Rows for every dns/tcp/quic packet, in time order.
+
+    TShark's TCP and DNS analysis follow the order of the file. A capture whose packets are not in
+    time order (merged captures, some capture cards) gave fewer or different numbers (hard-test bug
+    O1). Such a file is read through a copy sorted by time with `reordercap` (part of every TShark
+    install); frame numbers are mapped back to the original file, and a note says so."""
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
         raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
+    rows = _tshark_rows(path, tshark, keylog, warnings)
+    if not _out_of_order(rows):
+        return rows
+    reordercap = os.environ.get("NIR_REORDERCAP") or _sibling(tshark, "reordercap") or shutil.which("reordercap")
+    if not reordercap:
+        if notes is not None:
+            notes.append("packets are not in time order and reordercap was not found, so some phases may be "
+                         "ambiguous or missing; install Wireshark's reordercap to fix this")
+        return rows
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="nir-reorder-") as tmp:
+        fixed = os.path.join(tmp, "sorted" + os.path.splitext(path)[1])
+        proc = subprocess.run([reordercap, path, fixed], capture_output=True, text=True)
+        if proc.returncode != 0 or not os.path.exists(fixed):
+            if notes is not None:
+                notes.append(f"packets are not in time order and reordercap failed ({proc.stderr.strip()[:200]}); "
+                             "some phases may be ambiguous or missing")
+            return rows
+        back = _sorted_to_original(tshark, path)
+        rows = _tshark_rows(fixed, tshark, keylog, None)
+    # Rows keep the sorted copy's numbering (the analysis needs time order); convert() maps every
+    # "frame N" it writes back to the original file through `frame_map`.
+    if frame_map is not None:
+        frame_map.update(back)
+    if notes is not None:
+        notes.append("packets were not in time order; NIR read a copy sorted by time (reordercap) and frame "
+                     "numbers refer to the original file")
+    return rows
+
+
+def _sibling(tshark: str, name: str) -> str | None:
+    """reordercap next to the given tshark (Windows installs are not on PATH)."""
+    folder = os.path.dirname(tshark)
+    for cand in (name, name + ".exe"):
+        p = os.path.join(folder, cand)
+        if folder and os.path.isfile(p):
+            return p
+    return None
+
+
+def _out_of_order(rows: list) -> bool:
+    last = None
+    for r in rows:
+        try:
+            t = float(r["frame.time_epoch"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if last is not None and t < last:
+            return True
+        last = t
+    return False
+
+
+def _sorted_to_original(tshark: str, path: str) -> dict:
+    """Frame number in the time-sorted copy -> frame number in the original (stable sort, as reordercap)."""
+    proc = subprocess.run([tshark, "-n", "-r", path, "-T", "fields", "-e", "frame.number", "-e", "frame.time_epoch"],
+                          capture_output=True, text=True)
+    frames = []
+    for line in proc.stdout.splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and parts[0].isdigit():
+            try:
+                frames.append((float(parts[1]), int(parts[0])))
+            except ValueError:
+                pass
+    frames.sort(key=lambda x: x[0])
+    return {i: n for i, (_, n) in enumerate(frames, 1)}
+
+
+def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
+                 warnings: list | None = None) -> list[dict]:
+    """Rows for every dns/tcp/quic packet in file order. A capture cut short (TShark exits non-zero, saying the
+    file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
+    any other non-zero exit raises PcapError."""
     cmd = [tshark, "-n", "-2", "-r", path, "-Y", "dns || tcp || quic", "-T", "json"]
     if keylog:
         if not os.path.isfile(keylog):
@@ -357,7 +450,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     cap = os.path.basename(path)
     tag = sha[:12]
     warnings: list[str] = []
-    rows = run_tshark(path, tshark, keylog, warnings)
+    notes: list[str] = []
+    frame_map: dict = {}
+    rows = run_tshark(path, tshark, keylog, warnings, notes, frame_map)
     obs = f"pcap:{cap}"
     base = {"branch": branch, "service": service, "observer": obs}
     events: list[dict] = []
@@ -366,6 +461,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     # come from after the cut are simply absent, so those phases stay unknown.
     caveat = (f"capture is incomplete: TShark reports the file {warnings[0]}; the {len(rows)} dns/tcp "
               "packets before the cut were read and anything after it is missing" if warnings else None)
+    if notes:
+        caveat = "; ".join([caveat] + notes) if caveat else notes[0]
 
     def ev(ts_epoch, phase, edge, event_id, detail, **kw):
         e = dict(base, ts=iso_from_epoch(ts_epoch), phase=phase, edge=edge,
@@ -661,6 +758,11 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             text = (lookup_failed(t["rcode"], (float(t["ats"]) - float(t["qts"])) * 1000) + ": ") if t["rcode"] else ""
             events.append(ev(t["ats"], "dns", "end", f"dns-r:{t['aframe']}",
                              f"frame {t['aframe']} {text}answer {t['name']}", **fail, **common))
+    if frame_map:
+        for e in events:
+            for k in ("detail", "correlation", "gap"):
+                if e.get(k):
+                    e[k] = _map_frames(e[k], frame_map)
     meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows),
-            "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings}
+            "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings, "notes": notes}
     return events, meta
