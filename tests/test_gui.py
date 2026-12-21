@@ -24,7 +24,7 @@ class SimpleAnswer(unittest.TestCase):
         a = _analysis([os.path.join(FIX, n) for n in ("client_trace.jsonl", "proxy.jsonl", "resolver.jsonl")])
         ans = gui.simple_answer(a)
         self.assertEqual(ans["headline"],
-                         "Most of the delay was Application response to payments.branch-north.internal: 3,200 ms.")
+                         "Most of the delay was application response to payments.branch-north.internal: 3,200 ms.")
         self.assertEqual((ans["phase"], ans["request"]), ("app", "req-002"))
         self.assertTrue(any("Other slow steps: DNS resolution." == l for l in ans["lines"]))
         rows = gui.slowest_connections(a)

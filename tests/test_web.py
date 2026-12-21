@@ -39,7 +39,7 @@ class WebViewer(unittest.TestCase):
     def test_simple_view_gives_one_plain_answer(self):
         code, body = self.get("/?branch=branch-north&service=payments-api")
         self.assertEqual(code, 200)
-        self.assertIn("Most of the delay was Application response to payments.branch-north.internal: 3,200 ms.", body)
+        self.assertIn("Most of the delay was application response to payments.branch-north.internal: 3,200 ms.", body)
         self.assertIn("Slowest connections", body)
         self.assertIn("Observed delay starts in DNS resolution: 2140 ms", body)
         self.assertIn("view=details", body)

@@ -85,7 +85,10 @@ def simple_answer(a) -> dict:
     where = f" to {host}" if host else ""
     label = PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))[0]
     if is_slow:
-        head = f"Most of the delay was {PHASE_LABEL.get(p, p).split(' (')[0]}{where}: {_ms(ms)}."
+        name = PHASE_LABEL.get(p, p).split(' (')[0]
+        if name[1:2].islower():
+            name = name[0].lower() + name[1:]   # "application response", but "DNS resolution"
+        head = f"Most of the delay was {name}{where}: {_ms(ms)}."
         lines.append(f"In plain words: {label.lower()} took {_ms(ms)} (request {t.request_id}). "
                      + PLAIN.get(p, ("", ""))[1])
         others = sorted({PHASE_LABEL[c[3]].split(" (")[0] for c in slow if c[3] != p and c[3] in PHASE_LABEL})
