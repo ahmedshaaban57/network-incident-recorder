@@ -49,6 +49,7 @@ Correlation:
 """
 from __future__ import annotations
 
+import bisect
 import hashlib
 import json
 import os
@@ -730,10 +731,25 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.
     dns_after: dict[str, list] = {}
+    # Indexes built once: scanning every lookup and every event for each connection made a
+    # 260k-packet capture take minutes (hard-test bug B1, quadratic time).
+    by_name: dict[str, list] = {}
+    for t in sorted(txs, key=lambda t: float(t["qts"])):
+        by_name.setdefault(t["name"], []).append(t)
+    qts_of = {name: [float(t["qts"]) for t in lst] for name, lst in by_name.items()}
+    first_app: dict[str, dict] = {}
+    first_any: dict[str, dict] = {}
+    for e in events:
+        c = e.get("conn_id")
+        if c:
+            first_any.setdefault(c, e)
+            if e["phase"] == "app" and e["edge"] == "start":
+                first_app.setdefault(c, e)
     for conn_ts, _, host, conn, start_label in sorted(dns_jobs):
         after = last_conn_to_host.get(host, float("-inf"))
-        cands = [t for t in txs if t["name"] == host and t["qframe"] not in used_tx
-                 and after < float(t["qts"]) < conn_ts
+        lst, keys = by_name.get(host, []), qts_of.get(host, [])
+        window = lst[bisect.bisect_right(keys, after):bisect.bisect_left(keys, conn_ts)]
+        cands = [t for t in window if t["qframe"] not in used_tx
                  and (t["ats"] is None or float(t["ats"]) <= conn_ts)]
         per_type: dict[str, list] = {}
         for t in cands:
@@ -746,10 +762,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             v = sorted(v, key=lambda t: float(t["qts"]))
             return all(t["ats"] is None for t in v[:-1])
         if cands and all(chain_ok(v) for v in per_type.values()):
-            first_ids = [e for e in events if e.get("conn_id") == conn and e["phase"] == "app"
-                         and e["edge"] == "start"] or [e for e in events if e.get("conn_id") == conn]
-            rid0 = first_ids[0]["request_id"]
-            corr0 = first_ids[0].get("correlation")
+            first_ev = first_app.get(conn) or first_any[conn]
+            rid0 = first_ev["request_id"]
+            corr0 = first_ev.get("correlation")
             note = (f"DNS {host} joined by name and order: it matches the Host header (or TLS SNI) and is the only "
                     f"lookup of that name between the previous connection to {host} and {start_label}")
             if corr0:
