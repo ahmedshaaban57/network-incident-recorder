@@ -593,6 +593,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 queries[n] = r
         elif r.get("dns.response_to"):
             answers[int(r["dns.response_to"])] = r
+    retrans_of: dict[int, list] = {}   # indexed once: scanning the list per query was quadratic (B1)
+    for rn, orig in retrans:
+        retrans_of.setdefault(orig, []).append(rn)
     txs = []
     for qn, q in queries.items():
         a = answers.get(qn)
@@ -602,7 +605,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     "ats": a["frame.time_epoch"] if a else None,
                     "dnstime": a.get("dns.time") if a else None,
                     "rcode": _rcode(a),
-                    "retrans": [rn for rn, orig in retrans if orig == qn]})
+                    "retrans": retrans_of.get(qn, [])})
     txs.sort(key=lambda t: t["qframe"])
 
     # ---- TCP streams and HTTP exchanges ----------------------------------------------
