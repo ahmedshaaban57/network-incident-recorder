@@ -189,6 +189,7 @@ class Upload(unittest.TestCase):
                                self.fixture_files())
         self.assertEqual(code, 200, body)
         self.assertIn("2 claims", body)
+        self.assertIn("Most of the delay was", body)      # the answer comes straight after the upload
         self.assertIn("/?branch=branch-north&amp;service=payments-api", body)
         with self.opener.open(self.base + "/?branch=branch-north&service=payments-api") as r:
             page = r.read().decode()

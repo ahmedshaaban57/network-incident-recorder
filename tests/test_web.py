@@ -36,8 +36,24 @@ class WebViewer(unittest.TestCase):
         with urllib.request.urlopen(self.base + path) as r:
             return r.status, r.read().decode()
 
-    def test_index_shows_findings_and_unknown(self):
+    def test_simple_view_gives_one_plain_answer(self):
         code, body = self.get("/?branch=branch-north&service=payments-api")
+        self.assertEqual(code, 200)
+        self.assertIn("Most of the delay was application response to payments.branch-north.internal: 3,200 ms.", body)
+        self.assertIn("Slowest connections", body)
+        self.assertIn("Observed delay starts in DNS resolution: 2140 ms", body)
+        self.assertIn("view=details", body)
+
+    def test_details_view_explains_every_number(self):
+        code, body = self.get("/?branch=branch-north&service=payments-api&view=details")
+        self.assertEqual(code, 200)
+        self.assertIn("Finding the server", body)
+        self.assertIn("What the marks mean", body)
+        self.assertIn("client_trace.jsonl:4", body)     # where the DNS number came from
+        self.assertIn("never estimates", body)
+
+    def test_index_shows_findings_and_unknown(self):
+        code, body = self.get("/?branch=branch-north&service=payments-api&view=details")
         self.assertEqual(code, 200)
         self.assertIn("Observed delay starts in DNS resolution: 2140 ms", body)
         self.assertIn(">unknown<", body)
