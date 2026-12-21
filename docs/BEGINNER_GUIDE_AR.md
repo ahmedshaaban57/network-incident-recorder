@@ -87,6 +87,10 @@ py -m nir --db demo.db serve
 
 **تقفله إزاي:** اضغط على شباك PowerShell ودوس **Ctrl+C**.
 
+## 4. أسهل طريقة (جديد): دبل كليك على START_NIR.bat
+
+دوس دبل كليك على **`START_NIR.bat`** في فولدر المشروع. أول مرة هيثبت كل اللي محتاجه جوه الفولدر ده (حوالي دقيقة، ومحتاج إنترنت مرة واحدة بس). بعد كده المتصفح هيفتح على **http://127.0.0.1:8765/**: اسحب ملف الكابتشر أو اللوج وارميه على الصفحة، اكتب الفرع (branch) والخدمة (service)، ودوس **Find where the delay started**. سيب الشباك الأسود مفتوح طول ما انت شغال، واقفله لما تخلص. `START_NIR.bat demo` بيوريك مثال صغير. لو Python أو Wireshark مش موجودين، الشباك هيقولك وهيديك لينك التحميل.
+
 ## 4أ. الطريقة السهلة (جديد في v0.3): INSTALL.bat وبعدين ضيف الأدلة بتاعتك
 
 نسختك على اللابتوب في `C:\Users\Asus\Desktop\Projects\Network Incident Recorder\network-incident-recorder` وبتتحدّث لوحدها من GitHub (`SYNC_NOW.bat`).
