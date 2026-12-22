@@ -68,4 +68,4 @@ This page is a simple explanation, not legal advice.
 
 ---
 
-[Previous](06-questions.en.md) · [Index](README.md) · [العربي](07-license.ar.md)
+[Previous](06-questions.en.md) · [Index](README.md) · [Next](08-github.en.md) · [العربي](07-license.ar.md)

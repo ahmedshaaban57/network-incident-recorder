@@ -11,9 +11,11 @@
   - If the working tree has local changes, or local and remote have diverged, it only reports.
   - Otherwise it fast-forwards the local branch with `git merge --ff-only`.
   - Logs to .nir-sync\sync.log, writes .nir-sync\last-success.txt and .nir-sync\status.txt.
-  - A lock file prevents two runs at once.
+  - A lock file prevents two runs at once. It holds the process id of the running sync, so a lock
+    left behind by a closed window or a crash is recognised and removed at the next start.
 
-  Run on Windows 11 with PowerShell 5.1 on 2026-12-13.
+  Run on Windows 11 with PowerShell 5.1 on 2026-12-13. The lock handling was rewritten on
+  2026-12-22 and is covered by tests/test_sync_script.py (PowerShell 7 on Linux so far).
 
 .PARAMETER RepoPath   Project folder (default: the repo containing this script).
 .PARAMETER Branch     Remote branch to follow (default: cloud-dev).
@@ -62,13 +64,47 @@ if ((Test-Path $logFile) -and ((Get-Item $logFile).Length -gt 512KB)) {
     Move-Item "$logFile.tmp" $logFile -Force
 }
 
-# 1. Single instance (stale lock after 30 min is removed).
-if (Test-Path $lockFile) {
-    $age = (Get-Date) - (Get-Item $lockFile).LastWriteTime
-    if ($age.TotalMinutes -lt 30) { Log 'Another sync is running; exiting.'; exit 0 }
-    Log 'Removing stale lock file.'
+# 1. Single instance. The lock holds the id of the sync that made it. It is left over when that
+#    process is gone, when the id now belongs to a process started after the lock was written
+#    (Windows reuses ids), or when it is older than 30 minutes.
+function Get-LockOwner {
+    $lock = Get-Item $lockFile -ErrorAction SilentlyContinue
+    if (-not $lock) { return $null }
+    if (((Get-Date) - $lock.LastWriteTime).TotalMinutes -ge 30) { return $null }
+    $id = 0
+    $text = "$(Get-Content $lockFile -TotalCount 1 -ErrorAction SilentlyContinue)".Trim()
+    if (-not [int]::TryParse($text, [ref]$id)) {
+        # Empty for a moment while another sync is writing it; otherwise damaged.
+        if (((Get-Date) - $lock.LastWriteTime).TotalSeconds -lt 10) { return 'unknown' }
+        return $null
+    }
+    $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+    if (-not $p) { return $null }
+    try { if ($p.StartTime -gt $lock.LastWriteTime) { return $null } } catch { }
+    return "$id"
 }
-Set-Content -Path $lockFile -Value $PID
+if (Test-Path $lockFile) {
+    $owner = Get-LockOwner
+    if ($owner) {
+        Log "BUSY: another sync is running right now (process $owner). Nothing changed."
+        if (-not $Quiet) {
+            Write-Host 'Wait one minute, then double-click SYNC_NOW.bat again.'
+            Write-Host 'If you still see this after 30 minutes, restart the computer and try again.'
+        }
+        exit 10
+    }
+    Log 'Removed the lock of an earlier sync that was closed before it finished.'
+    Remove-Item -Path $lockFile -Force -ErrorAction SilentlyContinue
+}
+try { New-Item -ItemType File -Path $lockFile -Value "$PID" | Out-Null }
+catch { Log 'BUSY: another sync started at the same moment. Nothing changed.'; exit 10 }
+
+# An unexpected error must not leave the lock behind.
+trap { Finish "ERROR: unexpected problem: $($_.Exception.Message) Nothing was overwritten." 1 }
+
+# The background task has no window, so a GitHub sign-in prompt would wait there unseen and block
+# every later sync. Fail instead; SYNC_NOW.bat still shows the sign-in.
+if ($Quiet) { $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never' }
 
 Log "Sync start. Repo: $RepoPath  Branch: $Branch"
 

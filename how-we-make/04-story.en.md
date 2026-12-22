@@ -2,6 +2,8 @@
 
 Everything here comes from the Git history and saved files. Dates are December 2026, UTC.
 
+The GitHub steps (repository, pull requests, releases) have [their own page](08-github.en.md).
+
 **Who did what?** Ahmed set the problem and requirements, made the decisions (the name, what "branch" means, what gets merged) and tried the program on a laptop. Claude wrote the code, tests and documents. The commits show this.
 
 ## Stage 1: the smallest working version (12 December)
@@ -114,6 +116,13 @@ One answer in one sentence, with a More details button. `START_NIR.bat` starts e
 6. We checked the files and history for private data.
 7. We wrote these two folders.
 8. Ahmed chose the **MIT** licence: anyone may use and change the code if they keep the copyright line and licence text.
+
+## Stage 11: fixing the sync and explaining GitHub (22 December)
+
+1. `SYNC_NOW.bat` on the laptop kept saying that another sync was running. **Most likely cause:** a sync was closed halfway and left its lock file behind.
+2. **The fix:** the script checks whether the lock's owner is still running. If not, it removes the lock and continues. If a sync really is running, it says what to do.
+3. We wrote 6 tests for the script, making **243 tests**. They ran on PowerShell 7 on Linux, not yet on Windows.
+4. We wrote [the GitHub page](08-github.en.md).
 
 The 3009 hard tests were **not run again** after the new viewer, because the measuring code did not change.
 
