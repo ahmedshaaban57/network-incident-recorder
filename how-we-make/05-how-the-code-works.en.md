@@ -86,7 +86,7 @@ A DNS question in a packet has no request number. It is joined by name and order
 
 ## 8. Tests: `tests/`
 
-- **237** normal tests, in about a minute.
+- **243** normal tests, in about a minute.
 - `tests/hard/` holds the 3009 hard cases.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 

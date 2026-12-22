@@ -6,7 +6,7 @@
 
 | الحاجة | بنستخدمها في إيه | ليه اخترناها |
 |---|---|---|
-| **Python** (3.10 أو أحدث) | كل كود البرنامج في فولدر `nir/` | سهل يتقري، وموجود على كل الأنظمة |
+| **Python** (3.10 أو أحدث) | كل كود البرنامج في فولدر `nir/`‎ | سهل يتقري، وموجود على كل الأنظمة |
 | **مكتبة Python الأساسية بس** | السيرفر، قراءة JSON و XML، الـ hash | مفيش أي مكتبة خارجية تتسطب. أقل مشاكل وأقل خطر |
 | **SQLite** | تخزين الأحداث | ملف واحد، من غير سيرفر، وجاي مع Python |
 | **TShark** | بيقرا ملفات pcap ويفهم البروتوكولات | نسخة سطر الأوامر من Wireshark، بقالها سنين وموثوقة |
@@ -17,7 +17,7 @@
 
 ## أدوات بنفهم ملفاتها
 
-curl، ملفات HAR (من mitmproxy و Playwright/Chrome)، k6، blackbox_exporter، Zeek، OpenTelemetry (OTLP/JSON)، و Sysmon. كل واحدة ليها adapter في `nir/adapters/`.
+curl، ملفات HAR (من mitmproxy و Playwright/Chrome)، k6، blackbox_exporter، Zeek، OpenTelemetry (OTLP/JSON)، و Sysmon. كل واحدة ليها adapter في `nir/adapters/`‎.
 
 | الأداة | هي إيه |
 |---|---|

@@ -34,7 +34,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\windows\install-sync
 
 ## What one sync does (`scripts\windows\nir-sync.ps1`)
 
-1. Skips if another sync is running (lock file, stale after 30 min).
+1. Skips if another sync is running (lock file; ignored when that sync is no longer alive).
 2. Checks `github.com:443` is reachable; if not, stops (`OFFLINE`).
 3. Checks the folder is the nir repo and `origin` is the private nir repo.
 4. `git fetch --prune origin` (does not touch your files).
@@ -62,6 +62,8 @@ Any one of these:
 ## If a sync reports a problem (manual fallback)
 
 - `SKIPPED: uncommitted changes`: `git add -A && git commit -m "my local work"` (or `git stash`), then `SYNC_NOW.bat`.
+- `BUSY`: another sync is really running; wait a minute and try again. A lock left by a closed window
+  is removed by itself (before 2026-12-22 it blocked for up to 30 minutes: "Another sync is running").
 - `DIVERGED`: your local commits and new cloud commits both exist. Keep both:
   `git branch backup-local` (a bookmark of your work), then `git merge origin/cloud-dev`
   and resolve any conflicts by hand (`git status` lists them). Nothing is lost: your commits stay

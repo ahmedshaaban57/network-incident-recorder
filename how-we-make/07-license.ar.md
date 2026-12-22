@@ -70,6 +70,6 @@
 
 ---
 
-[السابق](06-questions.ar.md) · [الفهرس](README.md) · [English](07-license.en.md)
+[السابق](06-questions.ar.md) · [الفهرس](README.md) · [التالي](08-github.ar.md) · [English](07-license.en.md)
 
 </div>
