@@ -172,6 +172,6 @@ HAR من المتصفح، curl، k6، blackbox_exporter، Zeek، OpenTelemetry،
 | العنوان 8766 بدل 8765 | برنامج تاني ماسك 8765 | عادي، استخدم العنوان المكتوب في الشباك |
 | `not a recognised evidence format` | نوع الملف مش مدعوم | بص على الأنواع اللي فوق |
 | كله unknown | بدأت التسجيل متأخر، أو الموقع HTTPS/HTTP3 | سجّل من قبل ما تفتح الموقع |
-| الملف كبير وبياخد وقت أو ميموري | ملف ‎427 MB محتاج حوالي ‎3.97 GiB ميموري | قسّمه: `editcap -c 500000 big.pcapng part.pcapng` |
+| الملف كبير وبياخد وقت أو ميموري | ملف ‎427 MB محتاج حوالي ‎4 GiB ميموري | قسّمه: `editcap -c 500000 big.pcapng part.pcapng` |
 
 </div>

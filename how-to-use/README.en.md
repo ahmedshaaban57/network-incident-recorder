@@ -158,4 +158,4 @@ Both are in the project folder and Git is set to ignore them. To start fresh, cl
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
-| A big file is slow or uses much memory | A 427 MB file needs about 3.97 GiB of memory | Split it: `editcap -c 500000 big.pcapng part.pcapng` |
+| A big file is slow or uses much memory | A 427 MB file needs about 4 GiB of memory | Split it: `editcap -c 500000 big.pcapng part.pcapng` |
