@@ -126,10 +126,11 @@ class GoldenFromRealCaptures(unittest.TestCase):
                                    keylog=os.path.join(ROOT, "evidence", "lab-tls", "tls-keylog.txt"))
         self.assertNotIn("SSLKEYLOGFILE", text + md)
 
-    def test_quic_app_time_points_at_qlog_or_app_events(self):
+    def test_quic_app_time_points_at_the_key_log_or_app_events(self):
         a, text, md = self._report(os.path.join(ROOT, "evidence", "lab-quic", "quic.pcap"))
-        self.assertIn("qlog", text)
-        self.assertIn("qlog", md)
+        for report in (text, md):
+            self.assertIn("This connection is HTTP/3 and the capture has no session keys", report)
+            self.assertIn("App-side events", report)
 
 
 if __name__ == "__main__":

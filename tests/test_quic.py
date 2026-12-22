@@ -210,7 +210,7 @@ class QuicSyntheticRows(unittest.TestCase):
         q, = pcap._quic_connections(rows)
         self.assertIsNone(q["end"])
         evs = pcap._quic_events(lambda ts, ph, ed, i, d, **kw: dict(kw, phase=ph, edge=ed, detail=d),
-                                {int(r["frame.number"]): r for r in rows}, q, "x.pcap")
+                                {int(r["frame.number"]): r for r in rows}, q, "x.pcap", None)
         self.assertEqual([(e["phase"], e["edge"]) for e in evs], [("tcp", "skipped"), ("tls", "start")])
         self.assertIn("handshake end not visible", evs[1]["detail"])
 

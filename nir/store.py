@@ -62,6 +62,17 @@ CREATE TABLE IF NOT EXISTS claims (
     author TEXT NOT NULL,
     text TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS networks (
+    id INTEGER PRIMARY KEY,
+    source_id INTEGER NOT NULL REFERENCES sources(id),
+    line_no INTEGER NOT NULL,
+    raw TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    ts_us INTEGER NOT NULL,
+    branch TEXT NOT NULL,
+    service TEXT NOT NULL,
+    UNIQUE (event_id, branch, service)
+);
 """
 
 

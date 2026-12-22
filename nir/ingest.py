@@ -167,8 +167,8 @@ def unzip(path: str, dest: str) -> list[str]:
 
 
 def add_files(conn, db: str, files: list[tuple[str, str]], branch: str, service: str,
-              started_at: str | None = None) -> list[Item]:
-    """files: (display name, path on disk). The files are copied into a new evidence folder."""
+              started_at: str | None = None, move: bool = False) -> list[Item]:
+    """files: (display name, path on disk). The files are copied (or moved) into a new evidence folder."""
     if not branch or not service:
         raise IngestError("branch and service are required")
     folder = evidence_dir(db)
@@ -180,7 +180,7 @@ def add_files(conn, db: str, files: list[tuple[str, str]], branch: str, service:
             root, ext = os.path.splitext(safe_name(name))
             dst = os.path.join(folder, f"{root}-{n}{ext}")
             n += 1
-        shutil.copyfile(src, dst)
+        (shutil.move if move else shutil.copyfile)(src, dst)
         paths.append(dst)
     return ingest_folder(conn, folder, paths, branch, service, started_at)
 
@@ -266,6 +266,7 @@ def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[l
         if len(keylogs) > 1:
             keylog = _merge_keylogs(keylogs, path)
         events, meta = pcap.convert(path, branch, service, keylog=keylog)
+        events += [meta["network"]] if meta["network"] else []
         return events, (f"{meta['tshark']}" + (", decrypted with the TLS key log" if keylog else "")
                         + "".join(f"; WARNING: the capture {w}, packets after the cut are missing"
                                   for w in meta["warnings"])

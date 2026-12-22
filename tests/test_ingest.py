@@ -15,7 +15,7 @@ from http.server import ThreadingHTTPServer
 from helpers import HAVE_TSHARK, ROOT
 from nir import cli, ingest, store
 from nir.timeline import analyse
-from nir.web import make_handler
+from nir.web import make_handler, read_multipart
 
 EV = os.path.join(ROOT, "evidence")
 FIX = os.path.join(ROOT, "fixtures", "incident-2026-12-10")
@@ -194,6 +194,34 @@ class Upload(unittest.TestCase):
         with self.opener.open(self.base + "/?branch=branch-north&service=payments-api") as r:
             page = r.read().decode()
         self.assertIn("Observed delay starts in DNS resolution: 2140 ms", page)
+
+    def test_body_is_read_in_pieces(self):
+        """Whatever the size of the pieces, a boundary cut in two is still found and the bytes are the same."""
+        data = b"\r\n--almost\r\n" * 300 + bytes(range(256)) + b"\r\n-"
+        body, ctype = multipart({"token": "t", "branch": "\u0641\u0631\u0639"}, [("a b.pcap", data), ("empty.har", b"")])
+
+        class Drip(io.BytesIO):
+            step = 1
+
+            def read(self, n=-1):
+                return super().read(min(n, self.step))
+        for step in (1, 7, 64, 1 << 20):
+            with self.subTest(step), tempfile.TemporaryDirectory() as tmp:
+                stream = Drip(body)
+                stream.step = step
+                fields, files = read_multipart(ctype, stream, len(body), tmp)
+                self.assertEqual(fields, {"token": "t", "branch": "\u0641\u0631\u0639"})
+                self.assertEqual([n for n, _ in files], ["a b.pcap", "empty.har"])
+                got = []
+                for _, p in files:
+                    with open(p, "rb") as fh:
+                        got.append(fh.read())
+                self.assertEqual(got, [data, b""])
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                read_multipart(ctype, io.BytesIO(body[:-40]), len(body), tmp)
+            with self.assertRaises(ValueError):
+                read_multipart("text/plain", io.BytesIO(b"x"), 1, tmp)
 
     def test_wrong_token_or_origin_is_refused(self):
         code, _ = self.post({"token": "nope", "branch": "b", "service": "s"}, [("a.jsonl", b"")])

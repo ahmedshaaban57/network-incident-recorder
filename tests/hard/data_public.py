@@ -32,13 +32,15 @@ def convert_cli(pcap, workdir, keylog=None, name="o"):
     lines = []
     if p.returncode == 0 and os.path.exists(out):
         with open(out, encoding="utf-8") as fh:
-            lines = [l.rstrip("\n") for l in fh if l.strip() and not l.startswith("#")]
+            # events only: the `network` record (schema 1.5) has no phases to check
+            lines = [l.rstrip("\n") for l in fh if l.strip() and not l.startswith("#") and '"kind": "network"' not in l]
     return p.returncode, err, lines, p.stdout.decode("utf-8", "replace")
 
 
 def frame_table(pcap, keylog=None):
     """frame -> dict of independent tshark fields."""
     fields = ["frame.number", "frame.time_epoch", "tcp.flags.syn", "tcp.flags.ack", "tcp.stream", "ip.src", "ipv6.src",
+              "http3.headers.method", "http3.headers.status", "quic.stream.stream_id",
               "dns.flags.response", "dns.response_to", "dns.time", "dns.qry.type", "http.time", "quic.header_form",
               "quic.long.packet_type", "dns.id", "http.request", "tls.handshake.type"]
     t = {}
@@ -202,11 +204,21 @@ def check_quic(name, lines, table, an):
     qreqs = [t for t in an.requests if is_quic(t)]
     for t in qreqs:
         for p in ("app", "transfer"):
-            if t.phases[p].status == "observed":
-                bad.append(f"{t.request_id}: {p} is a number ({t.phases[p].duration_ms:.1f} ms) on QUIC where nothing on the wire separates a response byte")
+            ph = t.phases[p]
+            if ph.status != "observed":
+                continue
+            # Allowed only when the capture has its keys: TShark itself must show the decrypted request
+            # and the final response headers in the cited frames, and its frame times must give the number.
+            a, b = table.get(_frames(ph.start)), table.get(_frames(ph.end))
+            shown = a and b and (a["http3.headers.method"] and b["http3.headers.status"] if p == "app"
+                                 else a["http3.headers.status"] and b["quic.stream.stream_id"])
+            if not shown:
+                bad.append(f"{t.request_id}: {p} is a number ({ph.duration_ms:.1f} ms) on QUIC where nothing on the wire separates a response byte")
+            elif abs(ph.duration_ms - (_us(b) - _us(a)) / 1000) > 0.01:
+                bad.append(f"{t.request_id}: {p} {ph.duration_ms:.3f} ms differs from TShark's frame times")
         if t.phases["tcp"].status == "observed":
             bad.append(f"{t.request_id}: tcp is a number on QUIC")
-    out.append(case(G, f"{name}: QUIC app/transfer/tcp never a number", "FAIL" if bad else "PASS", f"{len(qreqs)} QUIC requests (of {len(an.requests)} in the capture); " + "; ".join(bad[:3])))
+    out.append(case(G, f"{name}: QUIC tcp never a number, app/transfer only from decrypted frames", "FAIL" if bad else "PASS", f"{len(qreqs)} QUIC requests (of {len(an.requests)} in the capture); " + "; ".join(bad[:3])))
     if client and has_server and has_client_short:
         st = [t.phases["tls"].status for t in qreqs]
         ok = bool(st) and "observed" in st

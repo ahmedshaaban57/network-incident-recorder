@@ -3,6 +3,8 @@
 (pinned in lab/quic-requirements.txt), which nir itself never imports.
 
   GET /delay/<ms>   answers 200 with a 20 kB body after <ms> milliseconds
+  GET /slow-body/<ms>  answers at once and waits <ms> in the middle of the body
+  GET /page         an HTML page that loads three of the above together (as in lab/h2_server.mjs)
   --drop-first N    ignore the first N datagrams of every new connection (the client's first
                     Initial and its retransmissions), as if they were lost: the client must
                     retransmit after each probe timeout, so the delay is inside the handshake
@@ -18,6 +20,9 @@ from aioquic.quic.configuration import QuicConfiguration
 from aioquic.quic.events import ProtocolNegotiated
 
 BODY = b"x" * 20000
+PAGE = (b'<!doctype html><title>lab</title><script>'
+        b'Promise.all(["/delay/600?a","/slow-body/500?b","/delay/0?c"].map(u=>fetch(u).then(r=>r.text())))'
+        b'.then(()=>{document.title="done"})</script>')
 
 
 class H3Server(QuicConnectionProtocol):
@@ -45,11 +50,21 @@ class H3Server(QuicConnectionProtocol):
                 asyncio.ensure_future(self.respond(e.stream_id, path))
 
     async def respond(self, stream_id, path):
-        ms = int(path.rsplit("/", 1)[1]) if path.startswith("/delay/") else 0
-        await asyncio.sleep(ms / 1000)
-        self.h3.send_headers(stream_id, [(b":status", b"200"),
-                                         (b"content-length", str(len(BODY)).encode())])
-        self.h3.send_data(stream_id, BODY, end_stream=True)
+        path = path.split("?")[0]
+        ms = int(path.rsplit("/", 1)[1]) if path.startswith(("/delay/", "/slow-body/")) else 0
+        slow_body = path.startswith("/slow-body/")
+        if not slow_body:
+            await asyncio.sleep(ms / 1000)
+        body, kind = (PAGE, b"text/html") if path == "/page" else (BODY, b"text/plain")
+        self.h3.send_headers(stream_id, [(b":status", b"200"), (b"content-type", kind), (b"cache-control", b"no-store"),
+                                         (b"content-length", str(len(body)).encode())])
+        if slow_body:
+            self.h3.send_data(stream_id, BODY[:10000], end_stream=False)
+            self.transmit()
+            await asyncio.sleep(ms / 1000)
+            self.h3.send_data(stream_id, BODY[10000:], end_stream=True)
+        else:
+            self.h3.send_data(stream_id, body, end_stream=True)
         self.transmit()
 
 

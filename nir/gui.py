@@ -28,6 +28,19 @@ PLAIN = {
                  "so they cannot be separated."),
 }
 
+# Who does each step, and so who can fix it. The connection check (nir/network.py, nir/livecheck.py)
+# answers the part these cannot: whether the way itself is slow to every server.
+WHO = {
+    "dns": "your computer asks, and a DNS server answers. It is usually run by your internet provider, or a public one such "
+           "as 8.8.8.8.",
+    "tcp": "your computer and the server. The time is one trip there and back, through your Wi-Fi, your router, your internet "
+           "provider and the distance.",
+    "tls": "your computer and the server, with one or two more trips over the same way.",
+    "app": "the server and its programs. One trip over the network is included.",
+    "transfer": "the server sends and your line receives. The slowest part on the way sets the speed: the server, your "
+                "internet provider, or your Wi-Fi.",
+}
+
 MARKS = [
     ("unknown", "The evidence does not contain both moments needed for this number. " + NAME + " never estimates it; the "
                 "details say what to record next time."),
@@ -81,10 +94,17 @@ def _candidates(a):
     return out
 
 
+def names(p: str) -> tuple:
+    """(English name, name in the reader's language or ""). The Arabic pages keep the English names of the steps
+    in view, because those are the ones the reader meets at work, in class and in other tools."""
+    name = PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))[0]
+    return name, "" if i18n.current() == "en" else tr(name)
+
+
 def plain(p: str) -> tuple:
-    """(short name, meaning) of a phase in the reader's language."""
-    name, meaning = PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))
-    return tr(name), tr(meaning)
+    """(short name, meaning) of a phase in the reader's language; "English (translation)" if not English."""
+    english, local = names(p)
+    return f"\u2068{english}\u2069 ({local})" if local else english, tr(PLAIN.get(p, ("", ""))[1])
 
 
 def _step_name(p: str) -> str:
@@ -119,7 +139,7 @@ def simple_answer(a) -> dict:
     where = tr("{step} to {host}", step=step, host=host) if host else step
     if is_slow:
         head = tr("Most of the delay was {where}: {ms}.", where=where, ms=_ms(ms))
-        lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower(), ms=_ms(ms),
+        lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower() if i18n.current() == "en" else label, ms=_ms(ms),
                         request=t.request_id) + " " + meaning)
         others = sorted({PHASE_LABEL[c[3]].split(" (")[0] if i18n.current() == "en" else plain(c[3])[0]
                          for c in slow if c[3] != p and c[3] in PHASE_LABEL})

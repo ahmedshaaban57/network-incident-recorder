@@ -1,0 +1,1 @@
+{"host": "slow-body.lab.test", "path": "/slow-body/700", "zero_rtt_attempted": false, "dns_start": 1797967632.3258471, "dns_end": 1797967632.3275084, "connect_start": 1797967632.3275092, "handshake_done": 1797967632.3903046, "early_data_accepted": false, "session_resumed": false, "request_sent": 1797967632.3912127, "first_byte": 1797967632.4459002, "done": 1797967633.1535947}

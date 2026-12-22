@@ -35,8 +35,9 @@ def reason(key: str, **kw) -> str:
 _NEED_BODY = ("for HTTPS, record with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog")
 _HTTPS = ("The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set "
           "in the client and pass the file with --tls-keylog.")
-_QUIC = ("HTTP/3 hides requests and responses inside QUIC: add HTTP/3 qlog or app-side events "
-         "(OpenTelemetry spans, server logs) to get this number.")
+_QUIC = ("This connection is HTTP/3 and the capture has no session keys: record again with SSLKEYLOGFILE set "
+         "in the browser, and add that file together with the capture. App-side events (OpenTelemetry spans, "
+         "server logs) also give this number.")
 
 _COMPOSITE = ("This tool times DNS together with another step and one of its two moments is missing: re-export "
               "the tool's full output for this request, or add a packet capture to time DNS and TCP separately.")

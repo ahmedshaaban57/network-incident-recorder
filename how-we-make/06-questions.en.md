@@ -33,13 +33,25 @@ The program does not say. It tells you **where** the time went, not **why**. You
 **How do you read HTTPS if it is encrypted?**
 The handshake's timing is visible without decryption. The content needs a key file that you record on your own computer (SSLKEYLOGFILE). We break no encryption.
 
+**How do you read requests inside HTTP/2 and HTTP/3?**
+Both send many requests on one connection, and each has a stream number. With the browser's key file, TShark decrypts the packets, and we follow each stream alone: request sent, first byte, last byte. [In detail](05-how-the-code-works.en.md).
+
 **Why does HTTP/3 have `unknown` steps?**
-It runs on QUIC, where almost everything is encrypted. We time only the handshake.
+Because there was no key file. HTTP/3 runs on QUIC, where almost everything is encrypted, so without keys we time only the handshake.
+
+**Can someone use this to spy on others?**
+Not on HTTPS content. The keys exist only in the browser that made the connection, and it writes them only when its own user asks. That is also why the key file must stay private.
+
+**How does the program know whether it is the router or the internet provider?**
+It pings the router and three outside servers in the same seconds. Everything outside passes through the router. If the router is quick and all the others are slow, the extra time is beyond the router. We say "usually the provider", not "certainly", because we cannot see inside its network.
+
+**Why three outside servers?**
+One could have its own trouble. If even one answers well, the line works.
 
 ## About the design
 
 **Why Python? Isn't it slow?**
-It is easy to read and runs everywhere. TShark does the heavy packet work. The cost shows on huge files: 427 MB needs about 3.97 GiB of memory to show the answer.
+It is easy to read and runs everywhere. TShark does the heavy packet work. The cost shows on recordings with a huge number of requests: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB.
 
 **Why no external libraries?**
 Easier installation, fewer problems, and no unknown code arriving with the program.
@@ -54,7 +66,7 @@ A wrong number is worse than none. A team could lose a day looking in the wrong 
 Each source is measured on its own clock. We subtract a start and an end from the same source, and report the offset between sources.
 
 **Where is my data sent?**
-Nowhere. The server is on `127.0.0.1` and everything stays in files on your computer.
+Nowhere. The server is on `127.0.0.1` and everything stays in files on your computer. The live internet check sends pings to the router and three public servers, only when you press its button, and nothing from your files is in them.
 
 **What is the licence, and why?**
 MIT. Anyone may use and change the code, even commercially, if they keep the copyright line and licence text. There is no warranty. TShark is GPL, but we run it as a separate program and do not ship it. [Full explanation](07-license.en.md).
@@ -65,7 +77,7 @@ MIT. Anyone may use and change the code, even commercially, if they keep the cop
 Three ways: a lab where we delay a step ourselves, so we know the answer; comparison with other tools such as TShark and Zeek; and deleting part of the evidence to check that it says `unknown`.
 
 **Did every test pass?**
-The 256 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2950 passed, 16 failed and 43 were not run. None of the 16 gave a wrong number.
+The 299 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2950 passed, 16 failed and 43 were not run. None of the 16 gave a wrong number.
 
 **What is fuzzing?**
 Giving the program random broken files to see whether it crashes. We used 2,200.
@@ -87,7 +99,7 @@ Explain the trip: file, translation to events, storage, joining, subtracting, an
 ## Hard questions
 
 **What is the weakest part?**
-Three things: someone must have been recording before the problem; huge files need a lot of memory; and we do not read inside encrypted HTTP/2 or HTTP/3.
+Three things: someone must have been recording before the problem; the inside of HTTPS, HTTP/2 and HTTP/3 needs a key file saved at that time; and a recording with hundreds of thousands of requests needs a lot of memory.
 
 **How do you know a day was really slower, and not just one unlucky request?**
 The compare page uses the median, the middle value, so one odd request does not move it. It calls a step slower only when the median grew by at least 20 ms and 20%. When there are only a few requests, the page says the difference may be chance.

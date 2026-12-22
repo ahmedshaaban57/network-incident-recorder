@@ -230,6 +230,7 @@ This is **different** from a release:
 | 23 | The MIT licence | 21 |
 | 24 | This page, and the sync fix | 22 |
 | 25 | The Arabic page, comparing days, less memory for big files | 22 |
+| 26 | Inside HTTP/2 and HTTP/3, Firefox, the internet check, the new logo, bigger captures | 22 |
 
 ## Questions you may get
 

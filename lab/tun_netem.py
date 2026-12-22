@@ -4,7 +4,7 @@
 One TUN device is created inside the client network namespace (10.77.0.1/30) and one inside the
 server namespace (10.77.0.2/30). Everything the client sends to 10.77.0.2 is read from its TUN
 device, optionally delayed or dropped according to the rules, and written into the server's TUN
-device (and the reverse). Packets of one flow (same direction, protocol and ports) leave in the order they arrived: a delayed packet holds back
+device (and the reverse). Packets of one flow (same direction, protocol, addresses and ports) leave in the order they arrived: a delayed packet holds back
 the later packets of its own flow, but not those of other flows (a delayed DNS answer must not hold back a
 SYN-ACK; the plan's "order within one direction" is kept per flow for this reason).
 
@@ -16,6 +16,7 @@ Rules file (JSON):
 dir: c2s | s2c | both. A packet gets the sum of the delays of every rule it matches and is dropped
 when any matching rule drops it. match keys (all optional, all must hold):
   proto tcp|udp, sport, dport, port (either), not_port (neither), flags syn|synack,
+  ip (source or destination address), not_ip (neither),
   min_payload (TCP/UDP payload bytes >=), first_byte (payload[0] == value, e.g. 22 = TLS handshake).
 Each rule counts its own matches (drop_nth is 1-based over matches of that rule, per direction).
 
@@ -113,6 +114,10 @@ def matches(m, i):
         return False
     if "not_port" in m and m["not_port"] in (i["sport"], i["dport"]):
         return False
+    if "ip" in m and m["ip"] not in (i["src"], i["dst"]):
+        return False
+    if "not_ip" in m and m["not_ip"] in (i["src"], i["dst"]):
+        return False
     if m.get("flags") == "syn" and i["flags"] != "S":
         return False
     if m.get("flags") == "synack" and i["flags"] != "AS":
@@ -164,7 +169,7 @@ class Relay:
         if drop:
             self.dropped[d] += 1
             return
-        flow = (d, info["proto"], info["sport"], info["dport"])
+        flow = (d, info["proto"], info["src"], info["dst"], info["sport"], info["dport"])
         release = max(now + delay, self.last_release.get(flow, 0.0))  # keep the order of one flow
         self.last_release[flow] = release
         self.seq += 1

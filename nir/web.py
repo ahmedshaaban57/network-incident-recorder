@@ -2,11 +2,13 @@
 
 Binds to 127.0.0.1 by default and loads no external assets (its own CSS and JavaScript are in
 nir/static/). Two things write: the "Add evidence" form (POST /upload), which hands the files to
-nir.ingest (same as `nir add`), and the example button (POST /example). Both need a per-run token
+nir.ingest (same as `nir add`), and the example button (POST /example). POST /check measures the connection (nir.livecheck) and is the
+only thing that sends anything to the network. All need a per-run token
 embedded in the page and refuse other origins; uploads over --max-upload-mb are refused.
 """
 from __future__ import annotations
 
+import email.message
 import email.parser
 import email.policy
 import json
@@ -16,18 +18,20 @@ import shutil
 import socket
 import sys
 import tempfile
+import threading
 import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, gui, i18n, importer, report, store, ui
+from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
-ASSETS = {"/static/app.css": "text/css; charset=utf-8", "/static/app.js": "text/javascript; charset=utf-8"}
+ASSETS = {"/static/app.css": "text/css; charset=utf-8", "/static/app.js": "text/javascript; charset=utf-8",
+          "/static/icon.svg": "image/svg+xml"}
 EXAMPLE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fixtures", "incident-2026-12-10")
 EXAMPLE_SCOPE = {"branch": "branch-north", "service": "payments-api"}
 
@@ -130,6 +134,7 @@ def _simple_html(a, qs: str) -> str:
     if a.requests:
         h.append(ui.tiles(a))
         h.append(ui.explorer(a, ans["request"]))
+    h.append(netui.recording(a.network))
     h.append("<p class='muted'>" + tr("Measured times only, from your evidence; {name} does not guess a cause.",
                                       name=esc(brand.NAME))
              + f" <a href='/?{esc(qs)}&amp;view=details'>{tr('More details')}</a> · "
@@ -157,9 +162,9 @@ def page_learn() -> str:
          + tr("Opening a page looks like one action, but the computer does these steps in order. A delay in any of them "
               "feels the same to you.") + "</p><div class='learn'>"]
     for p in PHASES:
-        name, meaning = gui.plain(p)
-        h.append(f"<div class='p-{p}'><h3>{ui.icon(p)}{esc(name)}</h3><p class='muted'>{esc(tr(PHASE_LABEL[p]))}</p>"
-                 f"<p>{esc(meaning)}</p></div>")
+        meaning = gui.plain(p)[1]
+        h.append(f"<div class='p-{p}'><h3>{ui.icon(p)}<span>{ui.step_name(p)}</span></h3><p class='muted'>{esc(tr(PHASE_LABEL[p]))}</p>"
+                 f"<p>{esc(meaning)}</p>{ui.who(p)}</div>")
     h.append(f"</div></section><section><h2>{tr('What the marks mean')}</h2>" + _marks_html() + "</section>")
     h.append(f"<section id='record'><h2>{tr('How to record a file')}</h2><div class='learn'>" + "".join(
         f"<div><h3>{tr(title)}</h3><p>{tr(good)}</p>{tr(how)}<p class='muted'>{tr(warn)}</p></div>"
@@ -247,7 +252,7 @@ def page_index(db: str, q: dict, token: str = "") -> str:
     since, until = q.get("since", ""), q.get("until", "")
     opts = "".join(
         f'<option value="{esc(json.dumps([b, s]))}" {"selected" if (b, s) == (branch, service) else ""}>'
-        f'{esc(b)} / {esc(s)} (\u2068{tr("{n} events", n=f"{n:,}")}\u2069, {esc(lo[:16].replace("T", " "))})</option>'
+        f'{esc(b)} / {esc(s)} · {esc(lo[:16].replace("T", " "))}</option>'
         for b, s, n, lo, hi in scopes)
     if (branch, service) not in {(sc[0], sc[1]) for sc in scopes}:
         opts = f'<option value="{esc(json.dumps([branch, service]))}" selected>{esc(branch)} / {esc(service)} ({tr("nothing recorded")})</option>' + opts
@@ -373,9 +378,8 @@ def _analysis_html(a, qs: str) -> str:
 def _side_options(days: list, chosen) -> str:
     out = []
     for d in days:
-        count = tr("{n} events", n=f"{d[3]:,}")
         out.append(f"<option value='{esc(json.dumps(d[:3]))}' {'selected' if tuple(d[:3]) == chosen else ''}>"
-                   f"{esc(d[2])} · {esc(d[0])} / {esc(d[1])} (\u2068{count}\u2069)</option>")
+                   f"{esc(d[2])} · {esc(d[0])} / {esc(d[1])}</option>")
     return "".join(out)
 
 
@@ -418,14 +422,15 @@ def _wrap(body: str) -> str:
     theme = esc(tr("Switch light or dark colours"))
     return (f"<!doctype html><html lang='{lang}' dir='{i18n.direction()}'><head><meta charset='utf-8'>"
             f"<title>{name}: {tag.lower()}</title><meta name='viewport' content='width=device-width,initial-scale=1'>"
-            "<link rel='stylesheet' href='/static/app.css'><script src='/static/app.js'></script></head><body>"
+            "<link rel='icon' type='image/svg+xml' href='/static/icon.svg'><link rel='stylesheet' href='/static/app.css'><script src='/static/app.js'></script></head><body>"
             f"<header class='top'><div class='in'><a class='home' href='/'>{ui.LOGO}<div><h1>{name}</h1><small>{tag}</small>"
             f"</div></a><nav><a href='/'>{tr('Incidents')}</a><a href='/compare'>{tr('Compare')}</a>"
-            f"<a href='/learn'>{tr('Learn')}</a>"
+            f"<a href='/check'>{tr('Check internet')}</a><a href='/learn'>{tr('Learn')}</a>"
             f"<a id='lang' lang='{other}' href='{esc(i18n.switch_url(other))}'>{i18n.LANGUAGES[other]}</a>"
             f"<button type='button' id='theme' aria-label='{theme}' title='{theme}'>{ui.icon('theme')}"
             f"</button></nav></div></header><div class='stripe' aria-hidden='true'>{stripe}</div><main>{body}</main>"
-            "<footer>" + tr("{name} runs only on this computer. Nothing you add is sent to the internet.", name=name)
+            "<footer>" + tr("{name} runs only on this computer. Nothing you add is sent to the internet. Only the button \"Check my "
+                            "internet now\" contacts other addresses, when you press it.", name=name)
             + f"</footer><div id='busy' role='status' hidden><div><div class='arc'>{stripe}</div>"
             f"<h2>{tr('Measuring every step')}</h2><p>{tr('Large captures can take a few minutes. Keep this page open.')}"
             "</p></div></div></body></html>")
@@ -435,30 +440,69 @@ def page_message(title: str, text: str) -> str:
     return _wrap(f"<section><h2>{esc(title)}</h2><p>{esc(text)}</p><p><a class='btn' href='/'>{tr('Back')}</a></p></section>")
 
 
-def parse_multipart(ctype: str, body: bytes) -> tuple[dict, list]:
-    """Return (fields, files) from a multipart/form-data body; files are (filename, bytes)."""
-    msg = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(
-        b"Content-Type: " + ctype.encode("latin-1") + b"\r\nMIME-Version: 1.0\r\n\r\n" + body)
-    if not msg.is_multipart():
+def read_multipart(ctype: str, stream, length: int, folder: str) -> tuple[dict, list]:
+    """Read a multipart/form-data body of `length` bytes. Files go straight to `folder`, a piece at
+    a time, so a capture of a gigabyte is never held in memory. Returns (fields, [(filename, path)])."""
+    from .ingest import safe_name
+    head = email.message.Message()
+    head["Content-Type"] = ctype
+    boundary = head.get_param("boundary")
+    if head.get_content_type() != "multipart/form-data" or not boundary:
         raise ValueError("expected multipart/form-data")
+    mark = b"\r\n--" + str(boundary).encode("latin-1")
+    buf, left = b"\r\n", length     # the first boundary has no line end before it
+
+    def more() -> None:
+        nonlocal buf, left
+        data = stream.read(min(left, 1 << 20))
+        if not data:
+            raise ValueError("the upload stopped before its end")
+        buf, left = buf + data, left - len(data)
+
+    def until(end: bytes, write) -> None:
+        """Pass everything before `end` to `write`, and drop `end`."""
+        nonlocal buf
+        while (at := buf.find(end)) < 0:
+            keep = len(end) - 1
+            write(buf[:-keep])
+            buf = buf[-keep:]
+            more()
+        write(buf[:at])
+        buf = buf[at + len(end):]
+
     fields, files = {}, []
-    for part in msg.iter_parts():
-        name = part.get_param("name", header="content-disposition")
-        filename = part.get_filename()
-        data = part.get_payload(decode=True) or b""
-        if filename is not None:
-            if filename:
-                files.append((filename, data))
-        elif name:
-            fields[name] = data.decode("utf-8", "replace").strip()
-    return fields, files
+    until(mark, lambda data: None)
+    while True:
+        while len(buf) < 2:
+            more()
+        if buf[:2] == b"--":
+            while left:      # what follows the last boundary is not used
+                buf = b""
+                more()
+            return fields, files
+        raw: list = []
+        until(b"\r\n\r\n", raw.append)
+        part = email.parser.BytesParser(policy=email.policy.HTTP).parsebytes(b"".join(raw).lstrip(b"\r\n") + b"\r\n\r\n")
+        name, filename = part.get_param("name", header="content-disposition"), part.get_filename()
+        if filename:
+            path = os.path.join(folder, f"{len(files)}-{safe_name(filename)}")
+            with open(path, "wb") as fh:
+                until(mark, fh.write)
+            files.append((filename, path))
+        else:
+            value: list = []
+            until(mark, value.append)
+            if name and filename is None:
+                fields[name] = b"".join(value).decode("utf-8", "replace").strip()
 
 
 # Pages with a language switch; ?lang= only redirects inside this list.
-PAGES = ("/", "/learn", "/compare")
+PAGES = ("/", "/learn", "/compare", "/check")
 
 
-def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
+def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
+    checking = threading.Lock()   # two checks at once would disturb each other's times
+
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, ctype, body: str):
             data = body.encode()
@@ -466,7 +510,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self' 'unsafe-inline'; "
-                             "script-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+                             "script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -499,6 +543,8 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                     return self._send(200, "text/html; charset=utf-8", page_learn())
                 if u.path == "/compare":
                     return self._send(200, "text/html; charset=utf-8", page_compare(db, q))
+                if u.path == "/check":
+                    return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_page(token)))
                 if u.path in ASSETS:
                     with open(os.path.join(STATIC, os.path.basename(u.path)), encoding="utf-8") as fh:
                         return self._send(200, ASSETS[u.path], fh.read())
@@ -519,9 +565,9 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
 
         def do_POST(self):
             u = urlparse(self.path)
-            if u.path not in ("/upload", "/example") or not token:
+            if u.path not in ("/upload", "/example", "/check") or not token:
                 return self._send(404, "text/plain", "not found\n")
-            self._read_language()
+            self._read_language("/check" if u.path == "/check" else "/")
             origin = self.headers.get("Origin")
             if origin and urlparse(origin).netloc != self.headers.get("Host"):
                 return self._refuse(403, tr("Refused"), tr("The request came from another site."))
@@ -541,15 +587,30 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                 return self._refuse(413, tr("The file is too large"), tr(
                     "It is {size} and the limit is {limit}. Record a shorter capture, or start the viewer with a higher "
                     "--max-upload-mb.", size=f"{length / (1 << 20):,.0f} MB", limit=f"{max_upload >> 20} MB"))
-            body = self.rfile.read(length)
-            if u.path == "/example":
-                sent = parse_qs(body.decode("latin-1")).get("token", [""])[0]
+            if u.path in ("/example", "/check"):
+                sent = parse_qs(self.rfile.read(min(length, 4096)).decode("latin-1")).get("token", [""])[0]
                 if not secrets.compare_digest(sent.encode(), token.encode()):
                     return self._refuse(403, tr("Please try again"), tr("Reload the page and press the button again."))
+                if u.path == "/check":
+                    if not checking.acquire(blocking=False):
+                        return self._refuse(409, tr("Please try again"), tr("A check is already running. Wait until it finishes."))
+                    try:
+                        result = livecheck.run()
+                    finally:
+                        checking.release()
+                    return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_result(result, token)))
                 return self._example()
+            tmp = tempfile.mkdtemp(prefix="nir-upload-")
             try:
-                fields, files = parse_multipart(self.headers.get("Content-Type", ""), body)
-            except ValueError as exc:
+                return self._add(tmp, length)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+
+        def _add(self, tmp: str, length: int):
+            try:
+                fields, files = read_multipart(self.headers.get("Content-Type", ""), self.rfile, length, tmp)
+            except (ValueError, OSError) as exc:
+                self.close_connection = True
                 return self._refuse(400, tr("The upload could not be read"), str(exc))
             if not secrets.compare_digest(fields.get("token", "").encode(), token.encode()):
                 return self._refuse(403, tr("Please try again"), tr("Reload the page and add the file again."))
@@ -557,20 +618,11 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
             if not branch or not service or not files:
                 return self._refuse(400, tr("Something is missing"), tr("Choose at least one file, and fill in the place and the service."))
             from . import ingest
-            tmp = tempfile.mkdtemp(prefix="nir-upload-")
             try:
-                paths = []
-                for i, (name, data) in enumerate(files):
-                    p = os.path.join(tmp, f"{i}-{ingest.safe_name(name)}")
-                    with open(p, "wb") as fh:
-                        fh.write(data)
-                    paths.append((name, p))
                 with closing(store.connect(db)) as conn:
-                    items = ingest.add_files(conn, db, paths, branch, service, fields.get("started_at") or None)
+                    items = ingest.add_files(conn, db, files, branch, service, fields.get("started_at") or None, move=True)
             except (ValueError, OSError) as exc:
                 return self._refuse(400, tr("The file could not be added"), str(exc))
-            finally:
-                shutil.rmtree(tmp, ignore_errors=True)
             return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service, db))
 
         def _example(self):

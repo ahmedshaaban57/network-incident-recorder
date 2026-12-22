@@ -15,9 +15,11 @@
 
 **TShark مهم تفهمه:** إحنا **ما كتبناش** قارئ packets. TShark بيقولنا "frame 29 سؤال DNS، والرد بتاعه frame 31". شغلنا إحنا: نقرر البداية والنهاية، نربط الخطوات بالطلب، نتعامل مع الناقص، ونطلع إجابة. وبنشغّله كبرنامج منفصل، من غير ما ننسخ كود منه.
 
+**واجهة البرمجة بتاعة Windows نفسه (`iphlpapi.dll`):** فحص النت بيسأل Windows مباشرة عن عنوان الراوتر، وبيبعت الـ ping عن طريقها. مابنشغّلش `ping` و `ipconfig` ونقرا كلامهم، لأن Windows بيكتبه بلغة الجهاز. Python بينادي الواجهة دي بحاجة جواه اسمها `ctypes`.
+
 ## أدوات بنفهم ملفاتها
 
-curl، ملفات HAR (من mitmproxy و Playwright/Chrome)، k6، blackbox_exporter، Zeek، OpenTelemetry (OTLP/JSON)، و Sysmon. كل واحدة ليها adapter في `nir/adapters/`‎.
+curl، ملفات HAR (من mitmproxy و Playwright/Chrome و Firefox)، k6، blackbox_exporter، Zeek، OpenTelemetry (OTLP/JSON)، و Sysmon. كل واحدة ليها adapter في `nir/adapters/`‎.
 
 | الأداة | هي إيه |
 |---|---|
@@ -39,6 +41,8 @@ curl، ملفات HAR (من mitmproxy و Playwright/Chrome)، k6، blackbox_expo
 - **سيرفرات معمل كتبناها:** DNS و HTTP و HTTPS و QUIC، بتتأخر على مزاجنا.
 - **tun_netem.py:** برنامج كتبناه يأخّر أو يضيّع packets. السبب إن جهاز الكلاود مفيهوش `netem` بتاع Linux.
 - **aioquic:** client وسيرفر QUIC للمعمل.
+- **Node.js:** جواه سيرفر HTTP/2 جاهز، وسيرفر المعمل بتاعنا بيستخدمه.
+- **Firefox و geckodriver:** متصفح Firefox الحقيقي، والأداة الرسمية من Mozilla اللي بتحركه، عشان نراجع تسجيلاته وملفات HAR بتاعته.
 - **Go:** لبرامج صغيرة بتطلع OpenTelemetry حقيقي.
 - **Playwright و Chrome:** متصفح حقيقي بيشتغل أوتوماتيك.
 - **Suricata:** أداة مراقبة شبكات قارنّا بيها.

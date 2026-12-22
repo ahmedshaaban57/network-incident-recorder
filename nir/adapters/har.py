@@ -22,6 +22,16 @@ B1 and B2 on Playwright 1.66.0 recordHar with Chrome 158 (evidence/lab-browser/)
     and opened a new TCP connection just before startedDateTime (seen on the wire). For browser
     HARs a -1 therefore emits nothing: the phase stays `unknown` unless another source (a pcap)
     measured it.
+
+Firefox (creator.name == "Firefox"), from comparing its HARs with the packets of the same page load
+(evidence/lab-browser-h2-h3/; not a REA finding). Firefox's network panel writes whole milliseconds:
+  * F1: `ssl` is NOT part of `connect`; the two follow each other, and the entry `time` is their
+    plain sum. So connect is all TCP and ssl is all TLS.
+  * F2: 0 for dns, connect or ssl does not mean "instant" or "reused". A new HTTP/3 connection
+    whose handshake took 66 ms on the wire has connect=0 and ssl=0. A 0 emits nothing.
+
+In every HAR, response.status 0 means no answer arrived (F3: Firefox writes wait=0 for a refused
+connection), so app and transfer emit nothing.
 """
 from __future__ import annotations
 
@@ -51,6 +61,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
     creator = log.get("creator", {})
     producer = str(creator.get("name", "unknown"))
     mitm = producer.lower() == "mitmproxy"
+    firefox = producer.lower() == "firefox"
     browser_made = "browser" in log or producer.lower() in ("playwright", "webinspector")
     name = os.path.basename(path)
     events = []
@@ -79,6 +90,8 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
         g = lambda k: (Decimal(str(t[k])) if k in t and t[k] is not None else None)
         blocked, dns, connect, ssl = g("blocked"), g("dns"), g("connect"), g("ssl")
         send, wait, receive = g("send") or Decimal(0), g("wait"), g("receive")
+        if entry.get("response", {}).get("status") == 0:
+            wait = receive = None   # F3: no answer
         if mitm:
             at = send
             if connect is not None and connect >= 0:
@@ -108,6 +121,11 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
             continue
         at = blocked if blocked is not None and blocked > 0 else Decimal(0)
         cleartext = url.lower().startswith("http://")
+        if firefox:
+            dns, connect, ssl = (v or None for v in (dns, connect, ssl))   # F2: 0 says nothing
+            if ssl is not None and not cleartext:
+                ssl = max(ssl, Decimal(0))
+                connect = max(connect or Decimal(0), Decimal(0)) + ssl     # F1: as HAR 1.2 counts it
         if dns is not None:
             if dns < 0:
                 if browser_made:
@@ -137,15 +155,22 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
             else:
                 tls = ssl if ssl is not None and ssl >= 0 else None
                 tcp_ms = connect - (tls or 0)
-                ev(at, "tcp", "start", "timings.connect start")
-                ev(at + tcp_ms, "tcp", "end", f"timings.connect={t['connect']} minus ssl")
+                if not firefox:
+                    ev(at, "tcp", "start", "timings.connect start")
+                    ev(at + tcp_ms, "tcp", "end", f"timings.connect={t['connect']} minus ssl")
+                elif tcp_ms:
+                    ev(at, "tcp", "start", "timings.connect start")
+                    ev(at + tcp_ms, "tcp", "end", f"timings.connect={t['connect']} (Firefox: without ssl)")
                 at += tcp_ms
                 if tls is not None:
-                    ev(at, "tls", "start", "timings.ssl start (included in connect per HAR 1.2)")
+                    ev(at, "tls", "start", "timings.ssl start " + ("(after connect in Firefox)" if firefox
+                                                                   else "(included in connect per HAR 1.2)"))
                     ev(at + tls, "tls", "end", f"timings.ssl={t['ssl']}")
                     at += tls
-                else:
+                elif not firefox:
                     ev(at, "tls", "skipped", "timings.ssl=-1 (no TLS)")
+        elif firefox and cleartext:
+            ev(at, "tls", "skipped", "cleartext http:// URL")
         if wait is not None and wait >= 0:
             ev(at, "app", "start", "request send start")
             ev(at + send + wait, "app", "end", f"first byte: send={t.get('send')} + wait={t.get('wait')}")

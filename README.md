@@ -8,8 +8,9 @@ answers in one plain sentence, for example *"Most of the delay was TLS handshake
 collector.example.com: 447 ms."* Every number links back to the exact file line or packet it came
 from, and what the evidence cannot show stays **unknown**: Stallmark never guesses.
 
-It runs offline on your own computer (Windows, Linux, macOS), needs only Python, and uses
-Wireshark's TShark for packet captures.
+Your files stay on your own computer (Windows, Linux, macOS). It needs only Python, and uses
+Wireshark's TShark for packet captures. The one feature that contacts the internet is the live
+check below, and only when you press its button.
 
 ![Stallmark: one answer for a slow request, with the slowest connections](docs/images/gui-simple.png)
 
@@ -55,6 +56,12 @@ Click a connection to follow it step by step. There is a dark mode too.
 
 ![More details view: each step with its result, its meaning and its source line](docs/images/gui-details.png)
 
+**Check my internet now**: is it the router (or Wi-Fi), or the line beyond it (usually the internet
+provider)? One button, no commands. It pings the router and three public servers for about 12
+seconds, and says "cannot tell" when the evidence is not clear (the picture shows made-up numbers).
+
+![The live check: the router is quick, the line beyond it is slow](docs/images/check.png)
+
 **Compare**: a good day beside a slow one, and the step that grew most (made-up data).
 
 ![Two days side by side, with the step that grew most](docs/images/compare.png)
@@ -91,19 +98,21 @@ Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cu
 
 - **It measures, it does not explain.** Stallmark says which step was slow and by how much, not why the
   server or network was slow.
-- **It sees only what your evidence saw.** Without a TLS key log, the time inside HTTPS (server
-  wait and download) is unknown; QUIC/HTTP3 gives only the handshake.
+- **It sees only what your evidence saw.** Without a TLS key log saved during the recording, the time
+  inside HTTPS, HTTP/2 and HTTP/3 (server wait and download) is unknown. `RECORD_WITH_KEYS.bat`
+  opens a browser that saves one. Never share that file: with the capture, it opens your traffic.
 - **Browser tricks are invisible.** Chrome opens spare and backup connections; time spent waiting
   for one of them (for example after a lost SYN) is visible neither to Stallmark nor in Chrome's own HAR.
 - **Per request, not per connection.** If a capture is cut before a request was sent, that
   connection does not appear at all, even if its DNS and TCP steps were complete.
-- **Very large captures need a lot of memory.** A 4-million-packet (427 MB) capture converts in
-  about 4 minutes, and showing its answer needs about 3.97 GiB of memory. Split big captures (`editcap -c 500000`) or
-  filter them first.
+- **Memory follows the number of requests, not the file size.** A 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB. Big captures are divided by
+  connection and read in parts, so no connection is cut or counted twice.
 - **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
   with real `tc netem` (for example in WSL) has not been run yet.
-- **Little Windows testing.** One Windows laptop ran an earlier version with the lab capture and gave
-  the right answer. The new viewer has been checked only in Chromium on Linux.
+- **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the
+  provider's network, and a VPN changes what is measured.
+- **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic with the
+  right answer for the lab capture. The live check and `RECORD_WITH_KEYS.bat` have not run on Windows yet.
 
 ## Future work (not built yet)
 
@@ -122,8 +131,8 @@ nice-to-have.
 
 ## Reference
 
-Supported evidence: Stallmark's own event files, packet captures (HTTP, HTTPS with or without TLS keys,
-QUIC/HTTP3 handshakes), curl, HAR, k6, blackbox_exporter, Zeek logs, OpenTelemetry traces and
+Supported evidence: Stallmark's own event files, packet captures (HTTP/1.1, HTTP/2 and
+HTTP/3; with a TLS key log also inside HTTPS), curl, HAR (Chrome, Firefox and others), k6, blackbox_exporter, Zeek logs, OpenTelemetry traces and
 Sysmon Event 3/22. It reports DNS resolution, TCP connect, TLS, application response (time to
 first byte) and response transfer. Dependencies and tool licenses:
 [`docs/THIRD_PARTY.md`](docs/THIRD_PARTY.md). Decisions taken while building:

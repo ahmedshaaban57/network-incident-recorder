@@ -109,7 +109,7 @@ def _main(argv=None) -> int:
         srv.add_argument("--host", default="127.0.0.1")
         srv.add_argument("--port", type=int, default=8765,
                          help="first port to try; if another program uses it, the next free one is used")
-        srv.add_argument("--max-upload-mb", type=int, default=200, help="largest upload accepted by the viewer")
+        srv.add_argument("--max-upload-mb", type=int, default=2048, help="largest upload accepted by the viewer")
         srv.add_argument("--open", action="store_true", default=(name == "dashboard"),
                          help="open the dashboard in the default browser")
 
@@ -198,6 +198,7 @@ def _convert(args) -> int:
     if args.kind == "pcap":
         from .adapters import pcap
         events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog)
+        events += [meta["network"]] if meta["network"] else []
         header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}"
                   + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
                   f"dissector: {meta['tshark']}; {meta['packets']} dns/tcp packets read",

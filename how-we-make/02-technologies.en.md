@@ -13,9 +13,11 @@
 
 **Understand TShark's role:** we did **not** write a packet reader. TShark tells us "frame 29 is a DNS question and its answer is frame 31". Our work is deciding the start and the end, joining steps to a request, handling what is missing, and giving an answer. We run it as a separate program and copy none of its code.
 
+**Windows' own programming interface (`iphlpapi.dll`):** the live internet check asks Windows directly for the router's address and sends pings through it. We do not run `ping` or `ipconfig` and read their text, because Windows prints it in the language of the computer. Python calls the interface through its built-in `ctypes`.
+
 ## Tools whose files we understand
 
-curl, HAR files (from mitmproxy and Playwright/Chrome), k6, blackbox_exporter, Zeek, OpenTelemetry (OTLP/JSON) and Sysmon. Each has an adapter in `nir/adapters/`.
+curl, HAR files (from mitmproxy, Playwright/Chrome and Firefox), k6, blackbox_exporter, Zeek, OpenTelemetry (OTLP/JSON) and Sysmon. Each has an adapter in `nir/adapters/`.
 
 | Tool | What it is |
 |---|---|
@@ -37,6 +39,8 @@ You do not need these to use the program:
 - **Lab servers we wrote:** DNS, HTTP, HTTPS and QUIC servers that delay on demand.
 - **tun_netem.py:** a program we wrote to delay or drop packets, because the cloud machine lacks Linux's `netem`.
 - **aioquic:** a QUIC client and server for the lab.
+- **Node.js:** its built-in HTTP/2 server, which our lab server uses.
+- **Firefox and geckodriver:** the real Firefox, driven by Mozilla's own tool, to check its captures and HAR files.
 - **Go:** small programs that produce real OpenTelemetry data.
 - **Playwright and Chrome:** a real browser driven automatically.
 - **Suricata:** a network monitoring tool we compared with.
