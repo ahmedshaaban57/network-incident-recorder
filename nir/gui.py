@@ -3,7 +3,9 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
+from . import i18n
 from .brand import NAME
+from .i18n import tr
 from .schema import COMPOSITES, PHASES
 from .timeline import PHASE_LABEL
 
@@ -50,7 +52,7 @@ def _host(t, phase: str) -> str | None:
 
 def _ms(x: float) -> str:
     if x < 0.05:
-        return "under 0.1 ms"
+        return tr("under 0.1 ms")
     return f"{x:.1f} ms" if x < 10 else f"{x:,.0f} ms"
 
 
@@ -79,6 +81,20 @@ def _candidates(a):
     return out
 
 
+def plain(p: str) -> tuple:
+    """(short name, meaning) of a phase in the reader's language."""
+    name, meaning = PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))
+    return tr(name), tr(meaning)
+
+
+def _step_name(p: str) -> str:
+    """The step inside a sentence: "application response", but "DNS resolution"."""
+    if i18n.current() != "en":
+        return plain(p)[0]
+    name = PHASE_LABEL.get(p, p).split(" (")[0]
+    return name[0].lower() + name[1:] if name[1:2].islower() else name
+
+
 def simple_answer(a) -> dict:
     """{"headline": one sentence, "lines": supporting sentences, "phase", "host", "ms", "request"}."""
     cands = _candidates(a)
@@ -86,36 +102,39 @@ def simple_answer(a) -> dict:
     failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure]
     lines = []
     if not a.requests:
-        return {"headline": "No requests found for this branch and service yet. Add a file above.",
+        return {"headline": tr("No requests found for this branch and service yet. Add a file above."),
                 "lines": [], "phase": None, "host": None, "ms": None, "request": None}
     if not cands:
-        head = (f"{NAME} found {len(a.requests)} request{'s' if len(a.requests) != 1 else ''}, but none of their steps could be timed from this "
-                "evidence. Open \"More details\" to see what is missing.")
+        n = len(a.requests)
+        head = tr("{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More "
+                  "details\" to see what is missing.", name=NAME) if n == 1 else \
+            tr("{name} found {n} requests, but none of their steps could be timed from this evidence. Open \"More "
+               "details\" to see what is missing.", name=NAME, n=n)
         return {"headline": head, "lines": [], "phase": None, "host": None, "ms": None, "request": None}
     slow = [c for c in cands if c[1]]
     ms, is_slow, t, p = max(slow or cands, key=lambda c: c[0])
     host = _host(t, p)
-    where = f" to {host}" if host else ""
-    label = PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))[0]
+    label, meaning = plain(p)
+    step = _step_name(p) if is_slow or i18n.current() != "en" else PHASE_LABEL.get(p, p).split(" (")[0]
+    where = tr("{step} to {host}", step=step, host=host) if host else step
     if is_slow:
-        name = PHASE_LABEL.get(p, p).split(' (')[0]
-        if name[1:2].islower():
-            name = name[0].lower() + name[1:]   # "application response", but "DNS resolution"
-        head = f"Most of the delay was {name}{where}: {_ms(ms)}."
-        lines.append(f"In plain words: {label.lower()} took {_ms(ms)} (request {t.request_id}). "
-                     + PLAIN.get(p, ("", ""))[1])
-        others = sorted({PHASE_LABEL[c[3]].split(" (")[0] for c in slow if c[3] != p and c[3] in PHASE_LABEL})
+        head = tr("Most of the delay was {where}: {ms}.", where=where, ms=_ms(ms))
+        lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower(), ms=_ms(ms),
+                        request=t.request_id) + " " + meaning)
+        others = sorted({PHASE_LABEL[c[3]].split(" (")[0] if i18n.current() == "en" else plain(c[3])[0]
+                         for c in slow if c[3] != p and c[3] in PHASE_LABEL})
         if others:
-            lines.append("Other slow steps: " + ", ".join(others) + ".")
+            lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
-        head = (f"No step was slower than its limit. The longest step was "
-                f"{PHASE_LABEL.get(p, p).split(' (')[0]}{where}: {_ms(ms)}.")
+        head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
     if failed:
         t2, p2 = failed[0]
-        lines.append(f"Error: {PHASE_LABEL[p2]} of request {t2.request_id} {t2.phases[p2].failure}.")
+        lines.append(tr("Error: {step} of request {request} {failure}.", step=tr(PHASE_LABEL[p2]), request=t2.request_id,
+                        failure=t2.phases[p2].failure))
     if unknown:
-        lines.append(f"{unknown} {'step' if unknown == 1 else 'steps'} could not be timed from this evidence; a delay "
-                     "there cannot be ruled out. \"More details\" says what to record next time.")
+        tail = tr("a delay there cannot be ruled out. \"More details\" says what to record next time.")
+        lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
+                      tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
 
 

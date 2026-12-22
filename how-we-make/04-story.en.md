@@ -124,7 +124,19 @@ One answer in one sentence, with a More details button. `START_NIR.bat` starts e
 3. We wrote 6 tests for the script, making **243 tests**. They ran on PowerShell 7 on Linux, not yet on Windows.
 4. We wrote [the GitHub page](08-github.en.md).
 
-The 3009 hard tests were **not run again** after the new viewer, because the measuring code did not change.
+## Stage 12: Arabic, comparing days, and big files (22 December)
+
+1. **The page in Arabic.** One press switches every page to Egyptian Arabic and mirrors it. A test checks that no sentence is left without a translation, and another that both languages show the same numbers.
+2. **Comparing two days.** A new page puts a good day beside a slow one and names the step that grew most.
+3. **Less memory for big files.** We measured first, then changed four things:
+   - Files are read in small pieces instead of all at once.
+   - The names of a packet's fields are kept once, not once for every packet.
+   - Text that repeats on many rows is kept once.
+   - Each piece of evidence is stored in a smaller form.
+4. **We checked that no number changed:** the results before and after were compared and were identical.
+5. **The result on the 427 MB capture:** reading it went from 4.35 GiB to 3.79 GiB, and TShark itself uses most of that. Storing it went from 4.2 GiB to 0.02 GiB. Building the answer went from 7.4 GiB to 3.97 GiB, which is just under our 4 GiB limit.
+6. **256 tests**, all run in the cloud on Linux.
+7. We ran the hard data tests again, because the measuring code changed. Outside the big file, the results were the same as before. The known-answer lab also ran again in its short form (one try per case): 16 passed, 2 failed and 4 were not run. The 2 failures are the ones already explained.
 
 ---
 

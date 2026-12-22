@@ -55,6 +55,14 @@ Click a connection to follow it step by step. There is a dark mode too.
 
 ![More details view: each step with its result, its meaning and its source line](docs/images/gui-details.png)
 
+**Compare**: a good day beside a slow one, and the step that grew most (made-up data).
+
+![Two days side by side, with the step that grew most](docs/images/compare.png)
+
+**Arabic**: one press switches every page to Egyptian Arabic, right to left. Reports stay in English.
+
+![The simple view in Egyptian Arabic](docs/images/gui-arabic.png)
+
 Marks used everywhere: `unknown` = the evidence does not show this step; `ambiguous` = sources or
 packets disagree or are missing, so no number is given; `*` = slower than the limit; `~` = joined
 by name and order (inferred), not by an ID; `!` = two sources disagree by more than max(5 ms, 10 %);
@@ -72,13 +80,12 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 | Honesty: evidence or packets deleted; Stallmark must say `unknown`, never guess | 538 | 529 | 0 | 9 |
 | Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 121 | 8 | 22 |
 | Bad input: 2,200 fuzzed files for 11 importers and 29 command-line mistakes; no crash, a clear message | 2229 | 2229 | 0 | 0 |
-| Very large capture (427 MB, 4.1 million packets) | 3 | 0 | 1 | 2 |
-| **all** | **3009** | **2947** | **17** | **45** |
+| Very large capture (427 MB, 4.1 million packets) | 3 | 3 | 0 | 0 |
+| **all** | **3009** | **2950** | **16** | **43** |
 
-Before the fixes of phase 4 the same suite had 676 failures. None of the 17 left is a wrong number:
+Before the fixes of phase 4 the same suite had 676 failures. None of the 16 left is a wrong number:
 8 are browser behaviour or a wrong lab expectation, 4 are packets with identical timestamps that
-Stallmark honestly reports as `ambiguous`, 4 are a known design limit for cut-off captures, and 1 is
-memory on the 427 MB capture (4.35 GiB, limit 4 GiB). Each has its root cause in the report.
+Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cut-off captures. Each has its root cause in the report.
 
 ## Honest limitations
 
@@ -91,7 +98,7 @@ memory on the 427 MB capture (4.35 GiB, limit 4 GiB). Each has its root cause in
 - **Per request, not per connection.** If a capture is cut before a request was sent, that
   connection does not appear at all, even if its DNS and TCP steps were complete.
 - **Very large captures need a lot of memory.** A 4-million-packet (427 MB) capture converts in
-  about 5 minutes but needs about 4.4 GB of memory. Split big captures (`editcap -c 500000`) or
+  about 4 minutes, and showing its answer needs about 3.97 GiB of memory. Split big captures (`editcap -c 500000`) or
   filter them first.
 - **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
   with real `tc netem` (for example in WSL) has not been run yet.

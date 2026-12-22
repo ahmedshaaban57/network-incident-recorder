@@ -8,6 +8,8 @@ never what the number would have been.
 """
 from __future__ import annotations
 
+from .i18n import tr
+
 # Markers the pcap converter writes into `correlation`, used to pick a more specific hint.
 HTTPS_NO_KEYS = "not decrypted (no TLS key log)"
 QUIC_MARK = "HTTP/3 on QUIC connection"
@@ -27,7 +29,7 @@ REASONS = {
 
 
 def reason(key: str, **kw) -> str:
-    return REASONS[key].format(**kw)
+    return tr(REASONS[key], **{k: tr(v) if k in ("phase", "missing") else v for k, v in kw.items()})
 
 
 _NEED_BODY = ("for HTTPS, record with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog")
@@ -109,15 +111,16 @@ def hint_for(phase: str, keys: list, events: list, missing: str = "") -> str:
         h = HINTS[key]
         if key in ("no_events", "missing_edge") and phase in ("app", "transfer"):
             if HTTPS_NO_KEYS in notes:
-                out.append(_HTTPS)
+                out.append(tr(_HTTPS))
                 continue
             if QUIC_MARK in notes:
-                out.append(_QUIC)
+                out.append(tr(_QUIC))
                 continue
         if key == "no_events":
             h = h[phase]
         elif key == "missing_edge":
             h = h[(phase, missing.split(" or ")[0])]
+        h = tr(h)
         if h not in out:
             out.append(h)
     return " ".join(out)

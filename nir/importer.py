@@ -38,10 +38,16 @@ class ImportResult:
                 f"{self.rejects} rejected")
 
 
-def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
+def file_sha256(path: str) -> str:
+    h = hashlib.sha256()
     with open(path, "rb") as fh:
-        data = fh.read()
-    sha = hashlib.sha256(data).hexdigest()
+        while block := fh.read(1 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
+    sha = file_sha256(path)
     try:
         rel = os.path.relpath(path)
     except ValueError:  # Windows: the file is on another drive than the working folder
@@ -51,13 +57,15 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
         result.skipped_already_imported = True
         return result
 
-    with conn:
+    # Read line by line, never the whole file: a big capture becomes more than 1 GB of JSON Lines.
+    with open(path, encoding="utf-8") as lines, conn:
         cur = conn.execute(
             "INSERT INTO sources(path, sha256, imported_at) VALUES (?, ?, ?)",
             (rel, sha, datetime.now(timezone.utc).isoformat(timespec="seconds")))
         source_id = cur.lastrowid
         prev_ts = None
-        for line_no, raw in enumerate(data.decode("utf-8").splitlines(), start=1):
+        for line_no, raw in enumerate(lines, start=1):
+            raw = raw.rstrip("\n")
             if not raw.strip() or raw.lstrip().startswith("#"):
                 continue
             try:

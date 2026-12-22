@@ -17,7 +17,6 @@ KNOWN_LAB = {
 KNOWN_DATA = {
     ("public-truncated", ""): "T1 design limit: a request cut before it was sent drops its connection's DNS/TCP numbers",
     ("public-out-of-order", "zeek-http_bro.org"): "O2 limit: packets with the same timestamp cannot be put back in order; NIR says ambiguous",
-    ("big-file", ""): "B1 partly fixed: the 427 MB capture still needs more than 10 minutes / 4 GiB",
 }
 
 

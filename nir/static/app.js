@@ -34,7 +34,7 @@
     var drop = id('drop'), files = id('files'), picked = id('picked');
     if (drop) {
       var show = function () {
-        picked.textContent = files.files.length ? 'Chosen: ' + Array.prototype.map.call(files.files, function (f) {
+        picked.textContent = files.files.length ? picked.dataset.label + ' ' + Array.prototype.map.call(files.files, function (f) {
           return f.name + ' (' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB'
             : (f.size / 1048576).toFixed(1) + ' MB') + ')';
         }).join(', ') : '';
@@ -110,6 +110,7 @@
         t.addEventListener('click', function () { open(t); });
         t.addEventListener('keydown', function (e) {
           var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (root.dir === 'rtl') d = -d;
           if (d) { var n = tabs[(k + d + tabs.length) % tabs.length]; open(n); n.focus(); e.preventDefault(); }
         });
       });
