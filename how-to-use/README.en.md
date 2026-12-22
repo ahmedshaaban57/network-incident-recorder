@@ -83,6 +83,17 @@ The button shows only while your database is empty. Otherwise open PowerShell in
 4. **The journey:** click a request to see its steps, and click a step for its meaning and where the number came from.
 5. **More details:** everything, for every request, with the file line or packet number.
 6. The moon button switches light and dark. **Learn** explains the words.
+7. **العربية** at the top switches the whole page to Egyptian Arabic, and **English** switches it back. The choice is remembered. Reports and evidence text stay in English.
+
+### Compare a good day with a slow one
+
+![Two days side by side](../docs/images/compare.png)
+
+1. Record the same action on a day when it is fast, and add the file.
+2. Record it again on a slow day, and add that file with the **same place and service**.
+3. Press **Compare** at the top, choose the good day and the slow day, and press the **Compare** button.
+
+You get the step that grew most, and two bars for every step. The numbers are **medians** (the middle value), so one odd request does not decide the answer. A step measured on one day only is never compared. It shows what changed, not why. Days are counted in UTC.
 
 ### Marks
 
@@ -147,4 +158,4 @@ Both are in the project folder and Git is set to ignore them. To start fresh, cl
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
-| A big file is slow or uses much memory | A 427 MB file needed 4.35 GiB of memory | Split it: `editcap -c 500000 big.pcapng part.pcapng` |
+| A big file is slow or uses much memory | A 427 MB file needs about 3.97 GiB of memory | Split it: `editcap -c 500000 big.pcapng part.pcapng` |

@@ -1,0 +1,436 @@
+"""Egyptian Arabic for the viewer: English source text -> translation (see nir/i18n.py).
+
+The {names} must be the same on both sides, and so must HTML tags. Tool names, commands and protocol
+names stay in English, because that is how they look on the screen the reader has to find them on.
+"""
+
+ARABIC = {
+    # header, footer, general
+    "Find where the delay started": "اعرف التأخير بدأ منين",
+    "Incidents": "المشاكل المسجلة",
+    "Compare": "مقارنة",
+    "Learn": "اتعلم",
+    "Switch light or dark colours": "بدّل بين الألوان الفاتحة والغامقة",
+    "{name} runs only on this computer. Nothing you add is sent to the internet.":
+        "{name} شغال على الكمبيوتر ده بس. مفيش أي ملف بتضيفه بيتبعت على الإنترنت.",
+    "Measuring every step": "بنقيس كل خطوة",
+    "Large captures can take a few minutes. Keep this page open.": "الملفات الكبيرة ممكن تاخد كام دقيقة. سيب الصفحة مفتوحة.",
+    "Back": "ارجع",
+    ", ": "، ",
+    "none": "مفيش",
+    # first visit and the upload form
+    "A request was slow. Where did the time go?": "في طلب كان بطيء. الوقت راح فين؟",
+    "Give {name} a recording of the traffic. It measures each step of every request and shows which one was slow, with "
+    "the exact packet or line that proves it.":
+        "ادّي {name} تسجيل لحركة الشبكة. هيقيس كل خطوة في كل طلب، ويوريك أنهي خطوة كانت بطيئة، ومعاها الـ packet أو السطر "
+        "اللي بيثبت ده.",
+    "Drop your file here": "ارمي الملف هنا",
+    "or click to choose it": "أو اضغط عشان تختاره",
+    "Packet capture (pcap, pcapng), browser HAR, curl output, Sysmon export, k6, blackbox, Zeek logs, OpenTelemetry "
+    "traces, a TLS key log, or a .zip of them":
+        "تسجيل شبكة (pcap أو pcapng)، أو HAR من المتصفح، أو ناتج curl، أو Sysmon، أو k6، أو blackbox، أو Zeek، أو "
+        "OpenTelemetry، أو ملف مفاتيح TLS، أو ملف zip فيه أي حاجة منهم",
+    "Chosen:": "اخترت:",
+    "Where was it recorded? (branch, a place)": "اتسجل فين؟ (الفرع أو المكان)",
+    "Which service was slow?": "أنهي خدمة كانت بطيئة؟",
+    "Started at (only for curl or blackbox)": "بدأ الساعة كام (لملفات curl أو blackbox بس)",
+    "Your file stays on this computer.": "ملفك بيفضل على الكمبيوتر ده.",
+    "No file yet?": "لسه معندكش ملف؟",
+    "Try the example incident": "جرّب المثال الجاهز",
+    "It is made-up data that ships with the project.": "دي بيانات متألفة جاية مع المشروع.",
+    "1. Record": "1. سجّل",
+    "Save the traffic while the problem happens, for example with Wireshark. <a href='/learn#record'>How to record</a>":
+        "سجّل حركة الشبكة والمشكلة بتحصل، مثلاً ببرنامج Wireshark. <a href='/learn#record'>إزاي أسجّل؟</a>",
+    "2. Drop": "2. ارمي الملف",
+    "Drop the file above and say where it was recorded and which service was slow.":
+        "ارمي الملف فوق، واكتب اتسجل فين وأنهي خدمة كانت بطيئة.",
+    "3. Read": "3. اقرا النتيجة",
+    "Get one plain sentence, then click any request to see its journey.":
+        "هتاخد جملة واحدة واضحة، وبعدها اضغط على أي طلب عشان تشوف رحلته.",
+    "No events imported yet. Run <code>nir --db FILE add ...</code>.":
+        "لسه مفيش بيانات. شغّل <code>nir --db FILE add ...</code>.",
+    # choosing what to look at
+    "Incident (place / service)": "المشكلة (المكان / الخدمة)",
+    "{n} events": "{n} حدث",
+    "nothing recorded": "مفيش حاجة متسجلة",
+    "Only a time window": "فترة معينة بس",
+    "From": "من",
+    "Until": "لحد",
+    "Apply": "طبّق",
+    "Add another file": "ضيف ملف تاني",
+    "View": "طريقة العرض",
+    "Simple": "بسيط",
+    "More details": "تفاصيل أكتر",
+    "Report": "التقرير",
+    "Bad input:": "في حاجة مكتوبة غلط:",
+    # the answer
+    "Answer": "الإجابة",
+    "slowest step": "أبطأ خطوة",
+    "longest step": "أطول خطوة",
+    "under 0.1 ms": "أقل من 0.1 ms",
+    "{step} to {host}": "{step} مع {host}",
+    "Most of the delay was {where}: {ms}.": "أغلب التأخير كان في خطوة {where}: {ms}.",
+    "In plain words: {step} took {ms} (request {request}).": "يعني خطوة {step} خدت {ms} (الطلب {request}).",
+    "Other slow steps: {steps}.": "خطوات تانية بطيئة: {steps}.",
+    "No step was slower than its limit. The longest step was {where}: {ms}.":
+        "مفيش خطوة عدّت الحد بتاعها. أطول خطوة كانت {where}: {ms}.",
+    "Error: {step} of request {request} {failure}.": "خطأ في {step} في الطلب {request}: {failure}.",
+    "1 step could not be timed from this evidence;": "في خطوة واحدة ماقدرناش نقيسها من الملفات دي؛",
+    "{n} steps could not be timed from this evidence;": "عدد الخطوات اللي ماقدرناش نقيسها من الملفات دي: {n}؛",
+    "a delay there cannot be ruled out. \"More details\" says what to record next time.":
+        "وممكن يكون فيها تأخير. صفحة \"تفاصيل أكتر\" بتقولك تسجّل إيه المرة الجاية.",
+    "No requests found for this branch and service yet. Add a file above.": "لسه مفيش طلبات للمكان والخدمة دول. ضيف ملف من فوق.",
+    "{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More details\" to see what "
+    "is missing.":
+        "{name} لقى طلب واحد، بس مفيش ولا خطوة فيه ينفع تتقاس من الملفات دي. افتح \"تفاصيل أكتر\" عشان تشوف إيه الناقص.",
+    "{name} found {n} requests, but none of their steps could be timed from this evidence. Open \"More details\" to see "
+    "what is missing.":
+        "{name} لقى طلبات عددها {n}، بس مفيش ولا خطوة فيها ينفع تتقاس من الملفات دي. افتح \"تفاصيل أكتر\" عشان تشوف إيه الناقص.",
+    "Measured times only, from your evidence; {name} does not guess a cause.":
+        "دي أوقات متقاسة من ملفاتك بس. {name} مابيخمنش السبب.",
+    "Requests checked": "طلبات اتفحصت",
+    "Requests with a slow step": "طلبات فيها خطوة بطيئة",
+    "Failed steps": "خطوات فشلت",
+    "Steps the evidence cannot show": "خطوات الملفات مش بتوريها",
+    # chart and journey
+    "Slowest connections": "أبطأ الاتصالات",
+    "Each bar is one request, from its first measured moment to its last. Click a request to see its journey.":
+        "كل شريط طلب واحد، من أول لحظة اتقاست لآخر لحظة، والوقت ماشي من الشمال لليمين. اضغط على أي طلب عشان تشوف رحلته.",
+    "Search request or server": "دوّر على طلب أو سيرفر",
+    "Show requests that were slow in": "ورّيني الطلبات البطيئة في",
+    "All": "الكل",
+    "Slow: {step}": "بطيء في: {step}",
+    "Order": "الترتيب",
+    "Slowest first": "الأبطأ الأول",
+    "As they happened": "بترتيب حدوثها",
+    "(slow)": "(بطيء)",
+    "nothing could be timed": "مفيش حاجة اتقاست",
+    "No request matches this filter.": "مفيش طلب مطابق للاختيار ده.",
+    "Showing the {shown} slowest of {total} requests. \"More details\" lists all of them.":
+        "دول أبطأ {shown} من {total} طلب. صفحة \"تفاصيل أكتر\" فيها الكل.",
+    "Two steps measured together": "خطوتين متقاسين مع بعض",
+    "The journey of": "رحلة الطلب",
+    "Failed": "فشلت",
+    "Slow": "بطيئة",
+    "Fine": "كويسة",
+    "Unknown": "مش معروفة",
+    "Unclear": "مش واضحة",
+    "Not needed": "مش محتاجينها",
+    "Not recorded": "مش متسجلة",
+    "<b>{ms}</b>, and the limit for this step is {limit}.": "<b>{ms}</b>، والحد المسموح للخطوة دي {limit}.",
+    "Where the number came from: {start} to {end}": "الرقم ده جه منين: من {start} لحد {end}",
+    "Joined to this request by name and order, not by an ID (marked ~).":
+        "اتربطت بالطلب ده بالاسم والترتيب، مش برقم تعريف (علامتها ~).",
+    "To get this number next time:": "عشان تجيب الرقم ده المرة الجاية:",
+    "Where the delay started, in full": "التأخير بدأ فين، بالتفصيل",
+    # steps
+    "Finding the server": "إيجاد عنوان السيرفر",
+    "The computer asked a DNS server which address the name (for example collector.example.com) has. Slow here: the DNS "
+    "server or the path to it.":
+        "الكمبيوتر سأل سيرفر DNS عن عنوان الاسم (زي collector.example.com). لو البطء هنا: يبقى من سيرفر الـ DNS أو "
+        "الطريق اللي بيوصله.",
+    "Connecting": "فتح الاتصال",
+    "The computer opened a connection to the server (TCP handshake). This takes one round trip, so slow here usually "
+    "means a long or congested network path, or a lost packet.":
+        "الكمبيوتر فتح اتصال مع السيرفر (TCP handshake). ده بياخد مشوار واحد رايح جاي، فالبطء هنا غالبًا معناه طريق "
+        "طويل أو زحمة، أو packet ضاعت.",
+    "Securing the connection": "تأمين الاتصال",
+    "Client and server agreed on encryption keys (TLS handshake). Slow here: network round trips, or a busy server doing "
+    "the cryptography.":
+        "الكمبيوتر والسيرفر اتفقوا على مفاتيح التشفير (TLS handshake). لو البطء هنا: يبقى من مشاوير الشبكة، أو سيرفر "
+        "مشغول وهو بيعمل التشفير.",
+    "Waiting for the server": "انتظار رد السيرفر",
+    "The request was sent and the computer waited for the first byte of the answer (time to first byte). Slow here: the "
+    "server application or what it depends on (database, other services).":
+        "الطلب اتبعت والكمبيوتر استنى أول byte من الرد (time to first byte). لو البطء هنا: يبقى من برنامج السيرفر أو "
+        "الحاجات اللي بيعتمد عليها (قاعدة بيانات أو خدمات تانية).",
+    "Downloading the answer": "تنزيل الرد",
+    "From the first to the last byte of the answer. Slow here: a large answer, little bandwidth, or packet loss.":
+        "من أول byte لآخر byte في الرد. لو البطء هنا: يبقى الرد كبير، أو سرعة النت قليلة، أو في packets بتضيع.",
+    "Finding the server and connecting": "إيجاد السيرفر وفتح الاتصال",
+    "The tool that recorded this measured both steps together, so they cannot be separated.":
+        "الأداة اللي سجّلت ده قاست الخطوتين مع بعض، فمش هينفع نفصلهم.",
+    "Finding the server or waiting for a free connection": "إيجاد السيرفر أو انتظار اتصال فاضي",
+    "k6 measured both together ('blocked'), so they cannot be separated.":
+        "أداة k6 قاست الاتنين مع بعض ('blocked')، فمش هينفع نفصلهم.",
+    # technical names of the steps
+    "DNS resolution": "إيجاد العنوان (DNS resolution)",
+    "TCP connect": "فتح الاتصال (TCP connect)",
+    "TLS handshake": "تأمين الاتصال (TLS handshake)",
+    "Application response (to first byte)": "رد السيرفر (Application response)",
+    "Response transfer": "تنزيل الرد (Response transfer)",
+    "DNS resolution or TCP connect (source cannot separate them)": "إيجاد العنوان أو فتح الاتصال (المصدر مش بيفصلهم)",
+    "DNS resolution or waiting for a connection (k6 'blocked'; cannot separate them)":
+        "إيجاد العنوان أو انتظار اتصال (k6 'blocked'، ومش بيتفصلوا)",
+    # results and marks
+    "observed": "متقاسة",
+    "not performed": "ماحصلتش",
+    "not recorded": "مش متسجلة",
+    "unknown": "مش معروف",
+    "ambiguous": "مش واضح",
+    "skipped": "ماحصلتش",
+    "slow": "بطيئة",
+    "none observed": "مفيش تأخير ظاهر",
+    "What the marks mean": "العلامات معناها إيه",
+    "The evidence does not contain both moments needed for this number. Stallmark never estimates it; the details say "
+    "what to record next time.":
+        "الملفات مافيهاش اللحظتين اللي محتاجينهم عشان الرقم ده. Stallmark مابيخمنش أبدًا، والتفاصيل بتقولك تسجّل إيه "
+        "المرة الجاية.",
+    "The evidence contradicts itself (for example packets missing from the capture), so no number is given.":
+        "الملفات بتناقض بعضها (مثلاً في packets ناقصة من التسجيل)، فمابنديش رقم.",
+    "The step did not happen, for example a reused connection needs no new DNS lookup or handshake.":
+        "الخطوة ماحصلتش. مثلاً لو الاتصال مفتوح من قبل كده، مش محتاج DNS ولا handshake جديد.",
+    "No source in this evidence records this step (for example TLS on plain HTTP).":
+        "مفيش ملف من دول بيسجل الخطوة دي (زي TLS في HTTP العادي).",
+    "Slower than the limit for this step (the limits are listed below the table).":
+        "أبطأ من الحد المسموح للخطوة دي (الحدود مكتوبة تحت الجدول).",
+    "The number is real, but it was joined to this request by name and order (for example a DNS answer matched by host "
+    "name), not by an ID both sides share.":
+        "الرقم حقيقي، بس اتربط بالطلب ده بالاسم والترتيب (زي رد DNS اتعرف باسم السيرفر)، مش برقم تعريف مشترك.",
+    "Two sources measured this step and disagree; both numbers are in the details.":
+        "مصدرين قاسوا الخطوة دي وطلعوا مختلفين. الرقمين موجودين في التفاصيل.",
+    "The step finished with an error (for example the DNS server answered SERVFAIL); the time is real.":
+        "الخطوة خلصت بخطأ (مثلاً سيرفر الـ DNS رد بـ SERVFAIL). الوقت نفسه حقيقي.",
+    # learn
+    "The five steps of a request": "الخمس خطوات بتوع أي طلب",
+    "Opening a page looks like one action, but the computer does these steps in order. A delay in any of them feels the "
+    "same to you.":
+        "فتح صفحة بيبان كأنه حاجة واحدة، بس الكمبيوتر بيعمل الخطوات دي بالترتيب. والتأخير في أي واحدة فيهم بتحس بيه بنفس الشكل.",
+    "How to record a file": "إزاي تسجّل ملف",
+    "Packet capture": "تسجيل شبكة (Packet capture)",
+    "Best choice: it sees the wire itself.": "أحسن اختيار، لأنه شايف الشبكة نفسها.",
+    "<ol><li>Open Wireshark and double-click the network you use (Wi-Fi or Ethernet).</li><li>Repeat the slow action.</li>"
+    "<li>Press the red square, then File, Save As, and save a .pcapng file.</li></ol>":
+        "<ol><li>افتح Wireshark واضغط مرتين على الشبكة اللي بتستخدمها (Wi-Fi أو Ethernet).</li><li>كرر الحاجة البطيئة.</li>"
+        "<li>اضغط على المربع الأحمر، وبعدها File ثم Save As، واحفظ ملف نوعه pcapng.</li></ol>",
+    "A capture can contain private traffic. Record only networks you are allowed to, and do not share the file.":
+        "التسجيل ممكن يبقى فيه حاجات خاصة. سجّل بس الشبكات المسموحلك بيها، وماتبعتش الملف لحد.",
+    "curl": "curl",
+    "Good for testing one address.": "كويس لتجربة عنوان واحد.",
+    "<p><code>curl -s -o out.txt -w \"%{json}\" https://example.com/ &gt; probe.json</code></p>":
+        "<p><code>curl -s -o out.txt -w \"%{json}\" https://example.com/ &gt; probe.json</code></p>",
+    "In a .bat file write %%{json}. Fill in \"Started at\" when you add the file.":
+        "في ملف bat اكتب \u200e%%{json}\u200e. واملا خانة \"بدأ الساعة كام\" وانت بتضيف الملف.",
+    "Browser HAR": "ملف HAR من المتصفح",
+    "Good for a web page.": "كويس لصفحة ويب.",
+    "<p>Developer tools (F12), Network, reload the page, then export as HAR.</p>":
+        "<p>افتح Developer tools (F12)، وبعدها Network، واعمل تحديث للصفحة، وبعدها Export HAR.</p>",
+    "Checked with HAR files written by Playwright with Chrome and by mitmproxy. A HAR can contain cookies: do not share it.":
+        "اتجرّب على ملفات HAR من Playwright مع Chrome ومن mitmproxy. ملف HAR ممكن يبقى فيه cookies، فماتبعتوش لحد.",
+    # details view
+    "Each request, step by step": "كل طلب، خطوة خطوة",
+    "step": "الخطوة",
+    "result": "النتيجة",
+    "what it means": "معناها إيه",
+    "where the number came from": "الرقم جه منين",
+    "start:": "البداية:",
+    "end:": "النهاية:",
+    "How to get this next time:": "عشان تجيبه المرة الجاية:",
+    "Every number is the time between two moments in your evidence; the file and line (and packet frame number for "
+    "captures) of both moments are shown above.":
+        "كل رقم هو الوقت بين لحظتين في ملفاتك. والملف والسطر بتوع اللحظتين (ورقم الـ packet في تسجيلات الشبكة) مكتوبين فوق.",
+    "Where did the delay start?": "التأخير بدأ فين؟",
+    "No requests in this scope.": "مفيش طلبات في الاختيار ده.",
+    "Observed durations only; no root cause is claimed.": "دي أوقات متقاسة بس، من غير ما نقول السبب الأصلي.",
+    "Markdown report": "التقرير (Markdown)",
+    "Across all requests": "كل الطلبات مع بعض",
+    "Delay starts in:": "التأخير بيبدأ في:",
+    "phase": "الخطوة",
+    "median ms": "الوسيط (ms)",
+    "p95 ms": "p95 (ms)",
+    "max ms": "الأكبر (ms)",
+    "slowest": "الأبطأ",
+    "Phase durations": "وقت كل خطوة",
+    "request": "الطلب",
+    "delay starts in": "التأخير بيبدأ في",
+    "source:": "المصدر:",
+    "~ joined by inference · ! sources disagree · skipped = phase did not happen · - = no source records it · unknown = "
+    "evidence missing (never estimated)":
+        "~ اتربطت بالاستنتاج · ! المصادر مختلفة · ماحصلتش = الخطوة ماتعملتش · - = مفيش مصدر بيسجلها · مش معروف = الدليل "
+        "ناقص (ومابنخمنش)",
+    "{n} evidence rows": "صفوف الدليل: {n}",
+    "offset": "بعد البداية بـ",
+    "timestamp": "الوقت",
+    "event": "الحدث",
+    "source": "المصدر",
+    "joined via": "اتربط عن طريق",
+    "detail": "تفاصيل",
+    "out of order": "مش بالترتيب",
+    "Ambiguities and data quality": "الحاجات اللي مش واضحة وجودة البيانات",
+    "Not joined": "ماتربطش بطلب",
+    "Candidates (hint only): {requests}.": "طلبات محتملة (تلميح بس): {requests}.",
+    "How to join it next time:": "عشان يتربط المرة الجاية:",
+    "{request}: {phase} is {status}": "{request}: {phase} {status}",
+    "Duplicate ignored: {source} repeats {kept}": "سطر متكرر اتجاهلناه: {source} هو نفسه {kept}",
+    "Clock offset: {observer} is {ms} vs {reference} ({n} shared edges). Durations are unaffected.":
+        "فرق ساعات: {observer} فرقها {ms} عن {reference} (لحظات مشتركة: {n}). ده مابيأثرش على الأوقات المتقاسة.",
+    "Evidence caveat": "ملحوظة على الدليل",
+    "Events that arrived out of order:": "أحداث وصلت مش بالترتيب:",
+    "Rejected lines:": "سطور اترفضت:",
+    "Claims (not evidence)": "كلام ناس (مش دليل)",
+    # after an upload, and refusals
+    "Files read: {ok} of {n}": "ملفات اتقرت: {ok} من {n}",
+    "file": "الملف",
+    "detected as": "نوعه",
+    "{events} events, {claims} claims": "أحداث: {events}، كلام ناس: {claims}",
+    "{duplicates} duplicates ignored, {rejects} rejected": "متكرر اتجاهلناه: {duplicates}، مرفوض: {rejects}",
+    "rejected": "اترفض",
+    "Could not analyse:": "ماقدرناش نحلل:",
+    "Open {scope}": "افتح {scope}",
+    "Refused": "الطلب اترفض",
+    "The request came from another site.": "الطلب جاي من موقع تاني.",
+    "The file is too large": "الملف كبير زيادة",
+    "It is {size} and the limit is {limit}. Record a shorter capture, or start the viewer with a higher --max-upload-mb.":
+        "حجمه {size} والحد {limit}. سجّل وقت أقصر، أو شغّل البرنامج برقم أكبر في \u200e--max-upload-mb\u200e.",
+    "Please try again": "جرّب تاني",
+    "Reload the page and press the button again.": "اعمل تحديث للصفحة واضغط الزرار تاني.",
+    "Reload the page and add the file again.": "اعمل تحديث للصفحة وضيف الملف تاني.",
+    "Something is missing": "في حاجة ناقصة",
+    "Choose at least one file, and fill in the place and the service.": "اختار ملف واحد على الأقل، واكتب المكان والخدمة.",
+    "The upload could not be read": "ماقدرناش نقرا الملف المرفوع",
+    "The file could not be added": "ماقدرناش نضيف الملف",
+    "No example here": "المثال مش موجود هنا",
+    "The example files are only in the project folder.": "ملفات المثال موجودة في فولدر المشروع بس.",
+    # comparing two days
+    "Compare a good day with a slow one": "قارن يوم كويس بيوم بطيء",
+    "If the same step was fast on the good day, you know what changed. Days are counted in UTC.":
+        "لو نفس الخطوة كانت سريعة في اليوم الكويس، يبقى عرفت إيه اللي اتغير. الأيام محسوبة بتوقيت UTC.",
+    "You need recordings from two different days. Add the second one, then come back here.":
+        "محتاج تسجيلات من يومين مختلفين. ضيف التسجيل التاني، وبعدها ارجع هنا.",
+    "Good day": "اليوم الكويس",
+    "Slow day": "اليوم البطيء",
+    "Choose two different days.": "اختار يومين مختلفين.",
+    "The step that grew most is \"{step}\": from {good} to {slow}.": "أكتر خطوة زادت هي \"{step}\": من {good} لـ {slow}.",
+    "slower than the good day": "زيادة عن اليوم الكويس",
+    "No step was clearly slower than on the good day.": "مفيش خطوة أبطأ بشكل واضح من اليوم الكويس.",
+    "No step was measured on both days, so they cannot be compared.": "مفيش خطوة اتقاست في اليومين، فمش هينفع نقارنهم.",
+    "These are medians (the middle value), over {good} requests on the good day and {slow} on the slow day.":
+        "الأرقام دي وسيط (القيمة اللي في النص). عدد الطلبات في اليوم الكويس {good}، وفي اليوم البطيء {slow}.",
+    "Some steps were measured only a few times, so the difference may be chance.":
+        "في خطوات اتقاست مرات قليلة، فالفرق ممكن يكون صدفة.",
+    "The two days are from different places or services, so other things may differ too.":
+        "اليومين من أماكن أو خدمات مختلفة، فممكن يكون في حاجات تانية مختلفة.",
+    "This shows what changed, not why it changed.": "ده بيوريك إيه اللي اتغير، مش ليه اتغير.",
+    "Every step on both days": "كل خطوة في اليومين",
+    "Slower": "أبطأ",
+    "Faster": "أسرع",
+    "About the same": "تقريبًا زي بعض",
+    "Measured on one day only": "اتقاست في يوم واحد بس",
+    "not measured": "ماتقاستش",
+    "{day}, {n} measured": "{day}، اتقاست {n} مرة",
+    "A step counts as slower or faster when its median moved by at least {ms} and {percent}.":
+        "بنقول على الخطوة أبطأ أو أسرع لما الوسيط يتغير {ms} على الأقل و{percent} على الأقل.",
+    # findings (nir/timeline.py)
+    "Observed delay starts in {phase}: {ms} (threshold {limit}), from {t0} [{ref0}] to {t1} [{ref1}]":
+        "التأخير الظاهر بيبدأ في {phase}: {ms} (الحد {limit})، من {t0} [{ref0}] لحد {t1} [{ref1}]",
+    ", source {source}": "، المصدر {source}",
+    "Part of this evidence was joined by inference, not by an identifier:": "جزء من الدليل ده اتربط بالاستنتاج، مش برقم تعريف:",
+    "Note: {text}.": "ملحوظة: {text}.",
+    "An earlier phase is {phases}, so the delay could have started before this point.":
+        "في خطوة قبلها حالتها {phases}، فممكن التأخير يكون بدأ قبل النقطة دي.",
+    "No measured phase exceeded its threshold, but {phases}. A delay there cannot be ruled out.":
+        "مفيش خطوة متقاسة عدّت الحد، بس {phases}. وممكن يكون فيها تأخير.",
+    "{phase} is {status} ({reason})": "{phase} {status} ({reason})",
+    "No phase exceeded its threshold.": "مفيش خطوة عدّت الحد بتاعها.",
+    "sources disagree: {values}": "المصادر مختلفة: {values}",
+    "{source} says {status}": "{source} بيقول {status}",
+    "source marked phase as skipped": "المصدر كاتب إن الخطوة ماحصلتش",
+    "lookup failed: {rcode}": "البحث عن العنوان فشل: {rcode}",
+    "lookup failed: {rcode} after {ms}": "البحث عن العنوان فشل: {rcode} بعد {ms}",
+    # reasons (nir/hints.py)
+    "start": "بداية",
+    "end": "نهاية",
+    "start or end": "بداية أو نهاية",
+    "marked skipped ({skips}) but also has edges ({edges})": "مكتوب إنها ماحصلتش ({skips}) بس ليها لحظات متسجلة ({edges})",
+    "{n_start} distinct start and {n_end} distinct end events ({refs}); refusing to pick one":
+        "في أكتر من لحظة: بدايات {n_start} ونهايات {n_end} ({refs})، ومش هنختار واحدة من عندنا",
+    "no {phase} {missing} event": "مفيش {missing} متسجلة لـ {phase}",
+    "end ({end}) precedes start ({start})": "النهاية ({end}) قبل البداية ({start})",
+    "capture incomplete: {gaps}": "التسجيل ناقص: {gaps}",
+    "no {phase} events at all": "مفيش أي حدث متسجل لـ {phase}",
+    "sources contradict: {detail}": "المصادر بتناقض بعضها: {detail}",
+    "conn_id {conn} is shared by several requests (connection reuse); cannot tell which one":
+        "الاتصال {conn} مستخدم في كذا طلب، ومش عارفين ده تبع أنهي واحد",
+    "conn_id {conn} is not bound to any request_id": "الاتصال {conn} مش مربوط بأي طلب",
+    "event carries no request_id or conn_id": "الحدث مافيهوش رقم طلب (request_id) ولا رقم اتصال (conn_id)",
+    # hints (nir/hints.py)
+    "The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set in the client and pass "
+    "the file with --tls-keylog.":
+        "الحركة دي HTTPS والتسجيل مافيهوش مفاتيح: سجّل تاني و SSLKEYLOGFILE متظبط على الجهاز، وضيف ملف المفاتيح مع "
+        "التسجيل.",
+    "HTTP/3 hides requests and responses inside QUIC: add HTTP/3 qlog or app-side events (OpenTelemetry spans, server "
+    "logs) to get this number.":
+        "بروتوكول HTTP/3 بيخبي الطلبات والردود جوه QUIC: ضيف ملف qlog أو أحداث من البرنامج نفسه (OpenTelemetry أو logs "
+        "السيرفر) عشان تجيب الرقم ده.",
+    "This tool times DNS together with another step and one of its two moments is missing: re-export the tool's full "
+    "output for this request, or add a packet capture to time DNS and TCP separately.":
+        "الأداة دي بتقيس DNS مع خطوة تانية، وفي لحظة من الاتنين ناقصة: طلّع ناتج الأداة كامل للطلب ده، أو ضيف تسجيل شبكة "
+        "عشان نقيس DNS و TCP كل واحد لوحده.",
+    "One source says this phase did not happen and also timed it: fix the source so a reused connection is not timed again, "
+    "or import only one of the files.":
+        "مصدر بيقول إن الخطوة ماحصلتش وفي نفس الوقت قاسها: صلّح المصدر عشان مايقيسش اتصال مفتوح من قبل كده، أو ضيف ملف "
+        "واحد بس من الملفات.",
+    "More than one start or end was recorded: give every request its own request_id at the source, or import one source per "
+    "request so edges are not mixed.":
+        "اتسجل أكتر من بداية أو نهاية: ادّي كل طلب رقم request_id خاص بيه من المصدر، أو ضيف مصدر واحد لكل طلب عشان "
+        "اللحظات ماتتلخبطش.",
+    "The end is earlier than the start: synchronise the clocks (NTP) of the machines involved, or take both edges from the "
+    "same source.":
+        "النهاية قبل البداية: ظبّط ساعات الأجهزة على بعض (NTP)، أو خد اللحظتين من نفس المصدر.",
+    "Packets were missing from the capture: record again on a less busy host, with a larger capture buffer and no capture "
+    "filter.":
+        "في packets ناقصة من التسجيل: سجّل تاني على جهاز أقل ضغط، وبـ capture buffer أكبر، ومن غير capture filter.",
+    "Two sources disagree on whether this phase happened: check that both files describe the same request and time window.":
+        "مصدرين مختلفين على إن الخطوة دي حصلت أصلاً: اتأكد إن الملفين بيتكلموا عن نفس الطلب ونفس الفترة.",
+    "Send a unique request_id (for example an X-Request-ID header) with every request so events on a reused connection can "
+    "be told apart.":
+        "ابعت رقم مختلف مع كل طلب (زي header اسمه X-Request-ID) عشان نعرف نفرّق بين الطلبات اللي على نفس الاتصال.",
+    "Record at least one event that carries both the request_id and this conn_id.":
+        "سجّل حدث واحد على الأقل فيه رقم الطلب (request_id) ورقم الاتصال ده (conn_id) مع بعض.",
+    "Add a request_id or conn_id to this source's events, or capture the DNS packets instead (resolver logs usually carry "
+    "neither).":
+        "ضيف request_id أو conn_id لأحداث المصدر ده، أو سجّل الـ DNS packets نفسها (logs سيرفر الـ DNS غالبًا مافيهاش الاتنين).",
+    "Start the capture before the client looks the name up, or also import a client or resolver source that records the "
+    "lookup (curl --write-out, a resolver log).":
+        "ابدأ التسجيل قبل ما الجهاز يسأل عن العنوان، أو ضيف كمان مصدر بيسجل السؤال ده (curl أو log من سيرفر الـ DNS).",
+    "Start the capture before the client connects so the SYN and SYN-ACK are recorded, or import a client source (curl, "
+    "HAR) that times the connection.":
+        "ابدأ التسجيل قبل ما الجهاز يفتح الاتصال عشان SYN و SYN-ACK يتسجلوا، أو ضيف مصدر من الجهاز بيقيس الاتصال (curl أو HAR).",
+    "No source saw a TLS handshake: for HTTPS, start the capture before the connection opens; for plain HTTP nothing is "
+    "missing.":
+        "مفيش مصدر شاف TLS handshake: لو HTTPS، ابدأ التسجيل قبل ما الاتصال يتفتح. ولو HTTP عادي، يبقى مفيش حاجة ناقصة.",
+    "Import a source that sees requests and responses: a capture of the HTTP traffic (for HTTPS, record with SSLKEYLOGFILE "
+    "set in the client and pass the file with --tls-keylog), a proxy HAR, curl --write-out output or server events.":
+        "ضيف مصدر شايف الطلبات والردود: تسجيل لحركة HTTP (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على الجهاز وضيف ملف "
+        "المفاتيح)، أو HAR من proxy، أو ناتج curl، أو أحداث من السيرفر.",
+    "No source marks when the response finished: a capture of the HTTP traffic (for HTTPS, record with SSLKEYLOGFILE set in "
+    "the client and pass the file with --tls-keylog), a HAR or curl output provides it.":
+        "مفيش مصدر بيقول الرد خلص إمتى: هتلاقيها في تسجيل لحركة HTTP (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على الجهاز "
+        "وضيف ملف المفاتيح)، أو في HAR أو ناتج curl.",
+    "Start the capture before the client sends the DNS query, or import the resolver or client log that records when the "
+    "lookup began.":
+        "ابدأ التسجيل قبل ما الجهاز يبعت سؤال الـ DNS، أو ضيف log من سيرفر الـ DNS أو الجهاز فيه وقت بداية السؤال.",
+    "No DNS answer was seen: capture on the path to the resolver, or import its log, and check whether the lookup timed out.":
+        "ماظهرش رد DNS: سجّل على الطريق اللي بيوصل لسيرفر الـ DNS، أو ضيف الـ log بتاعه، وشوف لو السؤال وقته خلص من غير رد.",
+    "The capture began after the connection opened (no SYN): start it before the client connects.":
+        "التسجيل بدأ بعد ما الاتصال اتفتح (مفيش SYN): ابدأه قبل ما الجهاز يفتح الاتصال.",
+    "No SYN-ACK was seen: the server may not have answered, or the capture missed it; capture both directions of the path.":
+        "ماظهرش SYN-ACK: ممكن السيرفر ماردش، أو التسجيل فاته الرد. سجّل الاتجاهين.",
+    "The capture missed the ClientHello: start it before the TLS connection opens.":
+        "التسجيل فاته الـ ClientHello: ابدأه قبل ما اتصال TLS يتفتح.",
+    "The end of the TLS handshake is not visible: keep capturing until the handshake finishes (for QUIC, until the client's "
+    "first 1-RTT packet).":
+        "نهاية الـ TLS handshake مش ظاهرة: كمّل تسجيل لحد ما يخلص (وفي QUIC، لحد أول 1-RTT packet من الجهاز).",
+    "The request was not seen: capture on the client's side of the connection or import the client's own timings.":
+        "الطلب نفسه ماظهرش: سجّل من ناحية الجهاز اللي بيبعت، أو ضيف الأوقات اللي الجهاز نفسه قاسها.",
+    "No response data followed the request: keep capturing until the response arrives (for HTTPS, record with SSLKEYLOGFILE "
+    "set in the client and pass the file with --tls-keylog).":
+        "مفيش رد ظهر بعد الطلب: كمّل تسجيل لحد ما الرد يوصل (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على الجهاز وضيف ملف المفاتيح).",
+    "The first response byte was not seen: keep capturing until the response arrives (for HTTPS, record with SSLKEYLOGFILE "
+    "set in the client and pass the file with --tls-keylog).":
+        "أول byte من الرد ماظهرش: كمّل تسجيل لحد ما الرد يوصل (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على الجهاز وضيف ملف المفاتيح).",
+    "The end of the response was not seen: keep capturing until it completes, the capture may have been cut off (for HTTPS, "
+    "record with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog).":
+        "نهاية الرد ماظهرتش: كمّل تسجيل لحد ما يخلص، ممكن التسجيل اتقطع في النص (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على "
+        "الجهاز وضيف ملف المفاتيح).",
+}

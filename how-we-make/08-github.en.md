@@ -229,6 +229,7 @@ This is **different** from a release:
 | 22 | Stallmark: the viewer and guides | 21 |
 | 23 | The MIT licence | 21 |
 | 24 | This page, and the sync fix | 22 |
+| 25 | The Arabic page, comparing days, less memory for big files | Opened on 22, waiting for approval when this was written |
 
 ## Questions you may get
 

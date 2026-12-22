@@ -39,7 +39,7 @@ It runs on QUIC, where almost everything is encrypted. We time only the handshak
 ## About the design
 
 **Why Python? Isn't it slow?**
-It is easy to read and runs everywhere. TShark does the heavy packet work. The cost shows on huge files: 427 MB needed about 4.35 GiB of memory.
+It is easy to read and runs everywhere. TShark does the heavy packet work. The cost shows on huge files: 427 MB needs about 3.97 GiB of memory to show the answer.
 
 **Why no external libraries?**
 Easier installation, fewer problems, and no unknown code arriving with the program.
@@ -65,7 +65,7 @@ MIT. Anyone may use and change the code, even commercially, if they keep the cop
 Three ways: a lab where we delay a step ourselves, so we know the answer; comparison with other tools such as TShark and Zeek; and deleting part of the evidence to check that it says `unknown`.
 
 **Did every test pass?**
-The 243 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2947 passed, 17 failed and 45 were not run. None of the 17 gave a wrong number.
+The 256 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2950 passed, 16 failed and 43 were not run. None of the 16 gave a wrong number.
 
 **What is fuzzing?**
 Giving the program random broken files to see whether it crashes. We used 2,200.
@@ -88,6 +88,9 @@ Explain the trip: file, translation to events, storage, joining, subtracting, an
 
 **What is the weakest part?**
 Three things: someone must have been recording before the problem; huge files need a lot of memory; and we do not read inside encrypted HTTP/2 or HTTP/3.
+
+**How do you know a day was really slower, and not just one unlucky request?**
+The compare page uses the median, the middle value, so one odd request does not move it. It calls a step slower only when the median grew by at least 20 ms and 20%. When there are only a few requests, the page says the difference may be chance.
 
 **Is it ready for a big company?**
 Not now. It is for one person analysing a problem. A company needs constant recording, users and permissions.

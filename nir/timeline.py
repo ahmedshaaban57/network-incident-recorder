@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 from dataclasses import dataclass, field
 
 from .hints import hint_for, reason as why
-from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, lookup_failed, parse_ts
+from .i18n import tr
+from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
 DEFAULT_THRESHOLDS_MS = {"dns": 100.0, "tcp": 100.0, "tls": 200.0, "app": 1000.0,
                          "transfer": 1000.0, "dns+tcp": 200.0, "dns+wait": 100.0}
@@ -35,7 +37,7 @@ def _observer_rank(obs: str) -> tuple:
     return (0 if obs.startswith("pcap") else 1, obs)
 
 
-@dataclass
+@dataclass(slots=True)   # millions of these exist for a big capture
 class Evidence:
     row_id: int
     ts: str
@@ -61,7 +63,7 @@ class Evidence:
         return self.source
 
 
-@dataclass
+@dataclass(slots=True)
 class PhaseResult:
     phase: str
     status: str          # observed | unknown | ambiguous | not performed | not recorded
@@ -155,23 +157,35 @@ def _extended(row) -> dict:
     return rec if isinstance(rec, dict) else {}
 
 
+def _shared(text: str | None) -> str | None:
+    """One copy of a value that repeats on many rows (sqlite3 returns a new string for each row)."""
+    return None if text is None else sys.intern(text)
+
+
 def _evidence(row) -> Evidence:
     ext = _extended(row)
-    return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=row["phase"],
-                    edge=row["edge"], request_id=row["request_id"], conn_id=row["conn_id"],
-                    host=row["host"], detail=row["detail"],
+    return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=_shared(row["phase"]),
+                    edge=_shared(row["edge"]), request_id=_shared(row["request_id"]), conn_id=_shared(row["conn_id"]),
+                    host=_shared(row["host"]), detail=_shared(row["detail"]),
                     source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
                     out_of_order=bool(row["out_of_order"]),
-                    observer=row["observer"] or "default", correlation=row["correlation"],
+                    observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
                     failure=ext.get("failure"))
+
+
+def _failure_text(rcode: str, ms: float | None) -> str:
+    """schema.lookup_failed in the reader's language (that one is also stored in the evidence)."""
+    if ms is None:
+        return tr("lookup failed: {rcode}", rcode=rcode)
+    return tr("lookup failed: {rcode} after {ms}", rcode=rcode, ms=f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms")
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     """Measure one phase from the events of a single observer; note a failure the source reported."""
     res = _measure_edges(phase, events, threshold_ms)
     if res.end is not None and res.end.failure and res.status in ("observed", "unknown"):
-        res.failure = lookup_failed(res.end.failure, res.duration_ms if res.status == "observed" else None)
+        res.failure = _failure_text(res.end.failure, res.duration_ms if res.status == "observed" else None)
     return res
 
 
@@ -188,7 +202,7 @@ def _measure_edges(phase: str, events: list, threshold_ms: float) -> PhaseResult
         return res
     if skips:
         res.status = "not performed"
-        res.reason = "; ".join(sorted({e.detail or "source marked phase as skipped" for e in skips}))
+        res.reason = "; ".join(sorted({e.detail or tr("source marked phase as skipped") for e in skips}))
         res.start = skips[0]
         return res
     if len(starts) > 1 or len(ends) > 1:
@@ -263,7 +277,8 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
         res = PhaseResult(phase=phase, status="ambiguous", threshold_ms=threshold_ms, others=results)
         res.reason_keys = ["sources_contradict"]
         res.reason = why("sources_contradict", detail="; ".join(
-            f"{r.observer} says {r.status}" + (f" ({r.duration_ms:.1f} ms)" if r.duration_ms is not None else "")
+            tr("{source} says {status}", source=r.observer, status=tr(r.status))
+            + (f" ({r.duration_ms:.1f} ms)" if r.duration_ms is not None else "")
             for r in results))
         return res
     best = min(results, key=lambda r: _STATUS_RANK[r.status])
@@ -273,8 +288,8 @@ def measure_phase(phase: str, events: list, threshold_ms: float) -> PhaseResult:
         lo = min(r.duration_ms for r in observed)
         hi = max(r.duration_ms for r in observed)
         if hi - lo > max(AGREE_ABS_MS, AGREE_REL * hi):
-            best.disagreement = "sources disagree: " + ", ".join(
-                f"{r.observer} {r.duration_ms:.1f} ms" for r in observed)
+            best.disagreement = tr("sources disagree: {values}", values=", ".join(
+                f"{r.observer} {r.duration_ms:.1f} ms" for r in observed))
     return best
 
 
@@ -293,29 +308,29 @@ def _finding(tl: RequestTimeline) -> None:
     if slow:
         first = min(slow, key=lambda p: p.start.ts_us)
         tl.delay_phase = first.phase
-        tl.finding = (f"Observed delay starts in {PHASE_LABEL[first.phase]}: "
-                      f"{first.duration_ms:.0f} ms (threshold {first.threshold_ms:.0f} ms), "
-                      f"from {first.start.ts} [{first.start.ref}] to {first.end.ts} [{first.end.ref}]"
-                      + (f", source {first.observer}" if first.observer != "default" else "") + ".")
+        tl.finding = tr("Observed delay starts in {phase}: {ms} (threshold {limit}), from {t0} [{ref0}] to {t1} [{ref1}]",
+                        phase=tr(PHASE_LABEL[first.phase]), ms=f"{first.duration_ms:.0f} ms",
+                        limit=f"{first.threshold_ms:.0f} ms", t0=first.start.ts, ref0=first.start.ref,
+                        t1=first.end.ts, ref1=first.end.ref)
+        tl.finding += (tr(", source {source}", source=first.observer) if first.observer != "default" else "") + "."
         if first.inferred:
-            tl.finding += (" Part of this evidence was joined by inference, not by an identifier: "
+            tl.finding += (" " + tr("Part of this evidence was joined by inference, not by an identifier:") + " "
                            + "; ".join(sorted({e.correlation for e in (first.start, first.end) if e.correlation})) + ".")
         if first.disagreement:
-            tl.finding += f" Note: {first.disagreement}."
+            tl.finding += " " + tr("Note: {text}.", text=first.disagreement)
         first_idx = PHASES.index(COMPOSITES[first.phase][0] if first.phase in COMPOSITES else first.phase)
         earlier_unknown = [p for p in unmeasured if p.phase in PHASES[:first_idx]]
         if earlier_unknown:
-            tl.finding += (" An earlier phase is " + ", ".join(
-                f"{p.phase} {p.status}" for p in earlier_unknown) +
-                ", so the delay could have started before this point.")
+            tl.finding += " " + tr("An earlier phase is {phases}, so the delay could have started before this point.",
+                                   phases=", ".join(f"{p.phase} {tr(p.status)}" for p in earlier_unknown))
     elif unmeasured:
-        tl.finding = ("No measured phase exceeded its threshold, but " + "; ".join(
-            f"{PHASE_LABEL[p.phase]} is {p.status} ({p.reason})" for p in unmeasured) +
-            ". A delay there cannot be ruled out.")
+        tl.finding = tr("No measured phase exceeded its threshold, but {phases}. A delay there cannot be ruled out.",
+                        phases="; ".join(tr("{phase} is {status} ({reason})", phase=tr(PHASE_LABEL[p.phase]),
+                                            status=tr(p.status), reason=p.reason) for p in unmeasured))
     else:
-        tl.finding = "No phase exceeded its threshold."
+        tl.finding = tr("No phase exceeded its threshold.")
     if failed:   # a failed step is never reported as a healthy one, however short it was
-        tl.finding = " ".join(f"{PHASE_LABEL[p.phase]}: {p.failure} [{p.end.ref}]." for p in failed) + " " + tl.finding
+        tl.finding = " ".join(f"{tr(PHASE_LABEL[p.phase])}: {p.failure} [{p.end.ref}]." for p in failed) + " " + tl.finding
 
 
 def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
@@ -327,7 +342,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
 
     rows = conn.execute(
         "SELECT e.*, s.path FROM events e JOIN sources s ON s.id = e.source_id "
-        "WHERE e.branch = ? AND e.service = ? ORDER BY e.ts_us, e.id", (branch, service)).fetchall()
+        "WHERE e.branch = ? AND e.service = ? ORDER BY e.ts_us, e.id", (branch, service))
     evs = [_evidence(r) for r in rows]
 
     # Bindings come from all events of this branch/service, not just the window, so a

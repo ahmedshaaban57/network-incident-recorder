@@ -50,15 +50,16 @@ Correlation:
 from __future__ import annotations
 
 import bisect
-import hashlib
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+from array import array
 
 from ..hints import HTTPS_NO_KEYS, QUIC_MARK
+from ..importer import file_sha256
 from ..schema import lookup_failed
 from .common import iso_from_epoch
 
@@ -92,6 +93,43 @@ _LONG_TYPES = {"v1": {"0": "initial", "1": "0rtt", "2": "handshake", "3": "retry
 
 class PcapError(RuntimeError):
     pass
+
+
+class _Row:
+    """One packet's fields, read like a dict. Rows with the same fields share one name -> position
+    table and keep only a tuple of values: a dict per packet took most of NIR's memory on a big
+    capture (hard-test bug B1)."""
+    __slots__ = ("shape", "values")
+
+    def __init__(self, shape: dict, values: tuple):
+        self.shape, self.values = shape, values
+
+    def __contains__(self, key) -> bool:
+        return key in self.shape
+
+    def __getitem__(self, key):
+        return self.values[self.shape[key]]
+
+    def get(self, key, default=None):
+        i = self.shape.get(key)
+        return default if i is None else self.values[i]
+
+
+class _ByFrame:
+    """Frame number -> row, by binary search in the rows themselves (no second table)."""
+
+    def __init__(self, rows: list):
+        self.numbers = array("Q", (int(r["frame.number"]) for r in rows))
+        self.rows = rows
+        if any(a > b for a, b in zip(self.numbers, self.numbers[1:])):
+            self.rows = sorted(rows, key=lambda r: int(r["frame.number"]))
+            self.numbers = array("Q", sorted(self.numbers))
+
+    def __getitem__(self, n: int):
+        i = bisect.bisect_left(self.numbers, n)
+        if i == len(self.numbers) or self.numbers[i] != n:
+            raise KeyError(n)
+        return self.rows[i]
 
 
 def _true(v) -> bool:
@@ -259,6 +297,7 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
             raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
         rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
         shared: dict = {}
+        shapes: dict = {}
         with open(out, encoding="utf-8", errors="replace") as fh:
             for pkt in _iter_json_array(fh):
                 if pkt is _END:
@@ -267,13 +306,17 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
                 layers = pkt["_source"]["layers"]
                 # Share the field names and short values between rows: each packet is decoded on
                 # its own, so without this every row held its own copies (B1, memory).
-                row = {}
+                values = []
                 for k, v in layers.items():
                     v = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
                     if isinstance(v, str) and len(v) <= 24:
                         v = shared.setdefault(v, v)
-                    row[sys.intern(k)] = v
-                rows.append(row)
+                    values.append(v)
+                names = tuple(layers)
+                shape = shapes.get(names)
+                if shape is None:
+                    shape = shapes[names] = {sys.intern(k): i for i, k in enumerate(names)}
+                rows.append(_Row(shape, tuple(values)))
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
     if not complete:
@@ -551,8 +594,7 @@ def _quic_events(ev, by_frame, q: dict, cap: str) -> list:
 
 def convert(path: str, branch: str, service: str, tshark: str | None = None,
             keylog: str | None = None) -> tuple[list, dict]:
-    with open(path, "rb") as fh:
-        sha = hashlib.sha256(fh.read()).hexdigest()
+    sha = file_sha256(path)
     cap = os.path.basename(path)
     tag = sha[:12]
     warnings: list[str] = []
@@ -578,7 +620,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             e["caveat"] = caveat
         return e
 
-    by_frame = {int(r["frame.number"]): r for r in rows}
+    by_frame = _ByFrame(rows)
 
     # ---- DNS transactions -------------------------------------------------------------
     queries, retrans, answers = {}, [], {}

@@ -7,8 +7,9 @@ from __future__ import annotations
 import html
 
 from . import gui
+from .compare import CHANGED_MS, CHANGED_REL, FEW
+from .i18n import tr
 from .schema import COMPOSITES, PHASES
-from .timeline import PHASE_LABEL
 
 MAX_CHART = 60   # requests drawn in the simple view (the slowest ones); the details view has all
 
@@ -76,7 +77,7 @@ def _src(e) -> str:
 
 
 def _plain(p: str) -> tuple:
-    return gui.PLAIN.get(p, (PHASE_LABEL.get(p, p), ""))
+    return gui.plain(p)
 
 
 def hero(a, ans: dict) -> str:
@@ -85,12 +86,12 @@ def hero(a, ans: dict) -> str:
     kind = "none" if ans["phase"] is None else ("slow" if slow else ("failed" if failed else "ok"))
     big = ""
     if ans["ms"] is not None:
-        label = "slowest step" if slow else "longest step"
+        label = tr("slowest step") if slow else tr("longest step")
         big = f"<div class='big'><b>{esc(gui._ms(ans['ms']))}</b><span>{label}</span></div>"
     mark = icon(css(ans["phase"])) if ans["phase"] else icon("unknown")
     lines = "".join(f"<p>{esc(line)}</p>" for line in ans["lines"])
     return (f"<section class='hero {kind} p-{css(ans['phase']) if ans['phase'] else 'none'}'>"
-            f"<div class='badge'>{mark}</div><div class='say'><h2 class='kicker'>Answer</h2>"
+            f"<div class='badge'>{mark}</div><div class='say'><h2 class='kicker'>{tr('Answer')}</h2>"
             f"<p class='answer'>{esc(ans['headline'])}</p>{lines}</div>{big}</section>")
 
 
@@ -98,10 +99,10 @@ def tiles(a) -> str:
     slow = sum(1 for t in a.requests if any(ph.slow for _, ph in steps(t)))
     unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous"))
     failed = sum(1 for t in a.requests for ph in t.phases.values() if ph.failure)
-    cells = [("Requests checked", len(a.requests), "", "file"),
-             ("Requests with a slow step", slow, "slow" if slow else "ok", "slow" if slow else "check"),
-             ("Failed steps", failed, "failed" if failed else "ok", "fail" if failed else "check"),
-             ("Steps the evidence cannot show", unknown, "unknown" if unknown else "ok",
+    cells = [(tr("Requests checked"), len(a.requests), "", "file"),
+             (tr("Requests with a slow step"), slow, "slow" if slow else "ok", "slow" if slow else "check"),
+             (tr("Failed steps"), failed, "failed" if failed else "ok", "fail" if failed else "check"),
+             (tr("Steps the evidence cannot show"), unknown, "unknown" if unknown else "ok",
               "unknown" if unknown else "check")]
     return ("<div class='tiles'>" + "".join(
         f"<div class='tile {k}'><span class='ti'>{icon(ic)}</span><b>{v:,}</b><span>{esc(lab)}</span></div>"
@@ -121,7 +122,7 @@ def _nice_ticks(top_ms: float) -> list:
 
 def legend(a) -> str:
     used = {css(p) for t in a.requests for p, ph in steps(t) if ph.status == "observed"}
-    names = [(p, _plain(p)[0]) for p in PHASES] + [("combo", "Two steps measured together")]
+    names = [(p, _plain(p)[0]) for p in PHASES] + [("combo", tr("Two steps measured together"))]
     return ("<p class='legend'>" + "".join(f"<span><i class='sw b-{k}'></i>{esc(n)}</span>"
                                             for k, n in names if k in used) + "</p>")
 
@@ -139,20 +140,20 @@ def explorer(a, answer_request: str | None) -> str:
     top = max((r[5] for r in rows), default=0) or 1.0
     ticks = _nice_ticks(top)
     chosen = next((i for i, r in enumerate(rows) if r[2].request_id == answer_request), 0)
-    h = ["<section class='explore'><h2>Slowest connections</h2>"
-         "<p class='muted'>Each bar is one request, from its first measured moment to its last. "
-         "Click a request to see its journey.</p>"]
+    h = [f"<section class='explore'><h2>{tr('Slowest connections')}</h2><p class='muted'>"
+         + tr("Each bar is one request, from its first measured moment to its last. Click a request to see its journey.")
+         + "</p>"]
     slow_in = [p for p in list(PHASES) + list(COMPOSITES) if any(dict(steps(r[2])).get(p) and
                dict(steps(r[2]))[p].slow for r in rows)]
     if len(rows) > 1:
-        h.append("<div class='filters'><input type='search' id='q' placeholder='Search request or server' "
-                 "aria-label='Search request or server'>"
-                 "<div class='chips' role='group' aria-label='Show requests that were slow in'>"
-                 "<button type='button' class='chip on' data-slow=''>All</button>" + "".join(
+        search = esc(tr("Search request or server"))
+        h.append(f"<div class='filters'><input type='search' id='q' placeholder='{search}' aria-label='{search}'>"
+                 f"<div class='chips' role='group' aria-label='{esc(tr('Show requests that were slow in'))}'>"
+                 f"<button type='button' class='chip on' data-slow=''>{tr('All')}</button>" + "".join(
                      f"<button type='button' class='chip' data-slow='{esc(p)}'><i class='sw b-{css(p)}'></i>"
-                     f"Slow: {esc(_plain(p)[0].lower())}</button>" for p in slow_in) + "</div>"
-                 "<label class='sort'>Order <select id='sort'><option value='slow'>Slowest first</option>"
-                 "<option value='time'>As they happened</option></select></label></div>")
+                     f"{esc(tr('Slow: {step}', step=_plain(p)[0].lower()))}</button>" for p in slow_in) + "</div>"
+                 f"<label class='sort'>{tr('Order')} <select id='sort'><option value='slow'>{tr('Slowest first')}</option>"
+                 f"<option value='time'>{tr('As they happened')}</option></select></label></div>")
     h.append(legend(a))
     h.append("<div class='chart'><div class='axis' aria-hidden='true'><span></span><div class='plot'>" + "".join(
         f"<span class='tick' style='left:{x / top * 100:.2f}%'>{x:,.0f}{' ms' if x == 0 else ''}</span>" for x in ticks)
@@ -162,18 +163,18 @@ def explorer(a, answer_request: str | None) -> str:
         bars = "".join(
             f"<i class='bar b-{css(p)}' style='left:{(ph.start.ts_us - t0) / 1000 / top * 100:.3f}%;"
             f"width:{ph.duration_ms / top * 100:.3f}%' data-tip='{esc(gui._ms(ph.duration_ms))}' "
-            f"data-tip2='{esc(_plain(p)[0])}{' (slow)' if ph.slow else ''}'></i>" for p, ph in obs)
-        text = "nothing could be timed" if not obs else gui._ms(total)
+            f"data-tip2='{esc(_plain(p)[0])}{esc(' ' + tr('(slow)')) if ph.slow else ''}'></i>" for p, ph in obs)
+        text = tr("nothing could be timed") if not obs else gui._ms(total)
         slows = " ".join(p for p, ph in steps(t) if ph.slow)
         h.append(f"<button type='button' class='row{' on' if i == chosen else ''}' data-i='{i}' data-order='{order}' "
                  f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc((t.request_id + ' ' + host).lower())}' "
                  f"aria-pressed='{'true' if i == chosen else 'false'}'>"
                  f"<span class='who'><b>{esc(t.request_id)}</b><small>{esc(host)}</small></span>"
                  f"<span class='plot'>{bars}</span><span class='sum'>{esc(text)}</span></button>")
-    h.append("</div><p id='nomatch' class='muted' hidden>No request matches this filter.</p></div>")
+    h.append(f"</div><p id='nomatch' class='muted' hidden>{tr('No request matches this filter.')}</p></div>")
     if total_rows > len(rows):
-        h.append(f"<p class='muted'>Showing the {len(rows)} slowest of {total_rows:,} requests. "
-                 "\"More details\" lists all of them.</p>")
+        h.append("<p class='muted'>" + tr("Showing the {shown} slowest of {total} requests. \"More details\" lists all "
+                                          "of them.", shown=len(rows), total=f"{total_rows:,}") + "</p>")
     for i, r in enumerate(rows):
         h.append(journey(r[2], i, i == chosen))
     h.append("</section>")
@@ -186,8 +187,8 @@ def journey(t, i: int, shown: bool) -> str:
     pick = next((k for k, (p, _) in enumerate(items) if p == t.delay_phase), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
-    h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>The journey of "
-         f"<span class='rid'>{esc(t.request_id)}</span></h3><div class='steps' role='tablist'>"]
+    h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>{tr('The journey of')} "
+         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3><div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
         st = state(ph)
         ic, words = STATE[st]
@@ -195,22 +196,72 @@ def journey(t, i: int, shown: bool) -> str:
         h.append(f"<button type='button' role='tab' id='t{i}-{k}' aria-controls='s{i}-{k}' "
                  f"aria-selected='{'true' if k == pick else 'false'}' class='step {st} p-{css(p)}'>"
                  f"<span class='dot'>{icon(css(p))}</span><b>{esc(_plain(p)[0])}</b><span class='val'>{val}</span>"
-                 f"<span class='state'>{icon(ic)}{words}</span></button>")
+                 f"<span class='state'>{icon(ic)}{tr(words)}</span></button>")
     h.append("</div>")
     for k, (p, ph) in enumerate(items):
         h.append(f"<div class='why p-{css(p)}' role='tabpanel' id='s{i}-{k}' aria-labelledby='t{i}-{k}' "
                  f"{'' if k == pick else 'hidden'}><p>{esc(_plain(p)[1])}</p>")
         if ph.status == "observed":
-            h.append(f"<p><b>{esc(gui._ms(ph.duration_ms))}</b>, and the limit for this step is "
-                     f"{esc(gui._ms(ph.threshold_ms))}.{' ' + esc(ph.failure) + '.' if ph.failure else ''}</p>"
-                     f"<p class='src'>Where the number came from: {_src(ph.start)} to {_src(ph.end)}</p>")
+            h.append("<p>" + tr("<b>{ms}</b>, and the limit for this step is {limit}.", ms=esc(gui._ms(ph.duration_ms)),
+                                limit=esc(gui._ms(ph.threshold_ms)))
+                     + (f" {esc(ph.failure)}." if ph.failure else "") + "</p><p class='src'>"
+                     + tr("Where the number came from: {start} to {end}", start=_src(ph.start), end=_src(ph.end)) + "</p>")
             if ph.inferred:
-                h.append("<p class='muted'>Joined to this request by name and order, not by an ID (marked ~).</p>")
+                h.append("<p class='muted'>" + tr("Joined to this request by name and order, not by an ID (marked ~).")
+                         + "</p>")
         elif ph.reason:
             h.append(f"<p>{esc(ph.reason)}.</p>")
         if ph.hint:
-            h.append(f"<p class='tip'><b>To get this number next time:</b> {esc(ph.hint)}</p>")
+            h.append(f"<p class='tip'><b>{tr('To get this number next time:')}</b> {esc(ph.hint)}</p>")
         h.append("</div>")
-    h.append(f"<details class='finding'><summary>Where the delay started, in full</summary>"
+    h.append(f"<details class='finding'><summary>{tr('Where the delay started, in full')}</summary>"
              f"<p>{esc(t.finding)}</p></details></div>")
+    return "".join(h)
+
+
+def comparison(c) -> str:
+    """Two days side by side (compare.Comparison): the answer, then two bars for every step."""
+    both = [s for s in c.steps if s.diff_ms is not None]
+    if c.grew:
+        kind, mark, name = "slow", icon(css(c.grew.phase)), _plain(c.grew.phase)[0]
+        head = tr("The step that grew most is \"{step}\": from {good} to {slow}.", step=name,
+                  good=gui._ms(c.grew.good_ms), slow=gui._ms(c.grew.slow_ms))
+        big = f"<div class='big'><b>+{esc(gui._ms(c.grew.diff_ms))}</b><span>{tr('slower than the good day')}</span></div>"
+    elif both:
+        kind, mark, big = "ok", icon("check"), ""
+        head = tr("No step was clearly slower than on the good day.")
+    else:
+        kind, mark, big = "none", icon("unknown"), ""
+        head = tr("No step was measured on both days, so they cannot be compared.")
+    lines = [tr("These are medians (the middle value), over {good} requests on the good day and {slow} on the slow day.",
+                good=c.good_requests, slow=c.slow_requests)]
+    if both and min(min(len(s.good), len(s.slow)) for s in both) < FEW:
+        lines.append(tr("Some steps were measured only a few times, so the difference may be chance."))
+    if c.good[:2] != c.slow[:2]:
+        lines.append(tr("The two days are from different places or services, so other things may differ too."))
+    lines.append(tr("This shows what changed, not why it changed."))
+    h = [f"<section class='hero {kind} p-{css(c.grew.phase) if c.grew else 'none'}'><div class='badge'>{mark}</div>"
+         f"<div class='say'><h2 class='kicker'>{tr('Answer')}</h2><p class='answer'>{esc(head)}</p>"
+         + "".join(f"<p>{esc(x)}</p>" for x in lines) + f"</div>{big}</section>"]
+    top = max((x for s in c.steps for x in (s.good_ms, s.slow_ms) if x is not None), default=0) or 1.0
+    h.append(f"<section class='compare'><h2>{tr('Every step on both days')}</h2><p class='legend'>"
+             f"<span><i class='sw b-good'></i>{tr('Good day')} <bdi>{esc(c.good[2])}</bdi></span>"
+             f"<span><i class='sw b-slow'></i>{tr('Slow day')} <bdi>{esc(c.slow[2])}</bdi></span></p>")
+    words = {"slower": ("slow", tr("Slower")), "faster": ("check", tr("Faster")), "same": ("check", tr("About the same")),
+             "one side": ("unknown", tr("Measured on one day only"))}
+    for s in c.steps:
+        ic, word = words[s.change]
+        h.append(f"<div class='pair {s.change.replace(' ', '-')}'><div class='what'>{icon(css(s.phase))}"
+                 f"<b>{esc(_plain(s.phase)[0])}</b><span class='state'>{icon(ic)}{word}</span></div><div class='two'>")
+        for side, ms, values in (("good", s.good_ms, s.good), ("slow", s.slow_ms, s.slow)):
+            day = tr("Good day") if side == "good" else tr("Slow day")
+            if ms is None:
+                h.append(f"<div class='line'><span class='none'>{tr('not measured')}</span></div>")
+                continue
+            tip = tr("{day}, {n} measured", day=day, n=len(values))
+            h.append(f"<div class='line' data-tip='{esc(gui._ms(ms))}' data-tip2='{esc(tip)}'>"
+                     f"<i class='b-{side}' style='width:{ms / top * 80:.2f}%'></i><span>{esc(gui._ms(ms))}</span></div>")
+        h.append("</div></div>")
+    h.append("<p class='muted'>" + tr("A step counts as slower or faster when its median moved by at least {ms} and "
+                                      "{percent}.", ms=f"{CHANGED_MS:.0f} ms", percent=f"{CHANGED_REL:.0%}") + "</p></section>")
     return "".join(h)

@@ -81,12 +81,16 @@ A DNS question in a packet has no request number. It is joined by name and order
 - `web.py` is a small server from Python's own library. It listens on `127.0.0.1`, which means your computer only.
 - `ui.py` draws the page, `app.css` holds the colours, `app.js` the interaction.
 - `brand.py` holds the name, so it changes in one place.
+- `compare.py` compares two days. For each step it takes the **median** of each day. A step counts as slower only when its median grew by at least 20 ms **and** 20%, because small differences are normal.
+- `i18n.py` and `arabic.py` are the Arabic page. **i18n** is short for *internationalization* (18 letters between i and n): making one program speak several languages. The code keeps the English sentence, `arabic.py` is a dictionary from it to Arabic, and `tr("...")` picks one. A test fails if any sentence has no translation.
+- The chosen language is kept in a **cookie**: a small note the browser stores and sends back with each page.
+- **RTL** (right to left): Arabic pages are mirrored, but time charts and numbers still run left to right.
 
 **Safety:** text from your files is escaped, so it cannot run as code. A **CSP** rule lets the browser run only the program's own scripts. Uploads need a secret token, so another website cannot upload something behind your back.
 
 ## 8. Tests: `tests/`
 
-- **243** normal tests, in about a minute.
+- **256** normal tests, in about a minute.
 - `tests/hard/` holds the 3009 hard cases.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 

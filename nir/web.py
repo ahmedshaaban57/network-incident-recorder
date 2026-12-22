@@ -21,7 +21,8 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, gui, importer, report, store, ui
+from . import brand, compare, gui, i18n, importer, report, store, ui
+from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
 
@@ -75,7 +76,7 @@ def _waterfall(t) -> str:
             if r.status in ("unknown", "ambiguous"):
                 out.append(f'<rect x="{left}" y="{y + 2}" width="{width - left - 60}" height="{rowh - 6}" '
                            f'class="miss"><title>{esc(r.reason)}</title></rect>')
-            out.append(f'<text x="{left + 6}" y="{y + 12}">{esc(label)}'
+            out.append(f'<text x="{left + 6}" y="{y + 12}">{esc(tr(label))}'
                        f'<tspan class="t2"> {esc((r.reason or "")[:80])}</tspan></text>')
     out.append(f'<text x="{left}" y="{rowh * len(rows) + 20}" class="t2">0 ms</text>')
     out.append(f'<text x="{width - 60}" y="{rowh * len(rows) + 20}" class="t2" text-anchor="end">'
@@ -83,22 +84,25 @@ def _waterfall(t) -> str:
     return "".join(out)
 
 
+UPLOAD_KINDS = ("Packet capture (pcap, pcapng), browser HAR, curl output, Sysmon export, k6, blackbox, Zeek logs, "
+                "OpenTelemetry traces, a TLS key log, or a .zip of them")
+
+
 def _upload_form(token: str, branch: str, service: str, scopes=()) -> str:
     branches = "".join(f"<option value='{esc(b)}'>" for b in sorted({sc[0] for sc in scopes}))
     services = "".join(f"<option value='{esc(v)}'>" for v in sorted({sc[1] for sc in scopes}))
     return f"""<form method="post" action="/upload" enctype="multipart/form-data" class="add busy">
       <input type="hidden" name="token" value="{esc(token)}">
-      <label class="drop" id="drop">{ui.icon("upload")}<b>Drop your file here</b><span>or click to choose it</span>
-        <span class="muted">Packet capture (pcap, pcapng), browser HAR, curl output, Sysmon export, k6, blackbox,
-        Zeek logs, OpenTelemetry traces, a TLS key log, or a .zip of them</span>
+      <label class="drop" id="drop">{ui.icon("upload")}<b>{tr('Drop your file here')}</b><span>{tr('or click to choose it')}</span>
+        <span class="muted">{tr(UPLOAD_KINDS)}</span>
         <input type="file" name="files" id="files" multiple required>
-        <span id="picked"></span></label>
-      <label>Where was it recorded? (branch, a place)<input name="branch" required value="{esc(branch)}" placeholder="cairo-office" list="branches"></label>
-      <label>Which service was slow?<input name="service" required value="{esc(service)}" placeholder="payments-api" list="services"></label>
-      <label>Started at (only for curl or blackbox)<input name="started_at" placeholder="2026-12-10T09:00:00+02:00"></label>
+        <span id="picked" data-label="{esc(tr('Chosen:'))}"></span></label>
+      <label>{tr('Where was it recorded? (branch, a place)')}<input name="branch" required value="{esc(branch)}" placeholder="cairo-office" list="branches"></label>
+      <label>{tr('Which service was slow?')}<input name="service" required value="{esc(service)}" placeholder="payments-api" list="services"></label>
+      <label>{tr('Started at (only for curl or blackbox)')}<input name="started_at" placeholder="2026-12-10T09:00:00+02:00"></label>
       <datalist id="branches">{branches}</datalist><datalist id="services">{services}</datalist>
-      <div class="go"><button class="btn">Find where the delay started</button>
-      <span class="muted">Your file stays on this computer.</span></div></form>"""
+      <div class="go"><button class="btn">{tr('Find where the delay started')}</button>
+      <span class="muted">{tr('Your file stays on this computer.')}</span></div></form>"""
 
 
 def _welcome(token: str) -> str:
@@ -106,16 +110,17 @@ def _welcome(token: str) -> str:
     example = ""
     if os.path.isdir(EXAMPLE):
         example = (f"<form method='post' action='/example' class='busy'><input type='hidden' name='token' value='{esc(token)}'>"
-                   "<p>No file yet? <button class='btn quiet'>Try the example incident</button> "
-                   "<span class='muted'>It is made-up data that ships with the project.</span></p></form>")
-    return (f"<section class='intro'><h2>A request was slow. Where did the time go?</h2>"
-            f"<p class='muted'>Give {esc(brand.NAME)} a recording of the traffic. It measures each step of every request "
-            "and shows which one was slow, with the exact packet or line that proves it.</p>"
-            f"{_upload_form(token, '', '')}{example}</section>"
-            "<div class='how'><div class='panel'><b>1. Record</b>Save the traffic while the problem happens, for example "
-            "with Wireshark. <a href='/learn#record'>How to record</a></div><div class='panel'><b>2. Drop</b>Drop the file "
-            "above and say where it was recorded and which service was slow.</div><div class='panel'><b>3. Read</b>Get one "
-            "plain sentence, then click any request to see its journey.</div></div>")
+                   f"<p>{tr('No file yet?')} <button class='btn quiet'>{tr('Try the example incident')}</button> "
+                   f"<span class='muted'>{tr('It is made-up data that ships with the project.')}</span></p></form>")
+    panels = [("1. Record", "Save the traffic while the problem happens, for example with Wireshark. "
+                            "<a href='/learn#record'>How to record</a>"),
+              ("2. Drop", "Drop the file above and say where it was recorded and which service was slow."),
+              ("3. Read", "Get one plain sentence, then click any request to see its journey.")]
+    return (f"<section class='intro'><h2>{tr('A request was slow. Where did the time go?')}</h2><p class='muted'>"
+            + tr("Give {name} a recording of the traffic. It measures each step of every request and shows which one was "
+                 "slow, with the exact packet or line that proves it.", name=esc(brand.NAME))
+            + f"</p>{_upload_form(token, '', '')}{example}</section><div class='how'>"
+            + "".join(f"<div class='panel'><b>{tr(head)}</b>{tr(text)}</div>" for head, text in panels) + "</div>")
 
 
 def _simple_html(a, qs: str) -> str:
@@ -125,60 +130,79 @@ def _simple_html(a, qs: str) -> str:
     if a.requests:
         h.append(ui.tiles(a))
         h.append(ui.explorer(a, ans["request"]))
-    h.append(f"<p class='muted'>Measured times only, from your evidence; {esc(brand.NAME)} does not guess a cause. "
-             f"<a href='/?{esc(qs)}&amp;view=details'>More details</a> · <a href='/report.md?{esc(qs)}'>Report</a></p>")
+    h.append("<p class='muted'>" + tr("Measured times only, from your evidence; {name} does not guess a cause.",
+                                      name=esc(brand.NAME))
+             + f" <a href='/?{esc(qs)}&amp;view=details'>{tr('More details')}</a> · "
+               f"<a href='/report.md?{esc(qs)}'>{tr('Report')}</a></p>")
     return "".join(h)
 
 
+RECORD = [   # (title, what it is good for, HTML of the steps, warning)
+    ("Packet capture", "Best choice: it sees the wire itself.",
+     "<ol><li>Open Wireshark and double-click the network you use (Wi-Fi or Ethernet).</li><li>Repeat the slow action.</li>"
+     "<li>Press the red square, then File, Save As, and save a .pcapng file.</li></ol>",
+     "A capture can contain private traffic. Record only networks you are allowed to, and do not share the file."),
+    ("curl", "Good for testing one address.",
+     "<p><code>curl -s -o out.txt -w \"%{json}\" https://example.com/ &gt; probe.json</code></p>",
+     "In a .bat file write %%{json}. Fill in \"Started at\" when you add the file."),
+    ("Browser HAR", "Good for a web page.",
+     "<p>Developer tools (F12), Network, reload the page, then export as HAR.</p>",
+     "Checked with HAR files written by Playwright with Chrome and by mitmproxy. A HAR can contain cookies: do not "
+     "share it."),
+]
+
+
 def page_learn() -> str:
-    h = ["<section><h2>The five steps of a request</h2><p class='muted'>Opening a page looks like one action, but the "
-         "computer does these steps in order. A delay in any of them feels the same to you.</p><div class='learn'>"]
+    h = [f"<section><h2>{tr('The five steps of a request')}</h2><p class='muted'>"
+         + tr("Opening a page looks like one action, but the computer does these steps in order. A delay in any of them "
+              "feels the same to you.") + "</p><div class='learn'>"]
     for p in PHASES:
-        name, meaning = gui.PLAIN[p]
-        h.append(f"<div class='p-{p}'><h3>{ui.icon(p)}{esc(name)}</h3><p class='muted'>{esc(PHASE_LABEL[p])}</p>"
+        name, meaning = gui.plain(p)
+        h.append(f"<div class='p-{p}'><h3>{ui.icon(p)}{esc(name)}</h3><p class='muted'>{esc(tr(PHASE_LABEL[p]))}</p>"
                  f"<p>{esc(meaning)}</p></div>")
-    h.append("</div></section><section><h2>What the marks mean</h2>" + _marks_html() + "</section>")
-    h.append("<section id='record'><h2>How to record a file</h2><div class='learn'>"
-             "<div><h3>Packet capture</h3><p>Best choice: it sees the wire itself.</p><ol><li>Open Wireshark and double-click "
-             "the network you use (Wi-Fi or Ethernet).</li><li>Repeat the slow action.</li><li>Press the red square, then "
-             "File, Save As, and save a .pcapng file.</li></ol><p class='muted'>A capture can contain private traffic. Record only "
-             "networks you are allowed to, and do not share the file.</p></div>"
-             "<div><h3>curl</h3><p>Good for testing one address.</p><p><code>curl -s -o out.txt -w \"%{json}\" "
-             "https://example.com/ &gt; probe.json</code></p><p class='muted'>In a .bat file write %%{json}. Fill in "
-             "\"Started at\" when you add the file.</p></div>"
-             "<div><h3>Browser HAR</h3><p>Good for a web page.</p><p>Developer tools (F12), Network, reload the page, then "
-             "export as HAR.</p><p class='muted'>Checked with HAR files written by Playwright with Chrome and by mitmproxy. "
-             "A HAR can contain cookies: do not share it.</p></div></div></section>")
+    h.append(f"</div></section><section><h2>{tr('What the marks mean')}</h2>" + _marks_html() + "</section>")
+    h.append(f"<section id='record'><h2>{tr('How to record a file')}</h2><div class='learn'>" + "".join(
+        f"<div><h3>{tr(title)}</h3><p>{tr(good)}</p>{tr(how)}<p class='muted'>{tr(warn)}</p></div>"
+        for title, good, how, warn in RECORD) + "</div></section>")
     return _wrap("".join(h))
 
 
 def _marks_html() -> str:
-    return "<dl class='marks'>" + "".join(f"<dt>{esc(m)}</dt><dd>{esc(txt)}</dd>" for m, txt in gui.MARKS) + "</dl>"
+    return "<dl class='marks'>" + "".join(f"<dt>{esc(tr(m))}</dt><dd>{esc(tr(txt))}</dd>" for m, txt in gui.MARKS) + "</dl>"
+
+
+def _head(*names) -> str:
+    return "<tr>" + "".join(f"<th>{esc(tr(n))}</th>" for n in names) + "</tr>"
+
+
+def _shown(cell: str) -> str:
+    """A result cell in the reader's language: words are translated, numbers stay as they are."""
+    return tr(cell) if cell.isalpha() else cell
 
 
 def _explained_html(a) -> str:
     """Details view: every phase in plain words with the file and line (and packet) behind it."""
-    h = ["<section><h2>Each request, step by step</h2>"]
+    h = ["<section><h2>" + tr("Each request, step by step") + "</h2>"]
     for t in a.requests:
         h.append(f"<details class='req' {'open' if t is a.requests[0] else ''}><summary>{esc(t.request_id)}</summary>"
-                 "<div class='tablewrap'><table><tr><th>step</th><th>result</th><th>what it means</th>"
-                 "<th>where the number came from</th></tr>")
+                 f"<div class='tablewrap'><table>{_head('step', 'result', 'what it means', 'where the number came from')}")
         for p in PHASES:
             ph = t.phases[p]
-            name, meaning = gui.PLAIN[p]
-            res = esc(ph.display()) if hasattr(ph, "display") else esc(ph.status)
+            name, meaning = gui.plain(p)
+            res = esc(_shown(ph.display()))
             if ph.status == "observed":
-                src = (f"start: <code>{esc(ph.start.ref)}</code> {esc(ph.start.detail or '')}<br>"
-                       f"end: <code>{esc(ph.end.ref)}</code> {esc(ph.end.detail or '')}")
+                src = (f"{tr('start:')} <code>{esc(ph.start.ref)}</code> {esc(ph.start.detail or '')}<br>"
+                       f"{tr('end:')} <code>{esc(ph.end.ref)}</code> {esc(ph.end.detail or '')}")
             else:
-                src = esc(ph.reason or "") + (f"<br><span class='muted'>How to get this next time: {esc(ph.hint)}</span>"
+                src = esc(ph.reason or "") + (f"<br><span class='muted'>{tr('How to get this next time:')} {esc(ph.hint)}</span>"
                                               if ph.hint else "")
             cls = "slowv" if ph.slow or ph.failure else ("unknownv" if ph.status in ("unknown", "ambiguous") else "")
-            h.append(f"<tr><td>{esc(name)}<br><span class='muted'>{esc(PHASE_LABEL[p])}</span></td>"
+            h.append(f"<tr><td>{esc(name)}<br><span class='muted'>{esc(tr(PHASE_LABEL[p]))}</span></td>"
                      f"<td class='{cls}'>{res}</td><td>{esc(meaning)}</td><td>{src}</td></tr>")
         h.append("</table></div></details>")
-    h.append("</section><section><h2>What the marks mean</h2>" + _marks_html() + "<p class='muted'>Every number is the time between two moments in your evidence; the file and "
-             "line (and packet frame number for captures) of both moments are shown above.</p></section>")
+    h.append(f"</section><section><h2>{tr('What the marks mean')}</h2>" + _marks_html() + "<p class='muted'>"
+             + tr("Every number is the time between two moments in your evidence; the file and line (and packet frame "
+                  "number for captures) of both moments are shown above.") + "</p></section>")
     return "".join(h)
 
 
@@ -190,10 +214,11 @@ def page_upload_result(items, branch: str, service: str, db: str = "") -> str:
         elif it.kind in ("keylog", "sidecar", "ignored"):
             status = f"<span class='muted'>{esc(it.note)}</span>"
         else:
-            status = (f"<span class='ok'>{it.events} events, {it.claims} claims</span>, {it.duplicates} duplicates "
-                      f"ignored, {it.rejects} rejected" + (f"<br><span class='muted'>{esc(it.note)}</span>" if it.note else ""))
+            status = ("<span class='ok'>" + tr("{events} events, {claims} claims", events=it.events, claims=it.claims) + "</span>, "
+                      + tr("{duplicates} duplicates ignored, {rejects} rejected", duplicates=it.duplicates,
+                           rejects=it.rejects) + (f"<br><span class='muted'>{esc(it.note)}</span>" if it.note else ""))
             for m in it.reject_messages[:20]:
-                status += f"<br><span class='err'>rejected {esc(m)}</span>"
+                status += f"<br><span class='err'>{tr('rejected')} {esc(m)}</span>"
         rows.append(f"<tr><td><code>{esc(it.name)}</code></td><td>{esc(it.kind or '?')}</td><td>{status}</td></tr>")
     qs = urlencode({"branch": branch, "service": service})
     answer = ""
@@ -202,51 +227,53 @@ def page_upload_result(items, branch: str, service: str, db: str = "") -> str:
             with closing(store.connect(db)) as conn:
                 answer = _simple_html(analyse(conn, branch, service), qs)
         except ValueError as exc:
-            answer = f"<section class='amb'>Could not analyse: {esc(exc)}</section>"
+            answer = f"<section class='amb'>{tr('Could not analyse:')} {esc(exc)}</section>"
     ok = sum(1 for it in items if not it.error)
-    return _wrap(answer + f"<section><details {'open' if not answer else ''}><summary>Files read: {ok} of {len(items)}"
-                 f"</summary><div class='tablewrap'><table><tr><th>file</th><th>detected as</th><th>result</th></tr>"
-                 f"{''.join(rows)}</table></div></details><p><a href='/?{esc(qs)}'>Open {esc(branch)} / {esc(service)}</a>"
-                 f" · <a href='/'>Add another file</a></p></section>")
+    return _wrap(answer + f"<section><details {'open' if not answer else ''}><summary>"
+                 + tr("Files read: {ok} of {n}", ok=ok, n=len(items))
+                 + f"</summary><div class='tablewrap'><table>{_head('file', 'detected as', 'result')}"
+                 f"{''.join(rows)}</table></div></details><p><a href='/?{esc(qs)}'>"
+                 + tr("Open {scope}", scope=f"{esc(branch)} / {esc(service)}")
+                 + f"</a> · <a href='/'>{tr('Add another file')}</a></p></section>")
 
 
 def page_index(db: str, q: dict, token: str = "") -> str:
     scopes = _scopes(db)
     if not scopes:
         return _wrap(_welcome(token) if token else
-                     "<section>No events imported yet. Run <code>nir --db FILE add ...</code>.</section>")
+                     "<section>" + tr("No events imported yet. Run <code>nir --db FILE add ...</code>.") + "</section>")
     branch = q.get("branch") or scopes[0][0]
     service = q.get("service") or scopes[0][1]
     since, until = q.get("since", ""), q.get("until", "")
     opts = "".join(
         f'<option value="{esc(json.dumps([b, s]))}" {"selected" if (b, s) == (branch, service) else ""}>'
-        f'{esc(b)} / {esc(s)} ({n:,} events, {esc(lo[:16].replace("T", " "))})</option>'
+        f'{esc(b)} / {esc(s)} (\u2068{tr("{n} events", n=f"{n:,}")}\u2069, {esc(lo[:16].replace("T", " "))})</option>'
         for b, s, n, lo, hi in scopes)
     if (branch, service) not in {(sc[0], sc[1]) for sc in scopes}:
-        opts = f'<option value="{esc(json.dumps([branch, service]))}" selected>{esc(branch)} / {esc(service)} (nothing recorded)</option>' + opts
-    times = f"""<details {"open" if since or until else ""}><summary>Only a time window</summary><div class="scope">
-      <label>From<input name="since" value="{esc(since)}" placeholder="2026-12-10T08:55:00Z"></label>
-      <label>Until<input name="until" value="{esc(until)}" placeholder="2026-12-10T09:10:00Z"></label>
-      <button class="btn quiet">Apply</button></div></details>"""
+        opts = f'<option value="{esc(json.dumps([branch, service]))}" selected>{esc(branch)} / {esc(service)} ({tr("nothing recorded")})</option>' + opts
+    times = f"""<details {"open" if since or until else ""}><summary>{tr('Only a time window')}</summary><div class="scope">
+      <label>{tr('From')}<input name="since" value="{esc(since)}" placeholder="2026-12-10T08:55:00Z"></label>
+      <label>{tr('Until')}<input name="until" value="{esc(until)}" placeholder="2026-12-10T09:10:00Z"></label>
+      <button class="btn quiet">{tr('Apply')}</button></div></details>"""
     view = "<input type='hidden' name='view' value='details'>" if q.get("view") == "details" else ""
     body = [f"""<section class="picker"><form method="get" action="/" class="scope">
-      <label>Incident (place / service)<select id="scope">{opts}</select></label>
+      <label>{tr('Incident (place / service)')}<select id="scope">{opts}</select></label>
       <input type="hidden" name="branch" value="{esc(branch)}"><input type="hidden" name="service" value="{esc(service)}">{view}
       {times}</form>""",
-            f"<details class='adder'><summary>Add another file</summary>{_upload_form(token, branch, service, scopes)}</details>"
+            f"<details class='adder'><summary>{tr('Add another file')}</summary>{_upload_form(token, branch, service, scopes)}</details>"
             if token else "", "</section>"]
     try:
         with closing(store.connect(db)) as conn:
             a = analyse(conn, branch, service, since or None, until or None)
     except ValueError as exc:
-        body.append(f"<section class='amb'>Bad input: {esc(exc)}</section>")
+        body.append(f"<section class='amb'>{tr('Bad input:')} {esc(exc)}</section>")
         return _wrap("".join(body))
     qs = urlencode({k: v for k, v in (("branch", branch), ("service", service), ("since", since),
                                      ("until", until)) if v})
     details = q.get("view") == "details"
-    body.append(f"<nav class='tabs' aria-label='View'><a href='/?{esc(qs)}' class='{'' if details else 'on'}'>"
-                f"Simple</a><a href='/?{esc(qs)}&amp;view=details' class='{'on' if details else ''}'>More details</a>"
-                f"<span class='right'><a href='/report.md?{esc(qs)}'>Report</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
+    body.append(f"<nav class='tabs' aria-label='{esc(tr('View'))}'><a href='/?{esc(qs)}' class='{'' if details else 'on'}'>"
+                f"{tr('Simple')}</a><a href='/?{esc(qs)}&amp;view=details' class='{'on' if details else ''}'>{tr('More details')}</a>"
+                f"<span class='right'><a href='/report.md?{esc(qs)}'>{tr('Report')}</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
                 "</span></nav>")
     if details:
         body.append(_explained_html(a) if a.requests else "")
@@ -257,18 +284,18 @@ def page_index(db: str, q: dict, token: str = "") -> str:
 
 
 def _analysis_html(a, qs: str) -> str:
-    h = ["<section><h2>Where did the delay start?</h2>"]
+    h = [f"<section><h2>{tr('Where did the delay start?')}</h2>"]
     if not a.requests:
-        h.append("<p class='muted'>No requests in this scope.</p>")
+        h.append(f"<p class='muted'>{tr('No requests in this scope.')}</p>")
     for t in a.requests:
         h.append(f"<p class='finding'><b>{esc(t.request_id)}</b>: {esc(t.finding)}</p>")
-    h.append(f"<p class='muted'>Observed durations only; no root cause is claimed. "
-             f"<a href='/report.md?{qs}'>Markdown report</a> · <a href='/api/timeline?{qs}'>JSON</a></p></section>")
+    h.append(f"<p class='muted'>{tr('Observed durations only; no root cause is claimed.')} "
+             f"<a href='/report.md?{qs}'>{tr('Markdown report')}</a> · <a href='/api/timeline?{qs}'>JSON</a></p></section>")
     sm = summarize(a)
-    h.append("<section><h2>Across all requests</h2><p>Delay starts in: " + esc(", ".join(
-        f"{PHASE_LABEL.get(k, k)} ({v})" for k, v in sorted(sm["delay_starts"].items(), key=lambda kv: -kv[1])))
-        + "</p><div class='tablewrap'><table><tr><th>phase</th><th>observed</th><th>slow</th><th>skipped</th><th>unknown</th>"
-        "<th>ambiguous</th><th>median ms</th><th>p95 ms</th><th>max ms</th><th>slowest</th></tr>")
+    h.append(f"<section><h2>{tr('Across all requests')}</h2><p>{tr('Delay starts in:')} " + esc(", ".join(
+        f"{tr(PHASE_LABEL.get(k, k))} ({v})" for k, v in sorted(sm["delay_starts"].items(), key=lambda kv: -kv[1])))
+        + "</p><div class='tablewrap'><table>" + _head("phase", "observed", "slow", "skipped", "unknown", "ambiguous",
+                                                       "median ms", "p95 ms", "max ms", "slowest"))
     for p, v in sm["phases"].items():
         f = lambda x: "-" if x is None else f"{x:.1f}"
         h.append(f"<tr><td>{esc(p)}</td><td>{v['observed']}</td><td class='{'slowv' if v['slow'] else ''}'>{v['slow']}</td>"
@@ -276,83 +303,136 @@ def _analysis_html(a, qs: str) -> str:
                  f"<td>{v['ambiguous']}</td><td>{f(v['median_ms'])}</td><td>{f(v['p95_ms'])}</td>"
                  f"<td>{f(v['max_ms'])}</td><td>{esc(v['max_request'] or '-')}</td></tr>")
     h.append("</table></div></section>")
-    h.append("<section><h2>Phase durations</h2><div class='tablewrap'><table><tr><th>request</th>"
-             + "".join(f"<th>{esc(SHORT_LABEL[p])}</th>" for p in PHASES) + "<th>delay starts in</th></tr>")
+    h.append(f"<section><h2>{tr('Phase durations')}</h2><div class='tablewrap'><table><tr><th>{tr('request')}</th>"
+             + "".join(f"<th>{esc(SHORT_LABEL[p])}</th>" for p in PHASES) + f"<th>{tr('delay starts in')}</th></tr>")
     for t in a.requests:
         cells = []
         for p, txt in zip(PHASES, report._cells(t)):
             ph = t.phases[p]
             cls = "slowv" if txt.endswith("*") else ("unknownv" if txt in ("unknown", "ambiguous") or ph.failure else "")
-            tip = ph.failure or ph.reason or ph.disagreement or (f"source: {ph.observer}" if ph.observer else "")
+            tip = ph.failure or ph.reason or ph.disagreement or (f"{tr('source:')} {ph.observer}" if ph.observer else "")
             if ph.hint:
-                tip += f" | How to get this next time: {ph.hint}"
-            cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(txt)}</td>")
+                tip += f" | {tr('How to get this next time:')} {ph.hint}"
+            cells.append(f"<td class='{cls}' title='{esc(tip)}'>{esc(_shown(txt))}</td>")
         h.append(f"<tr><td>{esc(t.request_id)}</td>{''.join(cells)}"
-                 f"<td>{esc(PHASE_LABEL[t.delay_phase]) if t.delay_phase else '<span class=muted>none observed</span>'}</td></tr>")
+                 f"<td>{esc(tr(PHASE_LABEL[t.delay_phase])) if t.delay_phase else '<span class=muted>' + tr('none observed') + '</span>'}</td></tr>")
     h.append("</table></div><p class='legend'>" + "".join(
-        f"<span><i class='sw b-{p}'></i>{esc(PHASE_LABEL[p])} &gt; {a.thresholds[p]:.0f} ms</span>"
-        for p in PHASES) + "</p><p class='muted'>~ joined by inference · ! sources disagree · skipped = phase did not happen · "
-        "- = no source records it · unknown = evidence missing (never estimated)</p></section>")
+        f"<span><i class='sw b-{p}'></i>{esc(tr(PHASE_LABEL[p]))} <bdi>&gt; {a.thresholds[p]:.0f} ms</bdi></span>"
+        for p in PHASES) + "</p><p class='muted'>" + tr(
+        "~ joined by inference · ! sources disagree · skipped = phase did not happen · - = no source records it · "
+        "unknown = evidence missing (never estimated)") + "</p></section>")
     for t in a.requests:
+        rows = tr("{n} evidence rows", n=len(t.events))
         h.append(f"<section><h2>{esc(t.request_id)}</h2><div class='wf'>{_waterfall(t)}</div>"
-                 f"<details><summary>{len(t.events)} evidence rows</summary><div class='tablewrap'><table>"
-                 "<tr><th>offset</th><th>timestamp</th><th>event</th><th>source</th><th>joined via</th><th>detail</th></tr>")
+                 f"<details><summary>{rows}</summary><div class='tablewrap'><table>"
+                 + _head("offset", "timestamp", "event", "source", "joined via", "detail"))
         for e in t.events:
             off = (e.ts_us - t.first_us) / 1000
-            h.append(f"<tr><td>+{off:.1f} ms</td><td><code>{esc(e.ts)}</code></td><td>{esc(e.phase)} {esc(e.edge)}</td>"
+            h.append(f"<tr><td><bdi>+{off:.1f} ms</bdi></td><td><code>{esc(e.ts)}</code></td><td>{esc(e.phase)} {esc(e.edge)}</td>"
                      f"<td><code>{esc(e.source)}</code> <span class='tag'>{esc(e.observer)}</span>"
-                     f"{' <span class=amb>out of order</span>' if e.out_of_order else ''}</td>"
+                     f"{' <span class=amb>' + tr('out of order') + '</span>' if e.out_of_order else ''}</td>"
                      f"<td>{esc(e.join_key)}{'<br><span class=muted>' + esc(e.correlation) + '</span>' if e.correlation else ''}</td>"
                      f"<td>{esc(e.detail)}</td></tr>")
         h.append("</table></div></details></section>")
-    h.append("<section><h2>Ambiguities and data quality</h2><ul>")
+    h.append(f"<section><h2>{tr('Ambiguities and data quality')}</h2><ul>")
     for u in a.unjoined:
-        h.append(f"<li><b>Not joined</b>: <code>{esc(u.evidence.source)}</code> {esc(u.evidence.phase)} "
-                 f"{esc(u.evidence.edge)} at {esc(u.evidence.ts)}: {esc(u.reason)}"
-                 f"{' (' + esc(lookup_failed(u.evidence.failure)) + ')' if u.evidence.failure else ''}. Candidates (hint only): "
-                 f"{esc(', '.join(u.candidates) or 'none')}. <span class='muted'>How to join it next time: "
-                 f"{esc(u.hint)}</span></li>")
+        e = u.evidence
+        failed = f" ({esc(lookup_failed(e.failure))})" if e.failure else ""
+        h.append(f"<li><b>{tr('Not joined')}</b>: <code>{esc(e.source)}</code> {esc(e.phase)} {esc(e.edge)} "
+                 f"<bdi>{esc(e.ts)}</bdi>: {esc(u.reason)}{failed}. "
+                 + tr("Candidates (hint only): {requests}.", requests=esc(", ".join(u.candidates) or tr("none")))
+                 + f" <span class='muted'>{tr('How to join it next time:')} {esc(u.hint)}</span></li>")
     for t in a.requests:
         for ph in list(t.phases.values()) + list(t.composites.values()):
             if ph.status in ("unknown", "ambiguous") and ph.hint:
-                h.append(f"<li><b>{esc(t.request_id)} {esc(PHASE_LABEL[ph.phase])} is {esc(ph.status)}</b>: "
-                         f"{esc(ph.reason)}. <span class='muted'>How to get this next time: {esc(ph.hint)}</span></li>")
+                h.append("<li><b>" + tr("{request}: {phase} is {status}", request=esc(t.request_id),
+                                        phase=esc(tr(PHASE_LABEL[ph.phase])), status=esc(tr(ph.status)))
+                         + f"</b>: {esc(ph.reason)}. <span class='muted'>{tr('How to get this next time:')} "
+                           f"{esc(ph.hint)}</span></li>")
     for d in a.duplicates:
-        h.append(f"<li>Duplicate ignored: <code>{esc(d['source'])}</code> repeats <code>{esc(d['kept'])}</code>"
-                 f"{' — ' + esc(d['detail']) if d.get('detail') else ''}</li>")
+        h.append("<li>" + tr("Duplicate ignored: {source} repeats {kept}", source=f"<code>{esc(d['source'])}</code>",
+                             kept=f"<code>{esc(d['kept'])}</code>")
+                 + (f" ({esc(d['detail'])})" if d.get("detail") else "") + "</li>")
     for c in a.clock_offsets:
-        h.append(f"<li>Clock offset: {esc(c['observer'])} is {c['median_ms']:+.1f} ms vs {esc(c['reference'])} "
-                 f"({c['samples']} shared edges). Durations are unaffected.</li>")
+        h.append("<li>" + tr("Clock offset: {observer} is {ms} vs {reference} ({n} shared edges). Durations are unaffected.",
+                             observer=esc(c["observer"]), ms=f"{c['median_ms']:+.1f} ms", reference=esc(c["reference"]),
+                             n=c["samples"]) + "</li>")
     for obs, text in a.caveats:
-        h.append(f"<li><b>Evidence caveat</b> ({esc(obs)}): {esc(text)}</li>")
-    h.append(f"<li>Events that arrived out of order: {a.out_of_order}</li>"
-             f"<li>Rejected lines: {len(a.rejects)}</li></ul></section>")
+        h.append(f"<li><b>{tr('Evidence caveat')}</b> ({esc(obs)}): {esc(text)}</li>")
+    h.append(f"<li>{tr('Events that arrived out of order:')} {a.out_of_order}</li>"
+             f"<li>{tr('Rejected lines:')} {len(a.rejects)}</li></ul></section>")
     if a.claims:
-        h.append("<section><h2>Claims (not evidence)</h2><ul>")
+        h.append(f"<section><h2>{tr('Claims (not evidence)')}</h2><ul>")
         for c in a.claims:
-            h.append(f"<li><b>{esc(c.author)}</b> at {esc(c.ts)}: “{esc(c.text)}”<br>"
+            h.append(f"<li><b>{esc(c.author)}</b> <bdi>{esc(c.ts)}</bdi>: “{esc(c.text)}”<br>"
                      f"<span class='muted'>{esc(c.assessment)}</span></li>")
         h.append("</ul></section>")
     return "".join(h)
 
 
+def _side_options(days: list, chosen) -> str:
+    out = []
+    for d in days:
+        count = tr("{n} events", n=f"{d[3]:,}")
+        out.append(f"<option value='{esc(json.dumps(d[:3]))}' {'selected' if tuple(d[:3]) == chosen else ''}>"
+                   f"{esc(d[2])} · {esc(d[0])} / {esc(d[1])} (\u2068{count}\u2069)</option>")
+    return "".join(out)
+
+
+def _side(text: str | None, days: list) -> tuple | None:
+    """The (branch, service, day) a compare box sent; ValueError for anything not in the list."""
+    if not text:
+        return None
+    for d in days:
+        if text == json.dumps(d[:3]):
+            return tuple(d[:3])
+    raise ValueError("unknown day to compare")
+
+
+def page_compare(db: str, q: dict) -> str:
+    """Two days side by side: the median time of every step, and which step grew most."""
+    with closing(store.connect(db)) as conn:
+        days = compare.days(conn)
+        good, slow = _side(q.get("good"), days), _side(q.get("slow"), days)
+        if len(days) > 1:
+            first_good, first_slow = compare.suggest(days, slow)
+            good, slow = good or first_good, slow or first_slow
+        intro = (f"<section class='picker'><h2>{tr('Compare a good day with a slow one')}</h2><p class='muted'>"
+                 + tr("If the same step was fast on the good day, you know what changed. Days are counted in UTC.") + "</p>")
+        if len(days) < 2:
+            return _wrap(intro + "<p>" + tr("You need recordings from two different days. Add the second one, then come "
+                                            "back here.") + f"</p><p><a class='btn' href='/'>{tr('Add another file')}</a></p></section>")
+        form = (f"<form method='get' action='/compare' class='scope two-days'>"
+                f"<label>{tr('Good day')}<select name='good'>{_side_options(days, good)}</select></label>"
+                f"<label>{tr('Slow day')}<select name='slow'>{_side_options(days, slow)}</select></label>"
+                f"<button class='btn'>{tr('Compare')}</button></form></section>")
+        if good == slow:
+            return _wrap(intro + form + f"<section class='amb'>{tr('Choose two different days.')}</section>")
+        return _wrap(intro + form + ui.comparison(compare.compare(conn, good, slow)))
+
+
 def _wrap(body: str) -> str:
-    name, tag = esc(brand.NAME), esc(brand.TAGLINE)
+    name, tag = esc(brand.NAME), esc(tr(brand.TAGLINE))
     stripe = "".join(f"<i class='b-{p}'></i>" for p in PHASES)
-    return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><title>{name}: {tag.lower()}</title>"
-            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    lang, other = i18n.current(), "en" if i18n.current() == "ar" else "ar"
+    theme = esc(tr("Switch light or dark colours"))
+    return (f"<!doctype html><html lang='{lang}' dir='{i18n.direction()}'><head><meta charset='utf-8'>"
+            f"<title>{name}: {tag.lower()}</title><meta name='viewport' content='width=device-width,initial-scale=1'>"
             "<link rel='stylesheet' href='/static/app.css'><script src='/static/app.js'></script></head><body>"
             f"<header class='top'><div class='in'><a class='home' href='/'>{ui.LOGO}<div><h1>{name}</h1><small>{tag}</small>"
-            f"</div></a><nav><a href='/'>Incidents</a><a href='/learn'>Learn</a>"
-            f"<button type='button' id='theme' aria-label='Switch light or dark colours' title='Light or dark'>{ui.icon('theme')}"
+            f"</div></a><nav><a href='/'>{tr('Incidents')}</a><a href='/compare'>{tr('Compare')}</a>"
+            f"<a href='/learn'>{tr('Learn')}</a>"
+            f"<a id='lang' lang='{other}' href='{esc(i18n.switch_url(other))}'>{i18n.LANGUAGES[other]}</a>"
+            f"<button type='button' id='theme' aria-label='{theme}' title='{theme}'>{ui.icon('theme')}"
             f"</button></nav></div></header><div class='stripe' aria-hidden='true'>{stripe}</div><main>{body}</main>"
-            f"<footer>{name} runs only on this computer. Nothing you add is sent to the internet.</footer>"
-            f"<div id='busy' role='status' hidden><div><div class='arc'>{stripe}</div><h2>Measuring every step</h2>"
-            "<p>Large captures can take a few minutes. Keep this page open.</p></div></div></body></html>")
+            "<footer>" + tr("{name} runs only on this computer. Nothing you add is sent to the internet.", name=name)
+            + f"</footer><div id='busy' role='status' hidden><div><div class='arc'>{stripe}</div>"
+            f"<h2>{tr('Measuring every step')}</h2><p>{tr('Large captures can take a few minutes. Keep this page open.')}"
+            "</p></div></div></body></html>")
 
 
 def page_message(title: str, text: str) -> str:
-    return _wrap(f"<section><h2>{esc(title)}</h2><p>{esc(text)}</p><p><a class='btn' href='/'>Back</a></p></section>")
+    return _wrap(f"<section><h2>{esc(title)}</h2><p>{esc(text)}</p><p><a class='btn' href='/'>{tr('Back')}</a></p></section>")
 
 
 def parse_multipart(ctype: str, body: bytes) -> tuple[dict, list]:
@@ -374,6 +454,10 @@ def parse_multipart(ctype: str, body: bytes) -> tuple[dict, list]:
     return fields, files
 
 
+# Pages with a language switch; ?lang= only redirects inside this list.
+PAGES = ("/", "/learn", "/compare")
+
+
 def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, code, ctype, body: str):
@@ -391,20 +475,37 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
         def _refuse(self, code, title, text):
             return self._send(code, "text/html; charset=utf-8", page_message(title, text))
 
+        def _switch(self, lang, path, q):
+            """Remember the language in a cookie, then show the same page without ?lang= in its address."""
+            self.send_response(303)
+            self.send_header("Location", path + ("?" + urlencode(q) if q else ""))
+            self.send_header("Set-Cookie", f"nir_lang={lang}; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def _read_language(self, path="/", q=None):
+            i18n.use(i18n.choose(self.headers.get("Cookie"), self.headers.get("Accept-Language")), path, q)
+
         def do_GET(self):
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            if q.get("lang") in i18n.LANGUAGES and u.path in PAGES:
+                return self._switch(q.pop("lang"), u.path, q)
+            self._read_language(u.path if u.path in PAGES else "/", q if u.path in PAGES else {})
             try:
                 if u.path == "/":
                     return self._send(200, "text/html; charset=utf-8", page_index(db, q, token))
                 if u.path == "/learn":
                     return self._send(200, "text/html; charset=utf-8", page_learn())
+                if u.path == "/compare":
+                    return self._send(200, "text/html; charset=utf-8", page_compare(db, q))
                 if u.path in ASSETS:
                     with open(os.path.join(STATIC, os.path.basename(u.path)), encoding="utf-8") as fh:
                         return self._send(200, ASSETS[u.path], fh.read())
                 if u.path in ("/api/timeline", "/report.md"):
                     if not q.get("branch") or not q.get("service"):
                         return self._send(400, "text/plain", "branch and service are required\n")
+                    i18n.use("en")   # the report and the JSON are for tools and other people: always English
                     with closing(store.connect(db)) as conn:
                         a = analyse(conn, q["branch"], q["service"], q.get("since"), q.get("until"))
                     if u.path == "/api/timeline":
@@ -420,9 +521,10 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
             u = urlparse(self.path)
             if u.path not in ("/upload", "/example") or not token:
                 return self._send(404, "text/plain", "not found\n")
+            self._read_language()
             origin = self.headers.get("Origin")
             if origin and urlparse(origin).netloc != self.headers.get("Host"):
-                return self._refuse(403, "Refused", "The request came from another site.")
+                return self._refuse(403, tr("Refused"), tr("The request came from another site."))
             try:
                 length = int(self.headers.get("Content-Length") or "")
             except ValueError:
@@ -436,24 +538,24 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                             break
                         left -= len(chunk)
                 self.close_connection = True
-                return self._refuse(413, "The file is too large",
-                                    f"It is {length / (1 << 20):,.0f} MB and the limit is {max_upload >> 20} MB. Record a "
-                                    "shorter capture, or start the viewer with a higher --max-upload-mb.")
+                return self._refuse(413, tr("The file is too large"), tr(
+                    "It is {size} and the limit is {limit}. Record a shorter capture, or start the viewer with a higher "
+                    "--max-upload-mb.", size=f"{length / (1 << 20):,.0f} MB", limit=f"{max_upload >> 20} MB"))
             body = self.rfile.read(length)
             if u.path == "/example":
                 sent = parse_qs(body.decode("latin-1")).get("token", [""])[0]
                 if not secrets.compare_digest(sent.encode(), token.encode()):
-                    return self._refuse(403, "Please try again", "Reload the page and press the button again.")
+                    return self._refuse(403, tr("Please try again"), tr("Reload the page and press the button again."))
                 return self._example()
             try:
                 fields, files = parse_multipart(self.headers.get("Content-Type", ""), body)
             except ValueError as exc:
-                return self._refuse(400, "The upload could not be read", str(exc))
+                return self._refuse(400, tr("The upload could not be read"), str(exc))
             if not secrets.compare_digest(fields.get("token", "").encode(), token.encode()):
-                return self._refuse(403, "Please try again", "Reload the page and add the file again.")
+                return self._refuse(403, tr("Please try again"), tr("Reload the page and add the file again."))
             branch, service = fields.get("branch", ""), fields.get("service", "")
             if not branch or not service or not files:
-                return self._refuse(400, "Something is missing", "Choose at least one file, and fill in the place and the service.")
+                return self._refuse(400, tr("Something is missing"), tr("Choose at least one file, and fill in the place and the service."))
             from . import ingest
             tmp = tempfile.mkdtemp(prefix="nir-upload-")
             try:
@@ -466,7 +568,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
                 with closing(store.connect(db)) as conn:
                     items = ingest.add_files(conn, db, paths, branch, service, fields.get("started_at") or None)
             except (ValueError, OSError) as exc:
-                return self._refuse(400, "The file could not be added", str(exc))
+                return self._refuse(400, tr("The file could not be added"), str(exc))
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
             return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service, db))
@@ -474,7 +576,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 200 << 20):
         def _example(self):
             """Import the synthetic incident that ships with the source tree, then show it."""
             if not os.path.isdir(EXAMPLE):
-                return self._refuse(404, "No example here", "The example files are only in the project folder.")
+                return self._refuse(404, tr("No example here"), tr("The example files are only in the project folder."))
             with closing(store.connect(db)) as conn:
                 for name in sorted(os.listdir(EXAMPLE)):
                     importer.import_file(conn, os.path.join(EXAMPLE, name))

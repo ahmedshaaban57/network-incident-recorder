@@ -41,6 +41,11 @@ the full run took 796 s; the big-file group was run again after the last speed f
 | T1 | 4 (truncated) | when the cut removes the HTTP request, the request disappears and with it its complete DNS and TCP numbers (NIR reports per request). | design limit (Future work: per-connection entries) |
 | B1 | 1 (+2 not run) (big file) | improved, not fully fixed: phase 3 needed 7.9 GiB; after streaming TShark's output and removing three quadratic steps in NIR's own code the 427 MB capture converts in 300 s with a peak of 4.35 GiB, still 9 % over the 4 GiB limit. The rest is the per-packet rows and events kept in memory (a design change, Future work). Import and summary are not run when conversion fails the limit. | NIR limit (partly fixed) |
 
+**Update, 22 December 2026 (B1):** the data groups were run again after a memory change. Every group except the big file gave the
+same counts as above. For the 427 MB capture: conversion passes (about 220 s, 3.79 GiB, mostly TShark's own memory), import passes
+(0.02 GiB, was 4.2 GiB), and the summary, which runs for the first time, passes with 3.97 GiB (7.4 GiB before the change). That is
+just under the 4 GiB limit, so a larger capture will need more. The totals are now 2950 pass, 16 fail, 43 not run. The known-answer lab also ran again in its short form (one try per case): 16 passed, 2 failed and 4 were not run. The 2 failures are the ones already explained.
+
 **Fixed in phase 4** (PR in brackets): E1 CLI errors (#13), F1-F5 importer crashes and an OTel hang
 (#13), F6 a JSON file given as a capture made TShark 4.6 slow (#16), H1 hints for composite phases
 (#14), O1 out-of-order captures (#15), B1 memory and quadratic time on big captures (#16), L1 late
