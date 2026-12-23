@@ -161,7 +161,9 @@ Ahmed ran version 12 on his Windows laptop: the sync fix worked, and the page op
    - The page was wider than a phone screen.
    - Compressed Wireshark recordings (`.gz` and `.zst`) were refused.
 4. **The logo.** Ahmed rejected the first two colour sets, so it was redrawn in 3 different directions for him to choose from.
-5. **312 tests**, all in the cloud on Linux. The icon has not been tried on Windows yet.
+5. **312 tests**, all in the cloud on Linux.
+6. **Ahmed tried it on his Windows laptop.** The sync, the icon, starting from the icon and the internet check all worked, at the same version as GitHub. The check found his router (4 ms) and three outside servers (50 to 54 ms), with nothing lost.
+7. **The final logo is Ahmed's idea.** "Packets travel in a network, not on a road." So the S became network nodes, read in one direction from the white dot at the top right: green where the packet moves, orange where it slows, one red node with the place marker where it stalls, then green again because the request was late but finished. Our first drawing had two red nodes, and Ahmed saw that it made no sense: a packet stalls in one place. The marker is white, so the stalled place is also clear to someone who cannot tell red from green.
 
 **"Refused" and "never answered" are different:** when your computer knocks on the server's door (SYN), three things can happen. It opens: the connection works. It says "no" at once (a message called **RST**): the server is there, but no program is waiting at that door, or something is rejecting you. Silence: the machine is off, the address is wrong, or a firewall throws the messages away without replying.
 
