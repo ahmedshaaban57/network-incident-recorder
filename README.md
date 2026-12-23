@@ -115,8 +115,8 @@ Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cu
 - **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the
   provider's network, and a VPN changes what is measured.
 - **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic with the
-  right answer for the lab capture. The live check, `RECORD_WITH_KEYS.bat`
-  and `DESKTOP_ICON.bat` have not run on Windows yet.
+  right answer for the lab capture, and the desktop icon, the sync at start and the live check worked.
+  `RECORD_WITH_KEYS.bat` and the Compare page have not been tried on Windows yet.
 
 ## Future work (not built yet)
 

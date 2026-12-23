@@ -232,6 +232,7 @@ This is **different** from a release:
 | 25 | The Arabic page, comparing days, less memory for big files | 22 |
 | 26 | Inside HTTP/2 and HTTP/3, Firefox, the internet check, the new logo, bigger captures | 22 |
 | 27 | The desktop icon, one version in both places, connections that never opened | 23 |
+| 28 | The final logo: an S made of network nodes | 23 |
 
 ## Questions you may get
 
