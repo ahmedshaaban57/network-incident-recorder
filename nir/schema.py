@@ -110,6 +110,38 @@ def normalise_claim(rec: dict) -> dict:
     return out
 
 
+_SERVER_NUMBERS = ("connections", "segments", "resent", "received_bytes", "trips", "trip_min_ms", "trip_median_ms")
+
+
+def _number(rec: dict, key: str, where: str = "") -> None:
+    v = rec.get(key)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v < 1e15:
+        raise SchemaError(f"{where}{key!r} must be a number that is not negative")
+
+
+def normalise_network(rec: dict) -> dict:
+    """A `network` record (schema 1.5): how the connection to each server behaved in one capture."""
+    for key in ("branch", "service", "event_id"):
+        _check_str(rec, key, True)
+    _number(rec, "seconds")
+    _number(rec, "peak_mbps")
+    for name, needed in (("servers", ("connections", "segments", "resent", "received_bytes")),
+                         ("resolvers", ("answers", "fastest_ms"))):
+        items = rec.get(name, [] if name == "resolvers" else None)
+        if not isinstance(items, list) or not all(isinstance(s, dict) for s in items):
+            raise SchemaError(f"{name!r} must be a list of objects")
+        for s in items:
+            _check_str(s, "address", True)
+            _check_str(s, "name", False)
+            if not isinstance(s.get("local"), bool):
+                raise SchemaError("'local' must be true or false")
+            for key in needed + tuple(k for k in _SERVER_NUMBERS if k in s and k not in needed):
+                _number(s, key, f"{name}: ")
+            if name == "servers" and s.get("trips") and not ("trip_min_ms" in s and "trip_median_ms" in s):
+                raise SchemaError("a server with 'trips' needs 'trip_min_ms' and 'trip_median_ms'")
+    return {k: rec[k] for k in ("branch", "service", "event_id", "ts")} | {"ts_us": parse_ts(rec.get("ts"))}
+
+
 def content_hash(ev: dict) -> str:
     """Hash of the semantic content of an event (time normalised to microseconds)."""
     payload = {k: ev.get(k) for k in REQUIRED + OPTIONAL if k not in ("ts", "event_id")}

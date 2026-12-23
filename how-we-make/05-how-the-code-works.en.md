@@ -34,6 +34,40 @@ Each tool has an **adapter**, a translator from that tool's format to one common
 
 The pcap adapter runs TShark as a separate program and reads its output one packet at a time.
 
+### How we read inside HTTP/2 and HTTP/3: `pcap_streams.py`
+
+1. **The browser saves its keys.** While you record, it writes the secret of every connection to a file (`SSLKEYLOGFILE`). We break nothing: the browser itself gives us the key to its own conversation.
+2. **TShark decrypts.** We give it the recording and the key file. Now it shows the frames inside each packet, and the stream number of each frame.
+3. **We follow each stream alone.** For every request we look for three moments:
+   - **the request was sent:** the last piece of the request;
+   - **the first byte of the answer:** the first `HEADERS` frame the server sent on that stream. A short "wait, more is coming" message (a 1xx code) does not count;
+   - **the answer is complete:** in HTTP/2, the frame marked `END_STREAM`.
+4. **We subtract.** The first two give "Waiting for the server", the last two give "Downloading the answer".
+
+**HTTP/3 is harder**, because it runs over UDP, where packets may arrive in any order or twice. So the last packet to *arrive* is not always the last piece. Every piece says which bytes it carries, like page numbers. We collect the pages, and the answer is complete at the packet that fills the last hole.
+
+**No keys?** Then TShark sees no frames, we find no requests, and those steps stay `unknown`.
+
+**How did we check it?** We wrote servers that wait on purpose, and recorded curl, Firefox and Chromium against them:
+
+| We added | HTTP/2 measured | HTTP/3 measured (its line had 50 ms added) |
+|---|---|---|
+| 800 ms before the answer | 804 ms | 854 ms |
+| 700 ms in the middle of the download | 703 ms | 709 ms |
+| 600 ms, with two other requests on the same connection | 601 ms | 656 ms |
+
+### How we read very big captures: `pcap_split.py`
+
+TShark remembers a little about every packet it reads, so a big enough file fills the memory. Cutting the file by size would cut conversations in half: the request in one part and its answer in the next.
+
+So we cut by **conversation**. The two addresses and two ports of a packet decide its part, and they are the same in both directions. That way:
+
+- a connection is always whole, in one part;
+- every packet is in exactly one part, so nothing is lost or counted twice;
+- TShark reads the parts one after another, and we put the original packet and connection numbers back.
+
+**How did we check it?** We read each test capture whole and then in parts, and compared the full results: they were identical, also for captures cut short, out of order, starting in the middle of a connection, or with packets broken into fragments. A capture is divided only when it is over about 400 MB or a million packets.
+
 ## 3. Checking: `nir/schema.py` and `nir/importer.py`
 
 - A time without a timezone? **Rejected.** We do not guess.
@@ -42,7 +76,7 @@ The pcap adapter runs TShark as a separate program and reads its output one pack
 
 ## 4. Storage: `nir/store.py`
 
-Five SQLite tables: `sources` (files), `events`, `duplicates`, `rejects`, and `claims` (what people said during the incident). Each event keeps its original line and line number, and each file its SHA-256.
+Six SQLite tables: `sources` (files), `events`, `duplicates`, `rejects`, `claims` (what people said during the incident), and `networks` (how the connection to each server behaved). Each event keeps its original line and line number, and each file its SHA-256.
 
 ## 5. Measuring: `nir/timeline.py`
 
@@ -72,6 +106,17 @@ A DNS question in a packet has no request number. It is joined by name and order
 
 **e. Two sources, two numbers?** The pcap leads, because it saw the network itself. If they differ by more than both 5 ms and 10%, the number is marked `!`.
 
+**f. Is the internet itself weak?** `nir/adapters/pcap_network.py` counts, for each server, the shortest round trip and how much data was sent again. `nir/network.py` decides. Every packet shares the first part of the way, so one server that answers quickly proves that part was fine. We say "weak" only with at least 3 outside servers, when all of them are over 100 ms away, or when at least half of them lose data (2% or more in total), or when their round trips keep jumping.
+
+## The live check: `nir/livecheck.py`
+
+1. Ask the system for the router's address.
+2. For about 12 seconds, send a ping to the router and to three public servers in the same rounds, 30 times.
+3. Everything outside passes through the router, so subtract the router's time and losses from theirs. What is left happened **beyond** the router.
+4. Decide: router slow or losing pings, beyond it slow, both, or neither. If something ignores pings, open a TCP connection to it instead. If that fails too, say "cannot tell".
+
+We tested the decision on 13 made-up networks where we knew the answer: a slow router, a slow provider, both, blocked pings, a dead line and more. All 13 were right. These ran on Linux.
+
 ## 6. Plain words: `nir/gui.py` and `nir/hints.py`
 
 `gui.py` turns numbers into a sentence. `hints.py` says, for each missing number, how to record it next time.
@@ -90,7 +135,7 @@ A DNS question in a packet has no request number. It is joined by name and order
 
 ## 8. Tests: `tests/`
 
-- **256** normal tests, in about a minute.
+- **299** normal tests, in about a minute.
 - `tests/hard/` holds the 3009 hard cases.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 

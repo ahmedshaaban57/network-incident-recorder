@@ -16,6 +16,7 @@ import sqlite3
 import sys
 from dataclasses import dataclass, field
 
+from . import network
 from .hints import hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
@@ -146,6 +147,7 @@ class Analysis:
     out_of_order: int = 0
     clock_offsets: list = field(default_factory=list)
     caveats: list = field(default_factory=list)   # (observer, text) of every event caveat in scope
+    network: object = None                        # network.Network of the captures in scope, or None
 
 
 def _extended(row) -> dict:
@@ -417,6 +419,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     analysis.clock_offsets = clock_offsets(requests)
     analysis.caveats = sorted({(e.observer, e.caveat) for e in evs if e.caveat})
     _load_audit(conn, analysis, lo, hi)
+    analysis.network = network.assess(network.load(conn, branch, service, lo, hi))
     return analysis
 
 

@@ -34,6 +34,17 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 
 **Running total: 203.7 MB** (Chromium headless and Node used in phase 3 were already in the cloud machine; nothing downloaded for them)
 
+## Decisions of 22 December 2026 (PR 26)
+
+| Decision | Reason |
+|---|---|
+| D12 is replaced: TShark now reads a capture once (no `-2`) | Needed for speed and for reading parts. Results on the test captures stayed the same. |
+| Big captures are divided by connection, not by size or time | Every connection stays whole in one part. Known limit: a QUIC connection that moves to another address may be divided. |
+| Uploads in the viewer up to 2 GB, streamed to disk | Before, the whole file was held in memory. |
+| The live check contacts the router and three public servers | Only on a click; the page names the addresses. No data from the user's files is sent. |
+| Windows ping through `iphlpapi.dll`, not `ping.exe` | `ping` and `ipconfig` print in the system's language. |
+| Firefox and geckodriver downloaded for the lab (about 110 MB) | To test with the real Firefox. Lab only, not needed to use Stallmark. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

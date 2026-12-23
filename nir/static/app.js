@@ -51,7 +51,13 @@
       files.addEventListener('change', show);
     }
     all('form.busy').forEach(function (f) {
-      f.addEventListener('submit', function () { id('busy').hidden = false; });
+      f.addEventListener('submit', function () {
+        if (f.dataset.busy) {
+          id('busy').querySelector('h2').textContent = f.dataset.busy;
+          id('busy').querySelector('p').textContent = f.dataset.busy2;
+        }
+        id('busy').hidden = false;
+      });
     });
     window.addEventListener('pageshow', function () { if (id('busy')) id('busy').hidden = true; });
 

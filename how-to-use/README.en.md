@@ -16,13 +16,15 @@ So the time went into waiting for the program on the server. Not the network, an
 
 Opening a page looks like one action, but it is five steps in a row:
 
-| On the page | Technical name | Meaning | Slow when over |
-|---|---|---|---|
-| Finding the server | DNS | Which address belongs to this name? | 100 ms |
-| Connecting | TCP | Open a line to the server | 100 ms |
-| Securing the connection | TLS | Agree on encryption | 200 ms |
-| Waiting for the server | App | Request sent, waiting for the first byte of the answer | 1000 ms |
-| Downloading the answer | Transfer | Receive the rest | 1000 ms |
+| On the page | Technical name | Meaning | Who does it | Slow when over |
+|---|---|---|---|---|
+| Finding the server | DNS | Which address belongs to this name? | your computer asks, a DNS server answers (often your internet provider's) | 100 ms |
+| Connecting | TCP | Open a line to the server | your computer and the server, over your Wi-Fi, router and provider | 100 ms |
+| Securing the connection | TLS | Agree on encryption | your computer and the server, over the same way | 200 ms |
+| Waiting for the server | App | Request sent, waiting for the first byte of the answer | the server and its programs | 1000 ms |
+| Downloading the answer | Transfer | Receive the rest | the server sends, your line receives | 1000 ms |
+
+**A step can be missing for a good reason**, and the page says which: the connection was already open, the site used `http://` without encryption, or HTTP/3 did two steps in one. It does not mean the step is unimportant.
 
 `ms` is a millisecond. 1000 ms is one second.
 
@@ -49,7 +51,7 @@ If the recording lacks one of the two moments, the step is **unknown**. Stallmar
 4. Your browser opens on `http://127.0.0.1:8765/` with the Stallmark name at the top.
 5. Keep the black window open while you work. Close it when you finish.
 
-`127.0.0.1` means "this computer". Nothing is sent to the internet.
+`127.0.0.1` means "this computer". Your files never leave it. The program contacts the internet in one case only: when you press [Check my internet now](#is-it-my-router-or-my-internet-provider).
 
 **Linux or macOS**, from the project folder:
 
@@ -95,6 +97,26 @@ The button shows only while your database is empty. Otherwise open PowerShell in
 
 You get the step that grew most, and two bars for every step. The numbers are **medians** (the middle value), so one odd request does not decide the answer. A step measured on one day only is never compared. It shows what changed, not why. Days are counted in UTC.
 
+### Is it my router or my internet provider?
+
+![The answer of the live check](../docs/images/check.png)
+
+There are two separate answers, because they are about two different times.
+
+**Right now:** press **Check internet** at the top, then **Check my internet now**, while the internet feels slow. About 15 seconds later you get one of these:
+
+| Answer | What it means |
+|---|---|
+| Fine | The router and at least one outside server answered quickly. |
+| Between this computer and the router | Wi-Fi, the cable, or the router itself. |
+| Beyond the router | The router is quick and everything after it is slow. Usually the internet provider. This is strong evidence, not proof. |
+| Both | Fix the Wi-Fi or router first, then check again. |
+| Cannot tell | The router does not answer, so the two parts cannot be told apart. |
+
+It sends small ping messages to your router and to three well-known public servers (1.1.1.1, 8.8.8.8 and 9.9.9.9), and compares. You type no commands and need no administrator rights. If you use a VPN, the page says so.
+
+**On the day of the recording:** if the recording is a capture, the answer page has a part called **Is the internet itself weak?** If every server was far away or lost data, the shared line was weak. If only one was, that server is the problem. It cannot separate the Wi-Fi from the provider, because a recording made on your computer sees both as one line.
+
 ### Marks
 
 | Mark | Meaning |
@@ -121,11 +143,24 @@ You get the step that grew most, and two bars for every step. The numbers are **
 
 Start recording **before** you open the site. If you start later, DNS and TCP will be `unknown`.
 
-**Why is App unknown?** Most sites use HTTPS, so the content is encrypted. From outside we see only DNS, TCP and TLS. To see the rest, the browser or curl must write its encryption keys to a file (the setting is called `SSLKEYLOGFILE`), and you drop that file together with the capture. This works for HTTP/1.1, not for HTTP/2 or HTTP/3.
+**Why is "Waiting for the server" unknown?** Most sites use HTTPS, so the content is encrypted. From outside we see only the first three steps. To see the rest, your browser has to save its encryption keys while you record.
+
+### With Wireshark and the keys (HTTPS, HTTP/2 and HTTP/3)
+
+1. Start recording in Wireshark, as above.
+2. In the project folder, double-click **`RECORD_WITH_KEYS.bat`**. A new, empty browser window opens. (For Firefox, open PowerShell in the folder and run `.\RECORD_WITH_KEYS.bat firefox`.)
+3. Open the slow page **in that window**.
+4. Stop Wireshark and save the recording. Close the new window.
+5. In Stallmark choose **two files together**: the recording, and `captures\keys.txt` from the project folder.
+6. You should now see a time under "Waiting for the server" for each request.
+
+**Warning:** whoever has both files can read everything you did in that window, passwords included. Do not sign in to anything important there, never send the files to anyone, and delete them when you finish. Git is set to ignore the `captures` folder.
+
+On Linux or macOS: `SSLKEYLOGFILE=~/keys.txt firefox`, after closing every Firefox window.
 
 ### Other files it understands
 
-Browser HAR, curl, k6, blackbox_exporter, Zeek, OpenTelemetry, Sysmon, or a zip with any of them. The type is detected from the content. Sysmon details: [docs/SYSMON.md](../docs/SYSMON.md).
+Browser HAR (Chrome, Edge, Brave, Firefox), curl, k6, blackbox_exporter, Zeek, OpenTelemetry, Sysmon, or a zip with any of them. The type is detected from the content. Sysmon details: [docs/SYSMON.md](../docs/SYSMON.md).
 
 ### Privacy
 
@@ -158,4 +193,5 @@ Both are in the project folder and Git is set to ignore them. To start fresh, cl
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
-| A big file is slow or uses much memory | A 427 MB file needs about 4 GiB of memory | Split it: `editcap -c 500000 big.pcapng part.pcapng` |
+| A big file takes minutes | It is read in parts, one after another | Wait. The page accepts files up to 2 GB; for a bigger one use `.\NIR.bat add` |
+| Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB. | Record for a shorter time |

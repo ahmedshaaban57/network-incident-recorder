@@ -422,7 +422,9 @@ DNS is joined by SNI and order, as for TCP. Each connection is one entry named
 * **Tests:** `test_quic.py::QuicWithKeys::test_inferred_finished_is_the_decrypted_finished`,
   `QuicWithoutKeys::test_handshake_edges_are_the_frames_rea_shows`, `test_finished_window_reported`.
 
-### Q2: app and transfer stay unknown for HTTP/3
+### Q2: app and transfer stay unknown for HTTP/3 without keys
+
+(Updated 22 December 2026: with a key log they are now measured, see H1-H4.)
 
 * **Observed (REA call 34, client-quic-002.json):** after the handshake both sides send only
   short-header packets. The request, the 300 ms server wait, the response and the server's
@@ -466,6 +468,30 @@ DNS is joined by SNI and order, as for TCP. Each connection is one entry named
 * Connection migration and several connection IDs are left to TShark's `quic.connection.number`;
   a capture that starts after the first Initial gives no QUIC entry for that connection.
 * DNS over HTTPS (browser setting) leaves no DNS packets to join: `dns` is then `unknown`.
+
+## Requests inside HTTP/2 and HTTP/3 (findings H1-H4)
+
+**Not REA findings.** They come from our own lab captures, read with TShark 4.2.2 and a key log
+(`evidence/lab-h2-h3/`, `evidence/lab-browser-h2-h3/`), with delays added on purpose. Code:
+`nir/adapters/pcap_streams.py`; tests: `tests/test_streams.py`.
+
+* **H1, the stream is the request.** Many requests share one connection, so timing by connection mixes
+  them. Each stream is followed alone; three overlapping requests, one delayed 600 ms, gave 601 ms.
+* **H2, the first byte is the first final HEADERS frame.** A 1xx answer is not the response.
+* **H3, the last packet of an HTTP/3 answer is not always its last piece.** UDP packets arrive in any
+  order, so the end is the packet that completes the stream's bytes up to its FIN.
+* **H4, without keys there is nothing to follow.** TShark shows no frames, so app and transfer stay unknown.
+
+## Firefox HAR: Firefox 162 (findings F1-F3)
+
+**Not REA findings.** The real Firefox was recorded against servers with known delays, and its HAR was
+compared with the packets (`evidence/lab-browser-h2-h3/`). Code: `nir/adapters/har.py`.
+
+* **F1:** `ssl` is not part of `connect`; in Chrome's HAR (and HAR 1.2) it is.
+* **F2:** 0 for dns, connect or ssl can mean "not measured", so it is treated as unknown.
+* **F3:** a refused request has status 0 and `wait` 0. There was no answer, so there is no app or transfer.
+
+After the fix, Firefox and Chromium HAR files agree with the packets within 7 ms.
 
 ## OpenTelemetry: Go SDK v1.48.0, otelhttp + otelhttptrace v0.73.0, OTLP/JSON (findings O1-O3)
 

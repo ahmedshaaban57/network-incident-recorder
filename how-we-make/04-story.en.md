@@ -138,6 +138,19 @@ One answer in one sentence, with a More details button. `START_NIR.bat` starts e
 6. **256 tests**, all run in the cloud on Linux.
 7. We ran the hard data tests again, because the measuring code changed. Outside the big file, the results were the same as before. The known-answer lab also ran again in its short form (one try per case): 16 passed, 2 failed and 4 were not run. The 2 failures are the ones already explained.
 
+## Stage 13: inside HTTP/2 and HTTP/3, Firefox, and "is it my internet?" (22 December)
+
+Ahmed ran version 12 on his Windows laptop: the sync fix worked, and the page opened in English and Arabic. Then he asked questions, and each one became work:
+
+1. **"Why does it say securing the connection is not needed?"** The sample used `http://`, which has no encryption. But "not needed" sounded like "not important". Now a step that did not happen gives its reason in place, and every step says who does it.
+2. **"How do I know if the internet itself is weak?"** None of the five steps said that. We added an answer drawn from the recording: every server, or only one?
+3. **"The application should tell the router from the provider, not me."** So we added the **Check my internet now** button. The first idea, typing `ipconfig` and `ping` by hand, was dropped.
+4. **"Read HTTP/2 and HTTP/3 from the inside."** Done, with the browser's key file. [How it works](05-how-the-code-works.en.md). `RECORD_WITH_KEYS.bat` opens a browser that saves its keys.
+5. **Firefox.** We recorded the real Firefox and compared its HAR file with the packets. **We found a mistake of ours:** Firefox counts connecting and securing separately, other browsers count one inside the other. We had been reading Firefox files the other way, so those two steps could be wrong or missing. Fixed. Also, a 0 in a Firefox file can mean "not measured", so we no longer show it as instant.
+6. **Bigger captures.** They are now divided by connection and read in parts. We also measured what really uses memory: the number of requests, not the megabytes. A 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB.
+7. **A new logo.** The old one was a fingerprint, left from another name. Ahmed chose an S drawn as a road, with a pin at the place where the request stalled.
+8. **299 tests**, all in the cloud on Linux. The Windows part of the live check and `RECORD_WITH_KEYS.bat` have not run on Windows yet.
+
 ---
 
 [Previous](03-rea.en.md) · [Index](README.md) · [Next](05-how-the-code-works.en.md) · [العربي](04-story.ar.md)

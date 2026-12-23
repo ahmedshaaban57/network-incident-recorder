@@ -58,13 +58,31 @@ We measure SYN to SYN-ACK, which is one round trip.
 
 **Connection reuse:** a browser can use one connection for several requests. The second has no DNS and no TCP. That is why we show `skipped`, not `0` and not `unknown`.
 
-**HTTP, HTTP/2 and HTTP/3:** HTTP is the language of requests between browser and server. HTTP/2 sends several requests at once on one connection. HTTP/3 runs on **QUIC** instead of TCP.
+**HTTP, HTTP/2 and HTTP/3:** HTTP is the language of requests between browser and server. HTTP/1.1 is a road with one lane: a request goes, its answer comes, then the next. HTTP/2 sends several requests at once on one connection. HTTP/3 does the same but runs on **QUIC** instead of TCP.
 
-**QUIC:** runs over UDP and does connecting and encryption in one step. In Stallmark, TCP is then skipped, the handshake counts as TLS, and the rest is unknown because it is encrypted.
+**Stream:** how HTTP/2 and HTTP/3 keep many requests apart on one connection. Every request gets a number, and every piece of data carries the number of its request, like parcels from many orders in one truck, each with its order number.
+
+**Frame (in HTTP/2):** one of those pieces. `HEADERS` starts a request or an answer, `DATA` carries the content, and a mark called `END_STREAM` says "this was the last piece". Do not mix it up with the *frame number* in Wireshark, which counts packets.
+
+**QUIC:** runs over UDP and does connecting and encryption in one step. In Stallmark, TCP is then skipped and the handshake counts as TLS. The rest is encrypted, so it is unknown unless you also saved the keys.
 
 **Capture gap:** packets missing from the recording itself. We then show ambiguous, because a number could be wrong.
 
 **Clock offset:** two machines never have exactly the same time. So each duration comes from **one clock** only, and the difference between clocks is reported separately.
+
+## The way to the internet
+
+**Router (default gateway):** the box your Wi-Fi connects to. Everything you send to the internet passes through it first.
+
+**ISP (internet service provider):** the company you pay for the internet. Its line starts where your router ends.
+
+**Ping:** a tiny message that says "are you there?". The time until the answer is one round trip. Some devices are set not to answer, so silence alone proves nothing.
+
+**Packet loss:** packets that never arrive. TCP sends them again, so a web page does not break, it gets slow.
+
+**Weak internet has three signs:** long round trips to every server, lost packets, and round trips that keep jumping. One slow site is not one of them.
+
+**VPN:** a tunnel that carries your traffic through another server first. It changes the way, so it can be the slow part itself.
 
 ## Words from programming
 
@@ -74,7 +92,7 @@ We measure SYN to SYN-ACK, which is one round trip.
 
 **JSON and JSONL:** a way to write data. In JSONL every line is one event.
 
-**Schema:** the list of allowed fields and what each means. Ours is version 1.4: [SCHEMA.md](../docs/SCHEMA.md).
+**Schema:** the list of allowed fields and what each means. Ours is version 1.5: [SCHEMA.md](../docs/SCHEMA.md).
 
 **SQLite:** a full database inside one file, with no server.
 

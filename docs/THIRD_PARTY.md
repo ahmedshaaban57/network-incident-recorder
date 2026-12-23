@@ -85,6 +85,9 @@ fields in `tools/rea/package-lock.json`:
 None of these is bundled with or imported by NIR; they matter only to someone who runs
 `npm ci` in `tools/rea`.
 
+Lab only, for the HTTP/2, HTTP/3 and Firefox tests, never shipped: Firefox 162 and geckodriver (both
+MPL-2.0) and Node.js (MIT, with bundled parts under their own licenses).
+
 ## Notes
 
 - TShark is GPL. NIR starts it as a separate process and reads its output; it does not link,

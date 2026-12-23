@@ -1,4 +1,4 @@
-# Event schema v1.4
+# Event schema v1.5
 
 Input files are **JSON Lines** (`.jsonl`): one JSON object per line. Blank lines and lines
 starting with `#` are ignored. Every other line is either imported or recorded as a reject
@@ -39,6 +39,13 @@ consistent with them.
 | `text` | yes | the claim, verbatim |
 | `request_id` | no | the request the claim is about (otherwise: all requests in scope) |
 | `asserted_phase` | no | one of the phases above, the phase the claim blames |
+
+## Network record (`"kind": "network"`, since 1.5)
+
+How the connection to one server behaved in one capture. Written by the pcap converter, stored apart
+from events, never used as timing evidence for a request. It answers "is the connection itself weak?".
+The fields and their checks are in `nir/schema.py`; the rules that turn them into an answer are in
+`nir/network.py`. Files without such records import exactly as before.
 
 ## Traceability
 
@@ -94,9 +101,9 @@ flagged as a disagreement, and all values are kept. The clock offset between obs
 computed within one observer.
 
 QUIC (HTTP/3) needs no schema change: a QUIC connection gives `tcp` `skipped` (there is no TCP),
-`tls` for the QUIC handshake (which is a TLS 1.3 handshake that also sets up the connection), and
-no `app`/`transfer` edges, so `app` is **unknown**. See findings Q1-Q4 in
-`docs/UPSTREAM_FINDINGS.md`.
+`tls` for the QUIC handshake (which is a TLS 1.3 handshake that also sets up the connection). With a
+TLS key log each HTTP/3 request also gets `app` and `transfer`; without one there are no such edges,
+so `app` is **unknown**. See findings Q1-Q4 and H1-H4 in `docs/UPSTREAM_FINDINGS.md`.
 
 A phase is *slow* when its observed duration exceeds its threshold (defaults: dns 100 ms,
 tcp 100 ms, tls 200 ms, app 1000 ms, transfer 1000 ms; override with `--threshold app=500`). The **observed delay starts**

@@ -74,6 +74,13 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
                     _insert_claim(conn, source_id, line_no, raw, schema.normalise_claim(rec))
                     result.claims += 1
                     continue
+                if isinstance(rec, dict) and rec.get("kind") == "network":
+                    n = schema.normalise_network(rec)
+                    # The same capture added again (for example now with its key log) replaces its record.
+                    conn.execute("INSERT OR REPLACE INTO networks(source_id, line_no, raw, event_id, ts_us, branch,"
+                                 " service) VALUES (?,?,?,?,?,?,?)",
+                                 (source_id, line_no, raw, n["event_id"], n["ts_us"], n["branch"], n["service"]))
+                    continue
                 ev = schema.normalise_event(rec)
             except (json.JSONDecodeError, schema.SchemaError) as exc:
                 conn.execute("INSERT INTO rejects(source_id, line_no, raw, error) VALUES (?,?,?,?)",

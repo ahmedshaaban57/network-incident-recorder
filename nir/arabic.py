@@ -11,8 +11,10 @@ ARABIC = {
     "Compare": "مقارنة",
     "Learn": "اتعلم",
     "Switch light or dark colours": "بدّل بين الألوان الفاتحة والغامقة",
-    "{name} runs only on this computer. Nothing you add is sent to the internet.":
-        "{name} شغال على الكمبيوتر ده بس. مفيش أي ملف بتضيفه بيتبعت على الإنترنت.",
+    "{name} runs only on this computer. Nothing you add is sent to the internet. Only the button \"Check my internet now\" "
+    "contacts other addresses, when you press it.":
+        "{name} شغال على الكمبيوتر ده بس. مفيش أي ملف بتضيفه بيتبعت على الإنترنت. زرار \"افحص النت دلوقتي\" بس هو اللي "
+        "بيكلم عناوين برّه، ولما تضغط عليه بس.",
     "Measuring every step": "بنقيس كل خطوة",
     "Large captures can take a few minutes. Keep this page open.": "الملفات الكبيرة ممكن تاخد كام دقيقة. سيب الصفحة مفتوحة.",
     "Back": "ارجع",
@@ -51,7 +53,6 @@ ARABIC = {
         "لسه مفيش بيانات. شغّل <code>nir --db FILE add ...</code>.",
     # choosing what to look at
     "Incident (place / service)": "المشكلة (المكان / الخدمة)",
-    "{n} events": "{n} حدث",
     "nothing recorded": "مفيش حاجة متسجلة",
     "Only a time window": "فترة معينة بس",
     "From": "من",
@@ -115,7 +116,36 @@ ARABIC = {
     "Fine": "كويسة",
     "Unknown": "مش معروفة",
     "Unclear": "مش واضحة",
-    "Not needed": "مش محتاجينها",
+    "Did not happen": "ماحصلتش",
+    "Already open": "الاتصال مفتوح من قبل",
+    "An earlier request had already opened this connection, so the computer did not have to do this step again. Nothing is "
+    "missing.":
+        "في طلب قبله كان فاتح الاتصال ده، فالكمبيوتر مااحتاجش يعمل الخطوة دي تاني. مفيش حاجة ناقصة.",
+    "Not encrypted": "من غير تشفير (http)",
+    "This request used http://, not https://, so nothing was encrypted and there is no time to show. The step itself matters: "
+    "on real websites (https) it protects your data, and it can be the slow one.":
+        "الطلب ده كان http:// مش https://، يعني مفيش تشفير حصل، فمفيش وقت نعرضه. الخطوة نفسها مهمة: في المواقع الحقيقية "
+        "(https) هي اللي بتحمي بياناتك، وممكن تبقى هي البطيئة.",
+    "Part of the next step": "جزء من الخطوة اللي بعدها",
+    "HTTP/3 connects and secures in one go, so the time is counted under \"Securing the connection\".":
+        "HTTP/3 بيفتح الاتصال ويأمّنه مرة واحدة، فالوقت محسوب في خطوة Securing the connection.",
+    "The evidence says this step did not happen for this request, for example because the computer still remembered the "
+    "server's address.":
+        "الدليل بيقول إن الخطوة دي ماحصلتش في الطلب ده، مثلاً عشان الكمبيوتر كان لسه فاكر عنوان السيرفر.",
+    "Who does it:": "مين بيعملها:",
+    "your computer asks, and a DNS server answers. It is usually run by your internet provider, or a public one such as "
+    "8.8.8.8.":
+        "الكمبيوتر بتاعك بيسأل، وسيرفر DNS بيرد. غالبًا بيبقى تبع شركة النت، أو سيرفر عام زي 8.8.8.8.",
+    "your computer and the server. The time is one trip there and back, through your Wi-Fi, your router, your internet "
+    "provider and the distance.":
+        "الكمبيوتر بتاعك والسيرفر. الوقت هو مشوار واحد رايح جاي، بيعدّي على الواي فاي والراوتر وشركة النت، وبيزيد مع بُعد المسافة.",
+    "your computer and the server, with one or two more trips over the same way.":
+        "الكمبيوتر بتاعك والسيرفر، بمشوار أو اتنين زيادة على نفس الطريق.",
+    "the server and its programs. One trip over the network is included.":
+        "السيرفر والبرامج اللي عليه. ومحسوب معاهم مشوار واحد على الشبكة.",
+    "the server sends and your line receives. The slowest part on the way sets the speed: the server, your internet "
+    "provider, or your Wi-Fi.":
+        "السيرفر بيبعت وخط النت بتاعك بيستقبل. أبطأ حتة في الطريق هي اللي بتحدد السرعة: السيرفر، أو شركة النت، أو الواي فاي.",
     "Not recorded": "مش متسجلة",
     "<b>{ms}</b>, and the limit for this step is {limit}.": "<b>{ms}</b>، والحد المسموح للخطوة دي {limit}.",
     "Where the number came from: {start} to {end}": "الرقم ده جه منين: من {start} لحد {end}",
@@ -358,10 +388,11 @@ ARABIC = {
     "the file with --tls-keylog.":
         "الحركة دي HTTPS والتسجيل مافيهوش مفاتيح: سجّل تاني و SSLKEYLOGFILE متظبط على الجهاز، وضيف ملف المفاتيح مع "
         "التسجيل.",
-    "HTTP/3 hides requests and responses inside QUIC: add HTTP/3 qlog or app-side events (OpenTelemetry spans, server "
-    "logs) to get this number.":
-        "بروتوكول HTTP/3 بيخبي الطلبات والردود جوه QUIC: ضيف ملف qlog أو أحداث من البرنامج نفسه (OpenTelemetry أو logs "
-        "السيرفر) عشان تجيب الرقم ده.",
+    "This connection is HTTP/3 and the capture has no session keys: record again with SSLKEYLOGFILE set "
+    "in the browser, and add that file together with the capture. App-side events (OpenTelemetry spans, "
+    "server logs) also give this number.":
+        "الاتصال ده HTTP/3 والتسجيل مفيهوش مفاتيح الجلسة: سجّل تاني و SSLKEYLOGFILE متظبط في المتصفح، وضيف ملف المفاتيح مع "
+        "التسجيل في نفس المرة. أحداث من جوه البرنامج (OpenTelemetry أو سجلات السيرفر) بتدي الرقم ده برضه.",
     "This tool times DNS together with another step and one of its two moments is missing: re-export the tool's full "
     "output for this request, or add a packet capture to time DNS and TCP separately.":
         "الأداة دي بتقيس DNS مع خطوة تانية، وفي لحظة من الاتنين ناقصة: طلّع ناتج الأداة كامل للطلب ده، أو ضيف تسجيل شبكة "
@@ -433,4 +464,97 @@ ARABIC = {
     "record with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog).":
         "نهاية الرد ماظهرتش: كمّل تسجيل لحد ما يخلص، ممكن التسجيل اتقطع في النص (ولو HTTPS، سجّل و SSLKEYLOGFILE متظبط على "
         "الجهاز وضيف ملف المفاتيح).",
+    # is the internet itself weak? (from a recording)
+    "Is the internet itself weak?": "النت نفسه ضعيف؟",
+    "The internet connection itself looks weak in this recording, not one server.":
+        "النت نفسه باين إنه ضعيف في التسجيل ده، مش سيرفر واحد.",
+    "All {n} outside servers were slow to reach: even the fastest round trip took {ms}. If all of them are in far countries, "
+    "that can be normal.":
+        "كل السيرفرات اللي برّه ({n}) كان الوصول ليها بطيء: حتى أسرع مشوار رايح جاي خد {ms}. لو كلهم في بلاد بعيدة، ده ممكن يبقى طبيعي.",
+    "{percent} of the data was lost and had to be sent again, and it happened with many servers.":
+        "{percent} من البيانات ضاعت واتبعتت تاني، وده حصل مع سيرفرات كتير.",
+    "The time to reach the same server kept jumping, which is what a busy line looks like.":
+        "وقت الوصول لنفس السيرفر كان بينط ويزيد وينقص، وده شكل الخط الزحمة.",
+    "A DNS server inside your own network ({address}) answered in {ms}, so the way to it was quick at least once.":
+        "سيرفر DNS جوه شبكتك ({address}) رد في {ms}، يعني الطريق ليه كان سريع مرة على الأقل.",
+    "All traffic shares the first part of the way: Wi-Fi or cable, then the router, then the internet provider. A recording "
+    "cannot tell which of them it was; the check below can, if the problem is still there.":
+        "كل حاجة بتعدّي على أول الطريق ده: الواي فاي أو الكابل، وبعده الراوتر، وبعده شركة النت. التسجيل مايقدرش يحدد مين فيهم. "
+        "الفحص اللي تحت يقدر، لو المشكلة لسه موجودة.",
+    "The internet connection itself looks fine. The trouble is only with: {servers}.":
+        "النت نفسه باين إنه كويس. المشكلة مع دول بس: {servers}.",
+    "Other servers answered quickly over the same line at the same time, so the slow part is that server or the way to it.":
+        "سيرفرات تانية ردت بسرعة على نفس الخط في نفس التسجيل، يبقى البطء من السيرفر ده أو الطريق اللي بيوصله.",
+    "The internet connection itself looks fine in this recording.": "النت نفسه باين إنه كويس في التسجيل ده.",
+    "There was too little traffic to also judge lost data.": "البيانات كانت قليلة، فمش هينفع نحكم كمان على البيانات الضايعة.",
+    "This recording cannot tell: every server in it is on this computer or inside its own network.":
+        "التسجيل ده مايقدرش يحدد: كل السيرفرات اللي فيه على الكمبيوتر نفسه أو جوه نفس الشبكة.",
+    "This recording cannot tell: it reaches too few outside servers.":
+        "التسجيل ده مايقدرش يحدد: السيرفرات اللي برّه فيه قليلة.",
+    "Next time, open a few different websites while you record.": "المرة الجاية، افتح كام موقع مختلف وانت بتسجّل.",
+    "fastest round trip to a server": "أسرع مشوار رايح جاي لسيرفر",
+    "of the data was sent again (healthy: under 1%)": "من البيانات اتبعتت تاني (الطبيعي أقل من 1%)",
+    "in the fastest second: your line can do at least this": "في أسرع ثانية: يعني الخط بتاعك يقدر على كده على الأقل",
+    "Every server": "كل السيرفرات",
+    "server": "السيرفر",
+    "fastest round trip": "أسرع مشوار",
+    "typical round trip": "المشوار المعتاد",
+    "data sent again": "بيانات اتبعتت تاني",
+    "Slow to reach means over {ms}. Lost data is counted for TCP; HTTP/3 hides it.":
+        "بطيء يعني أكتر من {ms}. البيانات الضايعة بتتحسب في TCP بس، لأن HTTP/3 بيخبّيها.",
+    "It tells the router from the internet provider.": "بيفرّق بين الراوتر وشركة النت.",
+    # the live check
+    "Check internet": "افحص النت",
+    "Check my internet now": "افحص النت دلوقتي",
+    "Testing the connection": "بنفحص النت",
+    "This takes about 15 seconds.": "هياخد حوالي 15 ثانية.",
+    "Is it the router or the internet provider?": "المشكلة من الراوتر ولا من شركة النت؟",
+    "Press the button while the internet feels slow. {seconds} seconds later you know which part is slow. No commands, no "
+    "administrator rights.":
+        "اضغط الزرار والنت بطيء. بعد {seconds} ثانية هتعرف أنهي جزء هو البطيء. من غير أوامر ومن غير صلاحيات Administrator.",
+    "It sends small ping messages to your router and to {others}. Nothing about you or your files is sent, and nothing is "
+    "sent before you press.":
+        "بيبعت رسايل ping صغيرة للراوتر بتاعك ولـ {others}. مفيش حاجة عنك أو عن ملفاتك بتتبعت، ومفيش حاجة بتتبعت قبل ما تضغط.",
+    "Your internet connection is fine right now.": "النت بتاعك كويس دلوقتي.",
+    "If one website is still slow, the reason is most likely that website. If the slowness comes and goes, run this again "
+    "while it is slow.":
+        "لو في موقع واحد لسه بطيء، يبقى السبب غالبًا الموقع نفسه. ولو البطء بييجي ويروح، شغّل الفحص تاني والنت بطيء.",
+    "The problem is between this computer and the router.": "المشكلة بين الكمبيوتر ده والراوتر.",
+    "That is the Wi-Fi, the cable, or the router itself, not the internet provider. Move closer to the router or use a cable, "
+    "then run this again. If it is still slow with a cable, restart the router.":
+        "يعني الواي فاي أو الكابل أو الراوتر نفسه، مش شركة النت. قرّب من الراوتر أو استخدم كابل، وشغّل الفحص تاني. لو لسه "
+        "بطيء بالكابل، اقفل الراوتر وافتحه.",
+    "Your router is fine. The slow part is beyond it.": "الراوتر بتاعك كويس. البطء بعده.",
+    "That usually means the internet provider's line. Run it again at another time, and stop big downloads first: a full line "
+    "looks the same. If it stays like this, show the provider these numbers.":
+        "ده غالبًا معناه خط شركة النت. شغّل الفحص تاني في وقت مختلف، ووقف أي تحميل كبير الأول، لأن الخط المليان بيبان بنفس "
+        "الشكل. لو فضل كده، ورّي الشركة الأرقام دي.",
+    "Both parts are slow: the way to the router, and the way beyond it.": "الجزئين بطيئين: الطريق للراوتر، والطريق اللي بعده.",
+    "Start with the near part: move closer to the router or use a cable, then run this again to see what is left.":
+        "ابدأ بالجزء القريب: قرّب من الراوتر أو استخدم كابل، وشغّل الفحص تاني عشان تشوف فاضل إيه.",
+    "Your router answers, but nothing beyond it does.": "الراوتر بيرد، بس مفيش حاجة بعده بترد.",
+    "The internet line looks down. If websites still open, a firewall is blocking this test and it cannot tell.":
+        "خط النت باين إنه مقطوع. لو المواقع لسه بتفتح، يبقى في firewall مانع الفحص، ومش هيقدر يحدد.",
+    "Something is slow, but it cannot tell which part.": "في حاجة بطيئة، بس مش قادر أحدد أنهي جزء.",
+    "Your router does not answer tests, so its part cannot be measured alone. Use a cable instead of Wi-Fi and run this again: "
+    "if it becomes fast, it was the Wi-Fi.":
+        "الراوتر بتاعك مش بيرد على الفحص، فمش هينفع نقيس الجزء بتاعه لوحده. استخدم كابل بدل الواي فاي وشغّل الفحص تاني: لو بقى "
+        "سريع، يبقى كان الواي فاي.",
+    "Nothing answered, not even the router.": "مفيش حاجة ردت، ولا حتى الراوتر.",
+    "Check that Wi-Fi or the cable is connected. If websites still open, a firewall is blocking this test and it cannot tell.":
+        "اتأكد إن الواي فاي أو الكابل متوصل. لو المواقع لسه بتفتح، يبقى في firewall مانع الفحص، ومش هيقدر يحدد.",
+    "Your connection right now": "النت بتاعك دلوقتي",
+    "A VPN is on. Everything beyond the router passes through it, so it may be the slow part: turn it off and run this again.":
+        "في VPN شغال. كل حاجة بعد الراوتر بتعدّي عليه، فممكن يكون هو البطيء: اقفله وشغّل الفحص تاني.",
+    "Your router (over Wi-Fi)": "الراوتر بتاعك (بالواي فاي)",
+    "Your router": "الراوتر بتاعك",
+    "no answer": "ماردش",
+    "who was asked": "سألنا مين",
+    "typical answer time": "وقت الرد المعتاد",
+    "slowest tenth": "أبطأ 10%",
+    "Measured at {when}. It describes your connection at that moment, not on the day of a recording. The times to outside "
+    "servers include the way to the router.":
+        "اتقاس الساعة {when}. ده بيوصف النت في اللحظة دي، مش يوم ما التسجيل اتعمل. وأوقات السيرفرات اللي برّه محسوب فيها "
+        "الطريق للراوتر.",
+    "A check is already running. Wait until it finishes.": "في فحص شغال دلوقتي. استنى لما يخلص.",
 }

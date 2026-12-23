@@ -25,6 +25,22 @@ def _cells(t) -> list:
     return cells
 
 
+def _network_lines(a: Analysis) -> list:
+    """The connection check (nir/network.py) in the same words as the viewer."""
+    from . import netui
+    _, _, head, lines = netui.words(a.network)
+    return [head] + lines + [f"{value}: {what}" for value, what in netui.facts(a.network)] + \
+        ["Source: " + ", ".join(a.network.sources)]
+
+
+def _network_json(n) -> dict:
+    return {"verdict": n.verdict, "problems": n.problems, "best_trip_ms": n.best_trip, "segments": n.segments,
+            "resent": n.resent, "peak_mbps": n.peak_mbps, "sources": n.sources,
+            "servers": [{"address": s.address, "name": s.name, "trips": s.trips, "trip_min_ms": s.trip_min,
+                         "trip_median_ms": s.trip_median, "segments": s.segments, "resent": s.resent,
+                         "received_bytes": s.received} for s in n.servers]}
+
+
 def render_text(a: Analysis) -> str:
     out = [f"Scope: {_scope(a)}",
            "Thresholds: " + ", ".join(f"{p}>{a.thresholds[p]:.0f}ms" for p in PHASES), ""]
@@ -80,6 +96,8 @@ def render_text(a: Analysis) -> str:
         out.append(f"    reason: {u.reason}")
         out.append(f"    how to join it next time: {u.hint}")
         out.append(f"    candidates (hint only, not joined): {', '.join(u.candidates) or 'none'}")
+    if a.network:
+        out += ["", "== Is the internet itself weak? =="] + ["  " + x for x in _network_lines(a)]
     out += ["", "== Data quality =="]
     out.append(f"  duplicates ignored: {len(a.duplicates)}")
     for d in a.duplicates:
@@ -157,6 +175,8 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
         notes = sorted({e.correlation for e in t.events if e.correlation})
         for n in notes:
             md.append(f"- {t.request_id}: joined by inference: {n}.")
+    if a.network:
+        md += ["", "## Is the internet itself weak?", ""] + ["- " + x for x in _network_lines(a)]
     md += ["", "## Data quality", "",
            f"- Duplicates ignored: {len(a.duplicates)}"
            + "".join(f" (`{d['source']}` repeats `{d['kept']}`)" for d in a.duplicates),
@@ -216,6 +236,7 @@ def render_json(a: Analysis) -> str:
         "duplicates": a.duplicates,
         "rejects": a.rejects,
         "summary": summarize(a),
+        **({"network": _network_json(a.network)} if a.network else {}),
         "out_of_order": a.out_of_order,
         "clock_offsets": a.clock_offsets,
         **({"caveats": [{"observer": o, "text": t} for o, t in a.caveats]} if a.caveats else {}),

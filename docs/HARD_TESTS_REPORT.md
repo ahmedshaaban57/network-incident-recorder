@@ -46,6 +46,8 @@ same counts as above. For the 427 MB capture: conversion passes (about 220 s, 3.
 (0.02 GiB, was 4.2 GiB), and the summary, which runs for the first time, passes with 3.97 GiB (7.4 GiB before the change). That is
 just under the 4 GiB limit, so a larger capture will need more. The totals are now 2950 pass, 16 fail, 43 not run. The known-answer lab also ran again in its short form (one try per case): 16 passed, 2 failed and 4 were not run. The 2 failures are the ones already explained.
 
+**Second update, 22 December 2026 (PR 26):** run again after the HTTP/2, HTTP/3 and splitting work. All groups gave the same counts as before, and the lab again in its short form (one try per case) had only the same 2 failures. The 427 MB capture: conversion 306 s and 3.76 GiB, import 0.02 GiB, summary 3.97 GiB. One check was corrected: it said a QUIC number is always a guess, but a public capture with its keys inside is now readable. The check now demands that TShark itself shows the decrypted frames and that its times give the same number.
+
 **Fixed in phase 4** (PR in brackets): E1 CLI errors (#13), F1-F5 importer crashes and an OTel hang
 (#13), F6 a JSON file given as a capture made TShark 4.6 slow (#16), H1 hints for composite phases
 (#14), O1 out-of-order captures (#15), B1 memory and quadratic time on big captures (#16), L1 late

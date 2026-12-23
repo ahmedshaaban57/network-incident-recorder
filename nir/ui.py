@@ -5,6 +5,7 @@ the pieces on a page. Colours and behaviour live in nir/static/app.css and app.j
 from __future__ import annotations
 
 import html
+import os
 
 from . import gui
 from .compare import CHANGED_MS, CHANGED_REL, FEW
@@ -37,11 +38,10 @@ def icon(name: str) -> str:
             f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_ICON[name]}</svg>')
 
 
-# Five arcs, one per step of a request, like the ridges of a fingerprint. Not tied to the name.
-LOGO = ('<svg class="logo" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke-width="3.6" stroke-linecap="round">'
-        '<path class="s-transfer" d="M5 31V24a19 19 0 0138 0v5"/><path class="s-app" d="M11.5 37V24a12.5 12.5 0 0125 0v11"/>'
-        '<path class="s-tls" d="M18 41V24a6 6 0 0112 0v15"/><path class="s-dns" d="M24 25v18"/>'
-        '<path class="s-tcp" d="M43 36v1.5"/></svg>')
+# An S drawn as a road, with a place pin where the traffic stalled. static/icon.svg is the same mark
+# without lane marks, for the browser tab. Colours are in app.css.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "logo.svg"), encoding="utf-8") as _fh:
+    LOGO = _fh.read().strip()
 
 
 def esc(x) -> str:
@@ -59,7 +59,7 @@ steps = gui.steps
 STATE = {   # state -> (icon, short words)
     "failed": ("fail", "Failed"), "slow": ("slow", "Slow"), "ok": ("check", "Fine"),
     "unknown": ("unknown", "Unknown"), "ambiguous": ("unknown", "Unclear"),
-    "skipped": ("skip", "Not needed"), "none": ("unknown", "Not recorded"),
+    "skipped": ("skip", "Did not happen"), "none": ("unknown", "Not recorded"),
 }
 
 
@@ -78,6 +78,34 @@ def _src(e) -> str:
 
 def _plain(p: str) -> tuple:
     return gui.plain(p)
+
+
+def step_name(p: str) -> str:
+    """The step's name as HTML: in Arabic the English name leads and the Arabic one stands below it."""
+    english, local = gui.names(p)
+    return f"<bdi>{esc(english)}</bdi>" + (f"<small>{esc(local)}</small>" if local else "")
+
+
+def skipped_because(ph) -> tuple:
+    """(short label, explanation) for a step that did not happen, from what the evidence says."""
+    text = (ph.reason or "").lower()
+    if "reused" in text:
+        return tr("Already open"), tr("An earlier request had already opened this connection, so the computer did not have to "
+                                      "do this step again. Nothing is missing.")
+    if "cleartext" in text or "plain http" in text or "no tls" in text:
+        return tr("Not encrypted"), tr(
+            "This request used http://, not https://, so nothing was encrypted and there is no time to show. The step itself "
+            "matters: on real websites (https) it protects your data, and it can be the slow one.")
+    if "no tcp" in text:
+        return tr("Part of the next step"), tr(
+            "HTTP/3 connects and secures in one go, so the time is counted under \"Securing the connection\".")
+    return tr("Did not happen"), tr("The evidence says this step did not happen for this request, for example because the "
+                                    "computer still remembered the server's address.")
+
+
+def who(p: str) -> str:
+    """One line on who does this step, so the reader knows whom to ask."""
+    return f"<p class='who-does'><b>{tr('Who does it:')}</b> {esc(tr(gui.WHO[p]))}</p>" if p in gui.WHO else ""
 
 
 def hero(a, ans: dict) -> str:
@@ -122,7 +150,7 @@ def _nice_ticks(top_ms: float) -> list:
 
 def legend(a) -> str:
     used = {css(p) for t in a.requests for p, ph in steps(t) if ph.status == "observed"}
-    names = [(p, _plain(p)[0]) for p in PHASES] + [("combo", tr("Two steps measured together"))]
+    names = [(p, gui.names(p)[0]) for p in PHASES] + [("combo", tr("Two steps measured together"))]
     return ("<p class='legend'>" + "".join(f"<span><i class='sw b-{k}'></i>{esc(n)}</span>"
                                             for k, n in names if k in used) + "</p>")
 
@@ -151,7 +179,7 @@ def explorer(a, answer_request: str | None) -> str:
                  f"<div class='chips' role='group' aria-label='{esc(tr('Show requests that were slow in'))}'>"
                  f"<button type='button' class='chip on' data-slow=''>{tr('All')}</button>" + "".join(
                      f"<button type='button' class='chip' data-slow='{esc(p)}'><i class='sw b-{css(p)}'></i>"
-                     f"{esc(tr('Slow: {step}', step=_plain(p)[0].lower()))}</button>" for p in slow_in) + "</div>"
+                     f"{esc(tr('Slow: {step}', step=gui.names(p)[0] if gui.names(p)[1] else gui.names(p)[0].lower()))}</button>" for p in slow_in) + "</div>"
                  f"<label class='sort'>{tr('Order')} <select id='sort'><option value='slow'>{tr('Slowest first')}</option>"
                  f"<option value='time'>{tr('As they happened')}</option></select></label></div>")
     h.append(legend(a))
@@ -192,15 +220,19 @@ def journey(t, i: int, shown: bool) -> str:
     for k, (p, ph) in enumerate(items):
         st = state(ph)
         ic, words = STATE[st]
+        words = skipped_because(ph)[0] if st == "skipped" else tr(words)
         val = esc(gui._ms(ph.duration_ms)) if ph.status == "observed" else "&ndash;"
         h.append(f"<button type='button' role='tab' id='t{i}-{k}' aria-controls='s{i}-{k}' "
                  f"aria-selected='{'true' if k == pick else 'false'}' class='step {st} p-{css(p)}'>"
-                 f"<span class='dot'>{icon(css(p))}</span><b>{esc(_plain(p)[0])}</b><span class='val'>{val}</span>"
-                 f"<span class='state'>{icon(ic)}{tr(words)}</span></button>")
+                 f"<span class='dot'>{icon(css(p))}</span><b>{step_name(p)}</b><span class='val'>{val}</span>"
+                 f"<span class='state'>{icon(ic)}{words}</span></button>")
     h.append("</div>")
     for k, (p, ph) in enumerate(items):
         h.append(f"<div class='why p-{css(p)}' role='tabpanel' id='s{i}-{k}' aria-labelledby='t{i}-{k}' "
-                 f"{'' if k == pick else 'hidden'}><p>{esc(_plain(p)[1])}</p>")
+                 f"{'' if k == pick else 'hidden'}>")
+        if state(ph) == "skipped":
+            h.append(f"<p><b>{esc(skipped_because(ph)[1])}</b></p>")
+        h.append(f"<p>{esc(_plain(p)[1])}</p>" + who(p))
         if ph.status == "observed":
             h.append("<p>" + tr("<b>{ms}</b>, and the limit for this step is {limit}.", ms=esc(gui._ms(ph.duration_ms)),
                                 limit=esc(gui._ms(ph.threshold_ms)))
@@ -210,7 +242,7 @@ def journey(t, i: int, shown: bool) -> str:
                 h.append("<p class='muted'>" + tr("Joined to this request by name and order, not by an ID (marked ~).")
                          + "</p>")
         elif ph.reason:
-            h.append(f"<p>{esc(ph.reason)}.</p>")
+            h.append(f"<p{' class=src' if state(ph) == 'skipped' else ''}>{esc(ph.reason)}.</p>")
         if ph.hint:
             h.append(f"<p class='tip'><b>{tr('To get this number next time:')}</b> {esc(ph.hint)}</p>")
         h.append("</div>")
@@ -252,7 +284,7 @@ def comparison(c) -> str:
     for s in c.steps:
         ic, word = words[s.change]
         h.append(f"<div class='pair {s.change.replace(' ', '-')}'><div class='what'>{icon(css(s.phase))}"
-                 f"<b>{esc(_plain(s.phase)[0])}</b><span class='state'>{icon(ic)}{word}</span></div><div class='two'>")
+                 f"<b>{step_name(s.phase)}</b><span class='state'>{icon(ic)}{word}</span></div><div class='two'>")
         for side, ms, values in (("good", s.good_ms, s.good), ("slow", s.slow_ms, s.slow)):
             day = tr("Good day") if side == "good" else tr("Slow day")
             if ms is None:
