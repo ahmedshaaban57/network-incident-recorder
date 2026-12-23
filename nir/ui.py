@@ -38,7 +38,7 @@ def icon(name: str) -> str:
             f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{_ICON[name]}</svg>')
 
 
-# An S made of network nodes: green, red where the packet stalled, with a place pin on that node. static/icon.svg is the same mark
+# An S made of network nodes: green, orange where the packet slows, one red node where it stalls, then green again. static/icon.svg is the same mark
 # without lane marks, for the browser tab. Colours are in app.css.
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "logo.svg"), encoding="utf-8") as _fh:
     LOGO = _fh.read().strip()
