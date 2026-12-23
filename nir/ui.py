@@ -89,6 +89,8 @@ def step_name(p: str) -> str:
 def skipped_because(ph) -> tuple:
     """(short label, explanation) for a step that did not happen, from what the evidence says."""
     text = (ph.reason or "").lower()
+    if "never opened" in text:
+        return tr("Not reached"), tr("The connection never opened, so this request did not get this far.")
     if "reused" in text:
         return tr("Already open"), tr("An earlier request had already opened this connection, so the computer did not have to "
                                       "do this step again. Nothing is missing.")
@@ -125,7 +127,7 @@ def hero(a, ans: dict) -> str:
 
 def tiles(a) -> str:
     slow = sum(1 for t in a.requests if any(ph.slow for _, ph in steps(t)))
-    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous"))
+    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
     failed = sum(1 for t in a.requests for ph in t.phases.values() if ph.failure)
     cells = [(tr("Requests checked"), len(a.requests), "", "file"),
              (tr("Requests with a slow step"), slow, "slow" if slow else "ok", "slow" if slow else "check"),
@@ -212,7 +214,7 @@ def explorer(a, answer_request: str | None) -> str:
 def journey(t, i: int, shown: bool) -> str:
     """The steps of one request in order; clicking a step explains it and cites its evidence."""
     items = steps(t)
-    pick = next((k for k, (p, _) in enumerate(items) if p == t.delay_phase), None)
+    pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or p == "tcp" and ph.failure), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
     h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>{tr('The journey of')} "
@@ -236,14 +238,16 @@ def journey(t, i: int, shown: bool) -> str:
         if ph.status == "observed":
             h.append("<p>" + tr("<b>{ms}</b>, and the limit for this step is {limit}.", ms=esc(gui._ms(ph.duration_ms)),
                                 limit=esc(gui._ms(ph.threshold_ms)))
-                     + (f" {esc(ph.failure)}." if ph.failure else "") + "</p><p class='src'>"
+                     + (f" <b>{esc(ph.failure[:1].upper() + ph.failure[1:])}.</b>" if ph.failure else "") + "</p><p class='src'>"
                      + tr("Where the number came from: {start} to {end}", start=_src(ph.start), end=_src(ph.end)) + "</p>")
             if ph.inferred:
                 h.append("<p class='muted'>" + tr("Joined to this request by name and order, not by an ID (marked ~).")
                          + "</p>")
+        elif ph.failure:
+            h.append(f"<p><b>{esc(ph.failure)}.</b></p><p class='src'>{_src(ph.start)}</p>")
         elif ph.reason:
             h.append(f"<p{' class=src' if state(ph) == 'skipped' else ''}>{esc(ph.reason)}.</p>")
-        if ph.hint:
+        if ph.hint and not ph.failure:
             h.append(f"<p class='tip'><b>{tr('To get this number next time:')}</b> {esc(ph.hint)}</p>")
         h.append("</div>")
     h.append(f"<details class='finding'><summary>{tr('Where the delay started, in full')}</summary>"

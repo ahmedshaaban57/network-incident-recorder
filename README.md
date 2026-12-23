@@ -31,6 +31,9 @@ check below, and only when you press its button.
 3. Drop your file on the page, type the branch and service, and press
    **Find where the delay started**. (`START_NIR.bat demo` shows an example incident.)
 
+Optional: double-click **`DESKTOP_ICON.bat`** once to get a Stallmark icon on your desktop.
+The version you are running is written at the bottom of every page.
+
 **Linux / macOS**
 
 1. Install Python 3.10+ and TShark (`sudo apt install tshark`, or Wireshark on macOS).
@@ -103,8 +106,8 @@ Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cu
   opens a browser that saves one. Never share that file: with the capture, it opens your traffic.
 - **Browser tricks are invisible.** Chrome opens spare and backup connections; time spent waiting
   for one of them (for example after a lost SYN) is visible neither to Stallmark nor in Chrome's own HAR.
-- **Per request, not per connection.** If a capture is cut before a request was sent, that
-  connection does not appear at all, even if its DNS and TCP steps were complete.
+- **Per request, not per connection.** A connection that was refused or never answered is listed.
+  One that opened but was cut off before a request was sent does not appear at all.
 - **Memory follows the number of requests, not the file size.** A 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB. Big captures are divided by
   connection and read in parts, so no connection is cut or counted twice.
 - **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
@@ -112,7 +115,8 @@ Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cu
 - **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the
   provider's network, and a VPN changes what is measured.
 - **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic with the
-  right answer for the lab capture. The live check and `RECORD_WITH_KEYS.bat` have not run on Windows yet.
+  right answer for the lab capture. The live check, `RECORD_WITH_KEYS.bat`
+  and `DESKTOP_ICON.bat` have not run on Windows yet.
 
 ## Future work (not built yet)
 
@@ -263,6 +267,7 @@ how-to-use/             user guide (Arabic, English)
 how-we-make/            concepts, technologies, REA, the story, the code, questions
 docs/evidence/          REA transcripts and research notes
 START_NIR.bat           one-click start on Windows
+DESKTOP_ICON.bat        puts a Stallmark icon on the Windows desktop
 ```
 
 ## License

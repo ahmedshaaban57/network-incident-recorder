@@ -166,3 +166,31 @@ Recommendation for phase 3: TShark (already there) as the primary check of sourc
 
 Documented behavior used: HttpWatch time chart definitions (https://help.httpwatch.com/time_chart.html), Fiddler Overview timings and
 `SessionMetrics` (URLs in 2.4), Charles latency FAQ (URL in 2.4). The Charles Timing-tab page and the Fiddler timers KB page could not be fetched.
+
+## 7. Second look (2026-12-23)
+
+Stallmark was used as a new user would (empty start, refused site, silent site, phone-size page) and
+compared again with the tools above. Two were read again on the web that day:
+[Wireshark 5.0](https://www.wireshark.org/docs/relnotes/wireshark-5.0.0) and
+[PingPlotter](https://pingplotter.com/). Neither was installed or run.
+
+Found and fixed:
+
+| Fault | Now |
+|---|---|
+| A refused or silent connection was not listed at all (N3) | Listed, with "refused" or "never answered" as the answer |
+| No way to see which version is running | Written at the bottom of every page |
+| A second double-click started a second copy on another port | It opens the page that is already running |
+| Pages were wider than a phone screen | They fit |
+| Wireshark can save compressed captures; ours were refused as unknown | `.gz` and `.zst` are read |
+
+Where others are better:
+
+| Tool | What it does better | For Stallmark |
+|---|---|---|
+| Wireshark 5.0 | Can record which program sent each packet (`--process-info`) | Worth adding: "which program was slow". Needs captures made with that option |
+| PingPlotter | Watches all the time and shows each hop on the way | Our check takes seconds and tells only "router" from "beyond it". Continuous watching is a product decision |
+| Browser developer tools | Nothing to install, and they see inside HTTPS at once | We read their HAR files instead |
+
+Still open: split the server wait into network trip and server time (N1), warn when a capture starts in
+the middle of a connection (N5), group many identical refusals into one line.

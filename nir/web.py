@@ -11,6 +11,8 @@ from __future__ import annotations
 import email.message
 import email.parser
 import email.policy
+import hashlib
+import http.client
 import json
 import os
 import secrets
@@ -19,12 +21,13 @@ import socket
 import sys
 import tempfile
 import threading
+import urllib.request
 import webbrowser
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui
+from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui, version
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
@@ -182,7 +185,7 @@ def _head(*names) -> str:
 
 def _shown(cell: str) -> str:
     """A result cell in the reader's language: words are translated, numbers stay as they are."""
-    return tr(cell) if cell.isalpha() else cell
+    return tr(cell) if cell.isalpha() and cell != "FAIL" else cell
 
 
 def _explained_html(a) -> str:
@@ -199,8 +202,8 @@ def _explained_html(a) -> str:
                 src = (f"{tr('start:')} <code>{esc(ph.start.ref)}</code> {esc(ph.start.detail or '')}<br>"
                        f"{tr('end:')} <code>{esc(ph.end.ref)}</code> {esc(ph.end.detail or '')}")
             else:
-                src = esc(ph.reason or "") + (f"<br><span class='muted'>{tr('How to get this next time:')} {esc(ph.hint)}</span>"
-                                              if ph.hint else "")
+                src = esc(ph.failure or ph.reason or "") + (f"<br><span class='muted'>{tr('How to get this next time:')} {esc(ph.hint)}</span>"
+                                              if ph.hint and not ph.failure else "")
             cls = "slowv" if ph.slow or ph.failure else ("unknownv" if ph.status in ("unknown", "ambiguous") else "")
             h.append(f"<tr><td>{esc(name)}<br><span class='muted'>{esc(tr(PHASE_LABEL[p]))}</span></td>"
                      f"<td class='{cls}'>{res}</td><td>{esc(meaning)}</td><td>{src}</td></tr>")
@@ -431,7 +434,7 @@ def _wrap(body: str) -> str:
             f"</button></nav></div></header><div class='stripe' aria-hidden='true'>{stripe}</div><main>{body}</main>"
             "<footer>" + tr("{name} runs only on this computer. Nothing you add is sent to the internet. Only the button \"Check my "
                             "internet now\" contacts other addresses, when you press it.", name=name)
-            + f"</footer><div id='busy' role='status' hidden><div><div class='arc'>{stripe}</div>"
+            + f"<br>{tr('Version')} <bdi>{esc(version.LABEL)}</bdi></footer><div id='busy' role='status' hidden><div><div class='arc'>{stripe}</div>"
             f"<h2>{tr('Measuring every step')}</h2><p>{tr('Large captures can take a few minutes. Keep this page open.')}"
             "</p></div></div></body></html>")
 
@@ -558,7 +561,8 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
                         return self._send(200, "application/json", report.render_json(a))
                     return self._send(200, "text/markdown; charset=utf-8", report.render_markdown(a))
                 if u.path == "/healthz":
-                    return self._send(200, "application/json", json.dumps({"ok": True, "app": "nir"}))
+                    return self._send(200, "application/json", json.dumps(
+                        {"ok": True, "app": "nir", "version": version.LABEL, "database": _database_id(db)}))
                 return self._send(404, "text/plain", "not found\n")
             except ValueError as exc:
                 return self._send(400, "text/plain", f"bad request: {exc}\n")
@@ -659,6 +663,30 @@ class ViewerServer(ThreadingHTTPServer):
         super().server_bind()
 
 
+def _database_id(db: str) -> str:
+    """Tells two databases apart without showing anyone on this computer where the file is."""
+    return hashlib.sha256(os.path.normcase(os.path.abspath(db)).encode("utf-8", "surrogatepass")).hexdigest()[:16]
+
+
+def already_open(db: str, port: int = 8765, tries: int = 20) -> tuple:
+    """(address, version) of a viewer of the same database that is already running here, or ("", "")."""
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # never through a proxy
+    for p in range(port, port + max(1, tries)):
+        try:
+            with socket.create_connection(("127.0.0.1", p), timeout=0.5):
+                pass
+        except OSError:   # a free port: a viewer would have taken it, so there is nothing further up
+            break
+        try:
+            with opener.open(f"http://127.0.0.1:{p}/healthz", timeout=1) as answer:
+                about = json.loads(answer.read(4096))
+        except (OSError, ValueError, http.client.HTTPException):
+            continue
+        if isinstance(about, dict) and about.get("app") == "nir" and about.get("database") == _database_id(db):
+            return f"http://127.0.0.1:{p}/", str(about.get("version"))
+    return "", ""
+
+
 def bind(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200,
          tries: int = 20) -> ViewerServer:
     """Bind the viewer on `port`, or on the next free port up to `tries` ports above it."""
@@ -676,6 +704,15 @@ def bind(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int 
 
 def serve(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200,
           open_browser: bool = False, tries: int = 20) -> None:
+    if open_browser and port:   # a second double-click on the icon shows the page that is already open
+        url, running = already_open(db, port, tries)
+        if url and running == version.LABEL:
+            print(f"{brand.NAME} is already open on {url}", flush=True)
+            webbrowser.open(url)
+            return
+        if url:
+            print(f"An older {brand.NAME} (version {running}) is still running on {url}\n"
+                  "Close its window: this new one opens on another address.", file=sys.stderr, flush=True)
     srv = bind(db, host, port, max_upload_mb, tries)
     real = srv.server_address[1]
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{real}/"

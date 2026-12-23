@@ -66,6 +66,20 @@ class AddCommand(unittest.TestCase):
             rc = cli.main(["--db", self.db, *argv])
         return rc, buf.getvalue()
 
+    def test_compressed_capture_is_recognised(self):
+        import gzip
+        def kind(name, data):
+            path = os.path.join(self.tmp.name, name)
+            with open(path, "wb") as fh:
+                fh.write(data)
+            return ingest.detect(path)
+        with open(os.path.join(FIX, "..", "lab-capture", "capture.pcap"), "rb") as fh:
+            raw = fh.read()
+        self.assertEqual(kind("a.pcapng.gz", gzip.compress(raw)), "pcap")
+        self.assertEqual(kind("b.pcap.zst", ingest.ZSTD_MAGIC + b"rest"), "pcap")
+        self.assertIsNone(kind("notes.gz", gzip.compress(b"hello")))
+        self.assertIsNone(kind("broken.pcap.gz", b"\x1f\x8b" + b"\xff" * 30))
+
     def test_fixture_folder_gives_same_finding_as_import(self):
         rc, out = self.run_cli("add", FIX, "--branch", "branch-north", "--service", "payments-api")
         self.assertEqual(rc, 0, out)

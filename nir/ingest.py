@@ -23,6 +23,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import zlib
 import secrets
 import shutil
 import zipfile
@@ -31,6 +32,7 @@ from datetime import datetime, timezone
 
 from . import importer
 
+ZSTD_MAGIC = b"\x28\xb5\x2f\xfd"
 PCAP_MAGIC = (b"\xd4\xc3\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d",
               b"\x0a\x0d\x0d\x0a")
 KEYLOG = re.compile(rb"^(CLIENT_RANDOM|CLIENT_HANDSHAKE_TRAFFIC_SECRET|SERVER_HANDSHAKE_TRAFFIC_SECRET|"
@@ -80,6 +82,14 @@ def detect(path: str) -> str | None:
         return "pcap"
     if head[:2] == b"PK":
         return "zip"
+    if head[:2] == b"\x1f\x8b":   # Wireshark can save compressed captures; TShark opens them itself
+        try:
+            inner = zlib.decompressobj(31).decompress(head, 4)
+        except zlib.error:
+            inner = b""
+        return "pcap" if inner in PCAP_MAGIC else None
+    if head[:4] == ZSTD_MAGIC:       # Python before 3.14 cannot look inside, so the name decides
+        return "pcap" if "cap" in os.path.basename(path).lower() else None
     if KEYLOG.search(head):
         return "keylog"
     from .adapters import sysmon

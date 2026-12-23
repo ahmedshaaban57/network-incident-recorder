@@ -31,6 +31,17 @@ CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
 
 
+def connection_refused() -> str:
+    """`failure` of a tcp end edge: the server answered the SYN with RST (schema 1.6)."""
+    return "connection refused"
+
+
+def no_reply(tries: int, ms: float) -> str:
+    """`failure` of a tcp start edge: nothing answered (schema 1.6). `ms` is first try to last try, so
+    the program waited at least that long."""
+    return f"no reply to {tries} attempts in {ms:.0f} ms"
+
+
 def lookup_failed(rcode: str, ms: float | None = None) -> str:
     """One wording for a DNS answer that is not NOERROR, shared by the converters and the reports."""
     return f"lookup failed: {rcode}" + ("" if ms is None else f" after {ms:.1f} ms" if ms < 10 else f" after {ms:.0f} ms")

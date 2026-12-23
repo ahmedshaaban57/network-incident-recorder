@@ -1,4 +1,4 @@
-# Event schema v1.5
+# Event schema v1.6
 
 Input files are **JSON Lines** (`.jsonl`): one JSON object per line. Blank lines and lines
 starting with `#` are ignored. Every other line is either imported or recorded as a reject
@@ -22,7 +22,7 @@ with its reason; nothing is dropped silently.
 | `correlation` | no | string | set when the `request_id` was attached by inference rather than an identifier; explains how. Shown as `~`. |
 | `caveat` | no | string | (since 1.2) a limit of the evidence the source knows about, e.g. a capture that ends mid-packet. Listed under data quality in every report. It does not change a measurement: edges missing because of it simply leave the phase `unknown`. Kept in the raw line only (no database column); absent => the event hashes exactly as in 1.1. |
 | `gap` | no | string | (since 1.3) set on the `start`/`end` events of a phase when the source knows its capture missed data inside that phase (the pcap converter sets it from TShark's `lost_segment` / `ack_lost_segment` flags). The text names the evidence, e.g. `segment(s) missing before frame 5 (TShark lost_segment)`. Stored in the raw line only; absent => no change in any measurement. |
-| `failure` | no | string | (since 1.4) set on the `end` edge of a phase when the source reports that the step ended in an error. Today: a DNS answer whose response code is not NOERROR, with the code's name (`SERVFAIL`, `NXDOMAIN`, `REFUSED`, ...; pcap and Zeek converters, same wording). The measured duration is kept, because it is a real elapsed time, but the phase is shown as `<n> ms FAIL`, the finding starts with `DNS resolution: lookup failed: SERVFAIL after <n> ms`, and the summary counts it under `failed`. Stored in the raw line only. |
+| `failure` | no | string | (since 1.4) set on the `end` edge of a phase when the source reports that the step ended in an error. Today: a DNS answer whose response code is not NOERROR, with the code's name (`SERVFAIL`, `NXDOMAIN`, `REFUSED`, ...; pcap and Zeek converters, same wording). The measured duration is kept, because it is a real elapsed time, but the phase is shown as `<n> ms FAIL`, the finding starts with `DNS resolution: lookup failed: SERVFAIL after <n> ms`, and the summary counts it under `failed`. Stored in the raw line only. Since 1.6 also on a `tcp` edge of a pcap connection that never opened: on the `end` edge when the server refused it (`connection refused`), on the `start` edge when nothing came back (`no reply to <n> attempts in <x> ms`, only after at least one resent SYN). The later phases of that connection are then `skipped`. |
 
 Unknown fields are rejected so that typos (`requestid`) are caught instead of ignored.
 

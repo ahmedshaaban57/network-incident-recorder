@@ -42,6 +42,8 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Big captures are divided by connection, not by size or time | Every connection stays whole in one part. Known limit: a QUIC connection that moves to another address may be divided. |
 | Uploads in the viewer up to 2 GB, streamed to disk | Before, the whole file was held in memory. |
 | The live check contacts the router and three public servers | Only on a click; the page names the addresses. No data from the user's files is sent. |
+| START_NIR.bat syncs first, but only in a copy that already uses the sync | Ahmed wants the laptop and GitHub at the same version. A copy downloaded by someone else is never changed. |
+| The desktop icon is made by a script, not shipped | A Windows shortcut holds the full path of the folder, which differs on every computer. |
 | Windows ping through `iphlpapi.dll`, not `ping.exe` | `ping` and `ipconfig` print in the system's language. |
 | Firefox and geckodriver downloaded for the lab (about 110 MB) | To test with the real Firefox. Lab only, not needed to use Stallmark. |
 

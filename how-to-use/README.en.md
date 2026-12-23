@@ -51,6 +51,12 @@ If the recording lacks one of the two moments, the step is **unknown**. Stallmar
 4. Your browser opens on `http://127.0.0.1:8765/` with the Stallmark name at the top.
 5. Keep the black window open while you work. Close it when you finish.
 
+**An icon on your desktop:** double-click **`DESKTOP_ICON.bat`** once. An icon called **Stallmark** appears on the desktop; start the program from it from then on. If you move the folder, run the file again.
+
+**The newest version:** if your folder syncs with GitHub (you ran `SYNC_NOW.bat` before), the program takes the newest version by itself each time it starts. Without internet it starts with the version you have.
+
+**To check your version:** look at the last line of any page. It shows the version and a code such as `2bc0da6`: the first 7 characters of your latest commit. Open the repository on GitHub; if the same code is shown above the file list, the two are the same.
+
 `127.0.0.1` means "this computer". Your files never leave it. The program contacts the internet in one case only: when you press [Check my internet now](#is-it-my-router-or-my-internet-provider).
 
 **Linux or macOS**, from the project folder:
@@ -192,6 +198,8 @@ Both are in the project folder and Git is set to ignore them. To start fresh, cl
 | `tshark not found` | Wireshark is missing | Install Wireshark and start again |
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
+| `refused the connection` | The server is there but said no | Check the address and port, and that the service is running |
+| `never answered` | Nothing came back at all | The server may be off, or a firewall blocks it. Press **Check my internet now** |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
 | A big file takes minutes | It is read in parts, one after another | Wait. The page accepts files up to 2 GB; for a bigger one use `.\NIR.bat add` |
 | Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB. | Record for a shorter time |

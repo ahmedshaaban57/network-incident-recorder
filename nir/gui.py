@@ -118,12 +118,16 @@ def _step_name(p: str) -> str:
 def simple_answer(a) -> dict:
     """{"headline": one sentence, "lines": supporting sentences, "phase", "host", "ms", "request"}."""
     cands = _candidates(a)
-    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous"))
-    failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure]
+    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
+    failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure and p != "tcp"]
+    unopened = [t for t in a.requests if t.phases["tcp"].failure]
     lines = []
     if not a.requests:
         return {"headline": tr("No requests found for this branch and service yet. Add a file above."),
                 "lines": [], "phase": None, "host": None, "ms": None, "request": None}
+    if unopened and not any(c[1] for c in cands):   # nothing was slow, so the closed door is the answer
+        t = max(unopened, key=lambda t: (t.phases["tcp"].status != "observed", t.phases["tcp"].duration_ms or 0))
+        return _unopened_answer(t, len(unopened), len(a.requests))
     if not cands:
         n = len(a.requests)
         head = tr("{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More "
@@ -147,6 +151,9 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
+    if unopened:
+        lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
+                        host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
     if failed:
         t2, p2 = failed[0]
         lines.append(tr("Error: {step} of request {request} {failure}.", step=tr(PHASE_LABEL[p2]), request=t2.request_id,
@@ -156,6 +163,24 @@ def simple_answer(a) -> dict:
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
+
+
+def _unopened_answer(t, n: int, total: int) -> dict:
+    """The answer when a connection never opened: what happened, what it proves, and what to check."""
+    ph, host = t.phases["tcp"], _host(t, "tcp")
+    if ph.status == "observed":
+        head = tr("{host} refused the connection.", host=host)
+        lines = [tr("In plain words: the computer at that address is on and it answered, but it said no. Usually the service "
+                    "is not running, the port number is wrong, or a firewall rejects you."),
+                 tr("Check first: is the service running on the server, and is the port right?")]
+    else:
+        head = tr("{host} never answered.", host=host)
+        lines = [tr("In plain words: {failure}. Usually the server is off, the address is wrong, or a firewall drops the "
+                    "packets without a word.", failure=ph.failure),
+                 tr("Check first: do other sites open? If they do, the problem is on the way to this server or at the server.")]
+    if total > 1:
+        lines.append(tr("This happened to {n} of the {total} connections here. No other step was slow.", n=n, total=total))
+    return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id}
 
 
 def slowest_connections(a, n: int = 5) -> list[dict]:
