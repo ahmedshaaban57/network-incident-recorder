@@ -7,6 +7,9 @@ What is measured, per HTTP request found in the capture (HTTP/2 and HTTP/3: see 
             Retransmitted queries are emitted as duplicates of the start edge: finding T1.
   tcp       client SYN -> server SYN-ACK; "skipped" when the request reused a connection (C1).
             A retransmitted SYN does not restart the clock; the detail names the frames.
+            A connection that never opened is listed too (schema 1.6): refused (the server
+            answered every SYN with RST) or no reply (the SYN was sent again and nothing came
+            back). One unanswered SYN alone proves nothing, so it is left out.
   tls       ClientHello -> the frame that completes the handshake for the client: the later of
             the client's and the server's ChangeCipherSpec/Finished flights (TLS 1.3: the client's
             Finished; full TLS 1.2: the server's Finished). "skipped" for cleartext streams and
@@ -61,7 +64,7 @@ from array import array
 
 from ..hints import HTTPS_NO_KEYS, QUIC_MARK
 from ..importer import file_sha256
-from ..schema import lookup_failed
+from ..schema import connection_refused, lookup_failed, no_reply
 from .common import iso_from_epoch
 from .pcap_network import NETWORK_FIELDS, network_record
 from . import pcap_split
@@ -82,7 +85,7 @@ FIELDS = [
     "tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
-    "dns.flags.rcode",
+    "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset",
 ] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS
 # RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
 RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
@@ -802,6 +805,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     "ats": a["frame.time_epoch"] if a else None,
                     "dnstime": a.get("dns.time") if a else None,
                     "rcode": _rcode(a),
+                    "addresses": _vals(a, "dns.a") + _vals(a, "dns.aaaa") if a else [],
                     "retrans": retrans_of.get(qn, [])})
     txs.sort(key=lambda t: t["qframe"])
 
@@ -813,7 +817,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             continue
         st = streams.setdefault(s, {"syn": None, "synack": None, "client_port": None,
                                     "server_port": None, "requests": [], "responses": {},
-                                    "server_data": [], "tls": False, "tls_ch": None,
+                                    "server_data": [], "server_rst": [], "server_ip": None, "tls": False, "tls_ch": None,
                                     "tls_sh": None, "tls13": False, "tls_recs": [], "sni": None,
                                     "retr": [], "syn_retr": [], "synack_retr": [], "gaps": [], "last": 0, "h2": [], "exchanges": []})
         n = int(r["frame.number"])
@@ -829,8 +833,12 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         if syn and not ack and st["syn"] is None:
             st["syn"] = n
             st["client_port"], st["server_port"] = r.get("tcp.srcport"), r.get("tcp.dstport")
+            st["server_ip"] = (_vals(r, "ip.dst") + _vals(r, "ipv6.dst") + [None])[0]
         elif syn and ack and st["synack"] is None:
             st["synack"] = n
+        if _true(r.get("tcp.flags.reset")) and st["synack"] is None and st["syn"] is not None \
+                and r.get("tcp.srcport") == st["server_port"]:
+            st["server_rst"].append(n)
         hs = _vals(r, "tls.handshake.type")
         cts = _vals(r, "tls.record.content_type") + _vals(r, "tls.record.opaque_type")
         if hs or cts:
@@ -860,6 +868,43 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             # pass for the first response byte (finding L1).
             if not st["tls"] or "23" in _vals(r, "tls.record.content_type"):
                 st["server_data"].append(n)
+
+    # Address -> [(answer frame, name)], to name a connection that never got as far as saying a name.
+    names_of: dict[str, list] = {}
+    for q in txs:
+        if q["aframe"]:
+            for address in q["addresses"]:
+                names_of.setdefault(address, []).append((q["aframe"], q["name"]))
+
+    def never_opened(sid, st, conn):
+        """Events of a connection that did not open; returns its host, or None when nothing is proven."""
+        syn, tries = st["syn"], 1 + len(st["syn_retr"])
+        if syn is None or st["synack"] is not None or st["server_data"] or not (st["server_rst"] or st["syn_retr"]):
+            return None
+        address = st["server_ip"] or "unknown address"
+        name = next((n for f, n in reversed(names_of.get(address, [])) if f < syn), None)
+        host = name or address
+        note = (f"the connection on TCP stream {sid} never opened, so it carried no request; it is named by its position"
+                + (f"; {name} is the name the last DNS answer before it gave for {address}" if name else ""))
+        common = dict(request_id=f"{conn}#1", conn_id=conn, host=host, correlation=note)
+        t0 = by_frame[syn]["frame.time_epoch"]
+        text = f"frame {syn} SYN to {address} port {st['server_port']}"
+        if st["server_rst"]:
+            last = st["server_rst"][-1]
+            ts = by_frame[last]["frame.time_epoch"]
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text, **common))
+            events.append(ev(ts, "tcp", "end", f"tcp{sid}:refused", f"frame {last} RST: the server refused the connection"
+                             + (f" ({len(st['server_rst'])} times)" if len(st["server_rst"]) > 1 else ""),
+                             failure=connection_refused(), **common))
+        else:
+            last = st["syn_retr"][-1]
+            ms = (float(by_frame[last]["frame.time_epoch"]) - float(t0)) * 1000
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text + f"; sent again in frames "
+                             + ", ".join(map(str, st["syn_retr"])) + "; no answer in the capture",
+                             failure=no_reply(tries, ms), **common))
+        for phase in ("tls", "app", "transfer"):
+            events.append(ev(t0, phase, "skipped", f"tcp{sid}:{phase}-unopened", "the connection never opened", **common))
+        return host
 
     used_tx = set()
     dns_jobs: list = []
@@ -914,9 +959,11 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end", f"tcp{sid}:synack",
                                  f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **gap, **common))
 
-        if not st["exchanges"]:
-            if st["tls_ch"] is None:
+        if not st["exchanges"] and st["tls_ch"] is None:
+            host = never_opened(sid, st, conn)
+            if host is None:
                 continue
+        elif not st["exchanges"]:
             host = st["sni"]
             if st["h2"]:
                 note = (f"HTTPS on TCP stream {sid} was decrypted and carried no request: a spare HTTP/2 "
@@ -968,7 +1015,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     resent=lambda lo, hi: _retrans_note(st, lo, hi),
                     late=lambda end: _late_retrans_note(st, end, limit), others=others))
         block_end[conn] = len(events)
-        if host and st["syn"] is not None:
+        if host and host != st["server_ip"] and st["syn"] is not None:
             syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
             # Order connections by their first request: a browser may open a spare connection
             # first that only carries a later request (Chrome; hard-test bug L2). The lookup
@@ -977,7 +1024,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             # first handshake is slow) comes after every connection that did, so it cannot take
             # the lookup; when no connection shows traffic, SYN order decides as before.
             order_ts = float(by_frame[st["exchanges"][0]["n"]]["frame.time_epoch"]) if st["exchanges"] else syn_ts
-            dns_jobs.append((0 if _carried_request(st) else 1, order_ts, syn_ts, st["syn"], host, conn,
+            dns_jobs.append((0 if _carried_request(st) else 1 if st["synack"] else 2, order_ts, syn_ts, st["syn"], host, conn,
                              f"SYN frame {st['syn']}"))
 
     # ---- QUIC connections (HTTP/3) ---------------------------------------------------

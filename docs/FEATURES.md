@@ -59,6 +59,9 @@ on its own terms.
 | Firefox HAR read by Firefox's own rules | Own lab findings **F1-F3** (not REA) | `evidence/lab-browser-h2-h3/` | `test_streams.py` |
 | Big captures divided by connection | Own design | - | `test_split.py` |
 | Is the connection weak? Per-server round trip and loss from a capture (schema 1.5) | Own design | `evidence/lab-network/` | `test_network.py` |
+| Connections that never opened: refused, or no reply (schema 1.6) | Competitor study N3 | - | `test_unopened.py` |
+| Version in the page footer; a second start opens the page that is already running | Own design | - | `test_version.py`, `test_dashboard_port.py` |
+| Compressed captures (`.pcapng.gz`, `.pcapng.zst`) | TShark opens them; only the recognition is ours | - | `test_ingest.py` |
 | Live check: router or beyond it | Own design | - | `test_livecheck.py` |
 | Windows installer (INSTALL.bat), NIR.bat, CI on Windows + Ubuntu | Own tooling; run on a real Windows runner | `.github/workflows/tests.yml` | CI job `windows` |
 | Sysmon importer: Event 3 => `tcp` end edge, Event 22 => `dns` end edge (single edges, so durations stay unknown); DNS joined to the same process's next connection by name or answer IP, marked inferred; XML / JSON / EVTX (via Windows wevtutil) | Own design, on Microsoft Q&A 753777 (established connections only) and 265713 (UtcTime caveat). Not REA-checked, not checked against a pcap yet | `fixtures/sysmon/attack_data/` (3 files from splunk/attack_data) | `test_sysmon.py` (14 tests; the EVTX test runs only on Windows) |

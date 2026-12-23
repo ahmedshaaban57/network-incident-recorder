@@ -27,7 +27,7 @@ class PortInUseTest(unittest.TestCase):
                 self.assertNotEqual(srv.server_address[1], busy)
                 threading.Thread(target=srv.serve_forever, daemon=True).start()
                 with urllib.request.urlopen(f"http://127.0.0.1:{srv.server_address[1]}/healthz") as r:
-                    self.assertEqual(json.load(r), {"ok": True, "app": "nir"})
+                    self.assertEqual(json.load(r)["app"], "nir")
             finally:
                 srv.shutdown()
                 srv.server_close()

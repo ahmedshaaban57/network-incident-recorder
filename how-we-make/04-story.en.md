@@ -151,6 +151,20 @@ Ahmed ran version 12 on his Windows laptop: the sync fix worked, and the page op
 7. **A new logo.** The old one was a fingerprint, left from another name. Ahmed chose an S drawn as a road, with a pin at the place where the request stalled.
 8. **299 tests**, all in the cloud on Linux. The Windows part of the live check and `RECORD_WITH_KEYS.bat` have not run on Windows yet.
 
+## Stage 14: an icon, one version, and a critical look (23 December)
+
+1. **A desktop icon.** `DESKTOP_ICON.bat` makes a **shortcut**, a small file that points at `START_NIR.bat`. We cannot ship it ready-made on GitHub, because it holds the exact place of the folder, which differs on every computer. We ask Windows where the desktop is, because OneDrive sometimes moves it.
+2. **The same version on the laptop and GitHub.** The program now syncs by itself before it opens, and the version is written at the bottom of every page. For someone who downloaded it without the sync, nothing changes.
+3. **We used it as if for the first time,** and compared it with the competitors again. We found faults and fixed them:
+   - A site that refused the connection, or never answered, did not appear on the page at all. Now it is the answer.
+   - Starting the program twice opened two copies. Now it opens the page that is already running.
+   - The page was wider than a phone screen.
+   - Compressed Wireshark recordings (`.gz` and `.zst`) were refused.
+4. **The logo.** Ahmed rejected the first two colour sets, so it was redrawn in 3 different directions for him to choose from.
+5. **312 tests**, all in the cloud on Linux. The icon has not been tried on Windows yet.
+
+**"Refused" and "never answered" are different:** when your computer knocks on the server's door (SYN), three things can happen. It opens: the connection works. It says "no" at once (a message called **RST**): the server is there, but no program is waiting at that door, or something is rejecting you. Silence: the machine is off, the address is wrong, or a firewall throws the messages away without replying.
+
 ---
 
 [Previous](03-rea.en.md) · [Index](README.md) · [Next](05-how-the-code-works.en.md) · [العربي](04-story.ar.md)

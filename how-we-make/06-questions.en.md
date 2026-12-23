@@ -77,7 +77,7 @@ MIT. Anyone may use and change the code, even commercially, if they keep the cop
 Three ways: a lab where we delay a step ourselves, so we know the answer; comparison with other tools such as TShark and Zeek; and deleting part of the evidence to check that it says `unknown`.
 
 **Did every test pass?**
-The 299 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2950 passed, 16 failed and 43 were not run. None of the 16 gave a wrong number.
+The 312 normal tests are OK; one of them is skipped and one is a known, expected failure. Of the 3009 hard cases, 2950 passed, 16 failed and 43 were not run. None of the 16 gave a wrong number.
 
 **What is fuzzing?**
 Giving the program random broken files to see whether it crashes. We used 2,200.

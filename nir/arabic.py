@@ -18,6 +18,7 @@ ARABIC = {
     "Measuring every step": "بنقيس كل خطوة",
     "Large captures can take a few minutes. Keep this page open.": "الملفات الكبيرة ممكن تاخد كام دقيقة. سيب الصفحة مفتوحة.",
     "Back": "ارجع",
+    "Version": "نسخة",
     ", ": "، ",
     "none": "مفيش",
     # first visit and the upload form
@@ -365,6 +366,28 @@ ARABIC = {
     "sources disagree: {values}": "المصادر مختلفة: {values}",
     "{source} says {status}": "{source} بيقول {status}",
     "source marked phase as skipped": "المصدر كاتب إن الخطوة ماحصلتش",
+    "the server refused the connection after {ms}": "السيرفر رفض الاتصال بعد {ms}",
+    "no reply: the computer tried {n} times over {ms} and nothing answered":
+        "مفيش رد: الكمبيوتر حاول {n} مرات خلال {ms} ومحدش رد",
+    "{host} refused the connection.": "{host} رفض الاتصال.",
+    "{host} never answered.": "{host} ماردش خالص.",
+    "In plain words: the computer at that address is on and it answered, but it said no. Usually the service is not running, "
+    "the port number is wrong, or a firewall rejects you.":
+        "يعني الجهاز اللي على العنوان ده شغال ورد عليك، بس قال لأ. غالباً الخدمة نفسها واقفة، أو رقم الـ port غلط، أو firewall "
+        "بيرفضك.",
+    "Check first: is the service running on the server, and is the port right?":
+        "اتأكد الأول: الخدمة شغالة على السيرفر؟ ورقم الـ port صح؟",
+    "In plain words: {failure}. Usually the server is off, the address is wrong, or a firewall drops the packets without a "
+    "word.":
+        "يعني {failure}. غالباً السيرفر مقفول، أو العنوان غلط، أو firewall بيرمي الـ packets من غير ما يقول.",
+    "Check first: do other sites open? If they do, the problem is on the way to this server or at the server.":
+        "اتأكد الأول: المواقع التانية بتفتح؟ لو بتفتح، يبقى المشكلة في الطريق للسيرفر ده أو عند السيرفر نفسه.",
+    "This happened to {n} of the {total} connections here. No other step was slow.":
+        "ده حصل في {n} من {total} اتصالات هنا. ومفيش خطوة تانية كانت بطيئة.",
+    "Connections that never opened: {n}. For example {host}: {failure}.":
+        "اتصالات مافتحتش خالص: {n}. مثلاً {host}: {failure}.",
+    "Not reached": "ماوصلناش لها",
+    "The connection never opened, so this request did not get this far.": "الاتصال مافتحش أصلاً، فالطلب ماوصلش للخطوة دي.",
     "lookup failed: {rcode}": "البحث عن العنوان فشل: {rcode}",
     "lookup failed: {rcode} after {ms}": "البحث عن العنوان فشل: {rcode} بعد {ms}",
     # reasons (nir/hints.py)

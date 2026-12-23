@@ -85,7 +85,7 @@ def compare(conn: sqlite3.Connection, good: tuple, slow: tuple) -> Comparison:
         counts[side] = len(requests)
         for t in requests:
             for p, ph in steps(t):
-                if ph.status == "observed":
+                if ph.status == "observed" and not (p == "tcp" and ph.failure):   # a refusal is not a fast connection
                     getattr(found.setdefault(p, Step(p)), side).append(ph.duration_ms)
     order = {p: i for i, p in enumerate(PHASES)}
     rows = sorted(found.values(), key=lambda s: (order[COMPOSITES[s.phase][0] if s.phase in COMPOSITES else s.phase],

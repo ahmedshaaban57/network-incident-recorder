@@ -68,7 +68,7 @@ def render_text(a: Analysis) -> str:
             ph = t.phases[p]
             if p in covered and ph.status == "unknown":
                 continue
-            if ph.status in ("unknown", "ambiguous", "not performed"):
+            if ph.status in ("unknown", "ambiguous", "not performed") and not ph.failure:
                 out.append(f"  {p}: {ph.status} - {ph.reason}")
                 if ph.hint:
                     out.append(f"    how to get this next time: {ph.hint}")
@@ -164,14 +164,14 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                   f"{', '.join(u.candidates) or 'none'}. *How to join it next time:* {u.hint}")
     for t in a.requests:
         for ph in list(t.phases.values()) + list(t.composites.values()):
-            if ph.status in ("unknown", "ambiguous"):
+            if ph.status in ("unknown", "ambiguous") and not ph.failure:
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]} is **{ph.status}**: {ph.reason}."
                           + (f" *How to get this next time:* {ph.hint}" if ph.hint else ""))
             if ph.disagreement:
                 md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: {ph.disagreement}.")
             if ph.failure:
-                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: **{ph.failure}** (the time is a real measurement; "
-                          "the step did not succeed).")
+                md.append(f"- {t.request_id} {PHASE_LABEL[ph.phase]}: **{ph.failure}** (" + (
+                    "the time is a real measurement; " if ph.status == "observed" else "") + "the step did not succeed).")
         notes = sorted({e.correlation for e in t.events if e.correlation})
         for n in notes:
             md.append(f"- {t.request_id}: joined by inference: {n}.")

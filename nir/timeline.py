@@ -12,6 +12,7 @@ Time proximity is never used to join; it is only offered as a hint.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import sys
 from dataclasses import dataclass, field
@@ -92,7 +93,7 @@ class PhaseResult:
             return "skipped"
         if self.status == "not recorded":
             return "-"
-        return self.status
+        return "FAIL" if self.failure and self.status == "unknown" else self.status
 
 
 @dataclass
@@ -183,9 +184,26 @@ def _failure_text(rcode: str, ms: float | None) -> str:
     return tr("lookup failed: {rcode} after {ms}", rcode=rcode, ms=f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms")
 
 
+_NO_REPLY = re.compile(r"no reply to (\d+) attempts in (\d+) ms")
+
+
+def _tcp_failure(res: PhaseResult) -> PhaseResult:
+    """A connection that never opened (schema 1.6): refused on the end edge, or no reply on the start edge."""
+    if res.end is not None and res.end.failure and res.status == "observed":
+        res.failure = tr("the server refused the connection after {ms}",
+                         ms=f"{res.duration_ms:.1f} ms" if res.duration_ms < 10 else f"{res.duration_ms:.0f} ms")
+    elif res.end is None and res.start is not None and res.start.failure:
+        m = _NO_REPLY.fullmatch(res.start.failure)
+        res.failure = tr("no reply: the computer tried {n} times over {ms} and nothing answered", n=m[1],
+                         ms=f"{int(m[2]):,} ms") if m else res.start.failure
+    return res
+
+
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     """Measure one phase from the events of a single observer; note a failure the source reported."""
     res = _measure_edges(phase, events, threshold_ms)
+    if phase == "tcp":
+        return _tcp_failure(res)
     if res.end is not None and res.end.failure and res.status in ("observed", "unknown"):
         res.failure = _failure_text(res.end.failure, res.duration_ms if res.status == "observed" else None)
     return res
@@ -306,7 +324,7 @@ def _finding(tl: RequestTimeline) -> None:
     failed = [p for p in tl.phases.values() if p.failure]
     slow = [p for p in tl.phases.values() if p.slow] + [c for c in usable.values() if c.slow]
     unmeasured = [p for p in tl.phases.values()
-                  if p.status in ("unknown", "ambiguous") and p.phase not in covered]
+                  if p.status in ("unknown", "ambiguous") and p.phase not in covered and not p.failure]
     if slow:
         first = min(slow, key=lambda p: p.start.ts_us)
         tl.delay_phase = first.phase
@@ -332,7 +350,7 @@ def _finding(tl: RequestTimeline) -> None:
     else:
         tl.finding = tr("No phase exceeded its threshold.")
     if failed:   # a failed step is never reported as a healthy one, however short it was
-        tl.finding = " ".join(f"{tr(PHASE_LABEL[p.phase])}: {p.failure} [{p.end.ref}]." for p in failed) + " " + tl.finding
+        tl.finding = " ".join(f"{tr(PHASE_LABEL[p.phase])}: {p.failure} [{(p.end or p.start).ref}]." for p in failed) + " " + tl.finding
 
 
 def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
@@ -395,7 +413,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
                                 + (" (agrees)" if not c.disagreement else " (DISAGREES)"))
                 tl.composites[name] = c
         for ph in list(tl.phases.values()) + list(tl.composites.values()):
-            if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys:
+            if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys and not ph.failure:
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
         _finding(tl)
         requests.append(tl)

@@ -75,14 +75,14 @@ class KnownDelays(unittest.TestCase):
         """The page asks for a 600 ms answer, a body with a 500 ms pause and a fast one, all at once."""
         for name, trip in (("firefox-h2", 0), ("firefox-h3", 50), ("firefox-far", 60), ("chromium-h2", 0), ("chromium-h3", 50)):
             with self.subTest(name):
-                d = [v for v in durations(read(WEB, name)).values() if v.get("app")]
+                d = [v for v in durations(read(WEB, name)).values() if isinstance(v.get("app"), float)]
                 self.near(d[1]["app"], 600 + trip, 20)
                 self.near(d[2]["transfer"], 498)     # part of the first half may wait for the line
                 self.near(d[2]["app"], trip)
 
     def test_browser_har_agrees_with_the_packets(self):
         for name in ("firefox-h2", "firefox-h3", "firefox-far", "chromium-h2", "chromium-h3"):
-            wire = [v for v in durations(read(WEB, name)).values() if v.get("app")]
+            wire = [v for v in durations(read(WEB, name)).values() if isinstance(v.get("app"), float)]
             said = list(durations(har.convert(os.path.join(WEB, name + ".har"), "lab", "web")[0]).values())
             for i, (w, h) in enumerate(zip(wire, said)):
                 for phase in ("dns", "tcp", "tls", "app", "transfer"):
