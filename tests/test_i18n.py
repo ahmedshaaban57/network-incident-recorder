@@ -12,7 +12,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 from helpers import ROOT
-from nir import brand, gui, hints, i18n, importer, netui, store, timeline, ui, web
+from nir import brand, gui, hints, i18n, importer, netui, store, timeline, ui, waiting, web
 from nir.arabic import ARABIC
 
 FIX = os.path.join(ROOT, "fixtures", "incident-2026-12-10")
@@ -38,6 +38,7 @@ def _tables() -> set:
         out |= set(h.values()) if isinstance(h, dict) else {h}
     for name, meaning in gui.PLAIN.values():
         out |= {name, meaning}
+    out |= set(waiting.PARTS.values()) | {t for pair in waiting.REASONS.values() for t in pair}
     out |= set(gui.WHO.values()) | {t for v in netui.VERDICTS.values() for t in v[2:]}
     out |= {text for _, text in gui.MARKS} | {t for row in web.RECORD for t in row}
     return out

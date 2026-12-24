@@ -22,3 +22,9 @@ def write_jsonl(events: list, out, header: list[str] | None = None) -> None:
         out.write("# " + line + "\n")
     for ev in events:
         out.write(json.dumps({k: v for k, v in ev.items() if v is not None}) + "\n")
+
+
+def connect_trip(ms: float, source: str) -> dict:
+    """Schema 1.8 `trip` from a program's own connect time. Systems send a lost SYN again after one
+    second at the earliest, so a longer connect may hide a loss and is not used as a trip."""
+    return {"unknown": "slow_setup"} if ms >= 1000 else {"ms": round(ms, 3), "from": source}

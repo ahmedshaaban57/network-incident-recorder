@@ -108,6 +108,8 @@ A DNS question in a packet has no request number. It is joined by name and order
 
 **f. Is the internet itself weak?** `nir/adapters/pcap_network.py` counts, for each server, the shortest round trip and how much data was sent again. `nir/network.py` decides. Every packet shares the first part of the way, so one server that answers quickly proves that part was fine. We say "weak" only with at least 3 outside servers, when all of them are over 100 ms away, or when at least half of them lose data (2% or more in total), or when their round trips keep jumping.
 
+**g. The network or the server?** `nir/waiting.py` divides the wait for the server. Travel is the first round trip of the same connection (SYN to SYN-ACK), and the rest is the server's work. The server also sends a small "received" packet (an ACK) for the request. Travel cannot have taken longer than that, so if it came late we show a range. If a packet was sent again, we show no numbers. In our lab the server waited 400 ms behind a 120 ms line: we said about 120 and 401 ms. We also tested where it goes wrong: when the answer itself is lost or slowed on its way back, the server gets the blame, and the page says this can happen.
+
 ## The live check: `nir/livecheck.py`
 
 1. Ask the system for the router's address.

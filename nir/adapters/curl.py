@@ -19,7 +19,7 @@ import json
 import os
 from decimal import Decimal
 
-from .common import iso_from_epoch
+from .common import connect_trip, iso_from_epoch
 
 
 def load_meta(path: str) -> dict:
@@ -28,6 +28,27 @@ def load_meta(path: str) -> dict:
         with open(side, encoding="utf-8") as fh:
             return json.load(fh)
     return {}
+
+
+def _trip(w: dict, reused: bool, trips: dict, at: Decimal) -> dict:
+    """The round trip for this transfer's network travel: the time curl needed to connect (schema 1.8)."""
+    num = w.get("conn_id")
+    if reused:
+        known = trips.get(num) if num is not None else None
+        if known is None:
+            return {"unknown": "reused"}
+        trip, since = known
+        return trip if "unknown" in trip else dict(trip, age_s=round(max(0.0, float(at - since)), 3))
+    ms = (Decimal(str(w.get("time_connect") or 0)) - Decimal(str(w.get("time_namelookup") or 0))) * 1000
+    if w.get("proxy_used") or w.get("http_connect"):
+        trip = {"unknown": "proxy"}
+    elif str(w.get("http_version")) == "3" or ms <= 0:
+        trip = {"unknown": "mixed"}   # HTTP/3 connects and encrypts in one go
+    else:
+        trip = connect_trip(float(ms), "time_connect - time_namelookup")
+    if num is not None:
+        trips[num] = (trip, at)
+    return trip
 
 
 def convert(path: str, branch: str, service: str, started_at: str | None = None,
@@ -44,6 +65,7 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
     transfers = [json.loads(l) for l in data.decode().splitlines() if l.strip()]
     events = []
     t0 = Decimal(str(started_at))
+    trips: dict = {}   # curl's conn_id -> trip of that connection
     name = os.path.basename(path)
     for k, w in enumerate(transfers):
         rid = request_ids[k] if k < len(request_ids) else f"{name}#{k + 1}"
@@ -55,9 +77,9 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
                 if "//" in w.get("url_effective", "") else None,
                 "correlation": corr}
 
-        def ev(ts, phase, edge, detail):
+        def ev(ts, phase, edge, detail, **extra):
             e = dict(base, ts=iso_from_epoch(ts), phase=phase, edge=edge, detail=detail + estimated,
-                     event_id=f"curl:{tag}:{k}:{phase}:{edge}")
+                     event_id=f"curl:{tag}:{k}:{phase}:{edge}", **extra)
             events.append(e)
 
         reused = int(w.get("num_connects") or 0) == 0
@@ -77,7 +99,8 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
                 ev(g("time_appconnect"), "tls", "end", f"time_appconnect={w.get('time_appconnect')}")
             else:
                 ev(g("time_connect"), "tls", "skipped", "plain HTTP (no TLS)")
-        ev(g("time_pretransfer"), "app", "start", f"time_pretransfer={w.get('time_pretransfer')}")
+        ev(g("time_pretransfer"), "app", "start", f"time_pretransfer={w.get('time_pretransfer')}",
+           trip=_trip(w, reused, trips, g("time_pretransfer")))
         ev(g("time_starttransfer"), "app", "end", f"time_starttransfer={w.get('time_starttransfer')}")
         ev(g("time_starttransfer"), "transfer", "start", f"time_starttransfer={w.get('time_starttransfer')}")
         ev(g("time_total"), "transfer", "end",

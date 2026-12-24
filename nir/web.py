@@ -27,7 +27,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui, version
+from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui, version, waiting
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
@@ -138,7 +138,7 @@ def _simple_html(a, qs: str) -> str:
         h.append(ui.tiles(a))
         h.append(ui.explorer(a, ans["request"]))
     h.append(netui.recording(a.network))
-    h.append("<p class='muted'>" + tr("Measured times only, from your evidence; {name} does not guess a cause.",
+    h.append("<p class='muted'>" + tr("Measured times from your evidence; anything estimated says so. {name} does not guess a cause.",
                                       name=esc(brand.NAME))
              + f" <a href='/?{esc(qs)}&amp;view=details'>{tr('More details')}</a> · "
                f"<a href='/report.md?{esc(qs)}'>{tr('Report')}</a></p>")
@@ -198,6 +198,8 @@ def _explained_html(a) -> str:
             ph = t.phases[p]
             name, meaning = gui.plain(p)
             res = esc(_shown(ph.display()))
+            if ph.split:
+                meaning += " " + waiting.headline(ph.split)
             if ph.status == "observed":
                 src = (f"{tr('start:')} <code>{esc(ph.start.ref)}</code> {esc(ph.start.detail or '')}<br>"
                        f"{tr('end:')} <code>{esc(ph.end.ref)}</code> {esc(ph.end.detail or '')}")

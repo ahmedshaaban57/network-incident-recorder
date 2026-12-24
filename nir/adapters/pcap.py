@@ -19,6 +19,8 @@ What is measured, per HTTP request found in the capture (HTTP/2 and HTTP/3: see 
             stay unknown, because TLS 1.3 session tickets sent after the handshake look exactly
             like response data on the wire (finding L1).
   app       request frame -> first response payload byte (time to first byte, T2/C3)
+            Its start edge carries `trip` (schema 1.8): the round trip that opened the connection,
+            for the estimate in nir/waiting.py, or why that trip cannot be used
   transfer  first response payload byte -> frame that completes the response
             (for both, segments TShark flags as retransmitted inside the phase are counted in the
             detail; durations are never adjusted)
@@ -86,6 +88,7 @@ FIELDS = [
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
     "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random", "quic.packet_number",
+    "tcp.analysis.initial_rtt", "tcp.analysis.acks_frame", "tcp.analysis.flags",
 ] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS
 # RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
 RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
@@ -96,6 +99,9 @@ QUIC_V2 = "0x6b3343cf"
 # Long-header packet types (RFC 9000 17.2; RFC 9369 3.2 renumbers them for QUIC v2)
 _LONG_TYPES = {"v1": {"0": "initial", "1": "0rtt", "2": "handshake", "3": "retry"},
                "v2": {"1": "initial", "2": "0rtt", "3": "handshake", "0": "retry"}}
+
+
+AWAY_MS = 5.0   # a client answers a SYN-ACK at once; more than this is a way to travel
 
 
 class PcapError(RuntimeError):
@@ -168,6 +174,12 @@ def _request_ids(lines) -> set:
 # leaving them out halves the rows of a big capture (hard-test bug B1, memory).
 DISPLAY_FILTER = ("dns || quic || (tcp && (tcp.len > 0 || tcp.flags.syn == 1 || tcp.flags.fin == 1 "
                   "|| tcp.flags.reset == 1 || tcp.analysis.flags || http || tls))")
+# Except a server's bare "received" for something it was sent: it shows how long the way was at that
+# moment (`trip.ack_ms`). It gets no row of its own; its time is noted on the packet it answers. The
+# server has the lower port number in practice; where not, that evidence is just missing.
+RECEIPTS = "(tcp.len == 0 && tcp.analysis.ack_rtt && tcp.srcport < tcp.dstport)"
+_RECEIPT_FIELDS = ("tcp.analysis.acks_frame", "tcp.analysis.flags")
+_ACKED = "nir.acked"
 
 _FRAME_TEXT = re.compile(r"\b(frames?) (\d+(?:(?:, |-)\d+)*)")
 
@@ -413,7 +425,7 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
     numbers to those of the capture and `prefix` marks its stream numbers."""
     # One pass, not two (-2): TShark 4.2 leaves HTTP/3 out of a two-pass run, and the numbers NIR
     # reads are the same in both (docs/DECISIONS.md D12).
-    show = DISPLAY_FILTER
+    show = f"{DISPLAY_FILTER} || {RECEIPTS}"
     if reorder and len(reorder) <= 200:   # more would not fit in a Windows command line
         show = f"({show}) && tcp.stream in {{{', '.join(sorted(s[len(prefix):] for s in reorder))}}}"
     cmd = [tshark, "-n", "-r", path, "-Y", show, "-T", "json"]
@@ -438,6 +450,8 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
             raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
         rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
         shared, shapes = pool
+        numbers = array("Q")   # frame number of each row, to find the packet a receipt answers
+        timed: set = set()   # TShark repeats a connection's first round trip on each of its packets: keep one
         with open(out, encoding="utf-8", errors="replace") as fh:
             for pkt in _iter_json_array(fh):
                 if pkt is _END:
@@ -451,6 +465,22 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                     for k in _STREAMS:
                         if k in layers:
                             layers[k] = [prefix + x for x in layers[k]]
+                acked, flagged = (layers.pop(k, None) for k in _RECEIPT_FIELDS)
+                if acked and not flagged and not any(k in layers for k in ("http.request", "http.response", "tls.record.content_type")) \
+                        and layers["tcp.len"][-1] == "0" and not any(
+                            _true((layers.get("tcp.flags." + k) or [None])[-1]) for k in ("syn", "fin", "reset")):
+                    at = bisect.bisect_left(numbers, frames[int(acked[-1]) - 1] if frames is not None else int(acked[-1]))
+                    if at < len(rows) and rows[at].get(_ACKED) is None and rows[at].get("tcp.stream") == layers["tcp.stream"][-1]:
+                        r = rows[at]
+                        names = (*r.shape, _ACKED)
+                        r.shape = shapes.setdefault(names, {k: i for i, k in enumerate(names)})
+                        r.values += (layers["frame.time_epoch"][-1],)
+                    continue
+                if "tcp.analysis.initial_rtt" in layers:
+                    if layers["tcp.stream"][-1] in timed:
+                        del layers["tcp.analysis.initial_rtt"]
+                    else:
+                        timed.add(layers["tcp.stream"][-1])
                 if reorder:
                     if "tcp.stream" not in layers or layers["tcp.stream"][-1] not in reorder:
                         continue
@@ -472,6 +502,7 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                 if shape is None:
                     shape = shapes[names] = {sys.intern(k): i for i, k in enumerate(names)}
                 rows.append(_Row(shape, tuple(values)))
+                numbers.append(int(layers["frame.number"][-1]))
     for at in _late_not_lost(found):
         shape, values = rows[at].shape, rows[at].values
         rows[at].values = tuple("0" if k in GAPS else values[i] for k, i in shape.items())
@@ -704,6 +735,8 @@ def _quic_connections(rows) -> list[dict]:
             "address": (_vals(ch, "ip.dst") or _vals(ch, "ipv6.dst") or ["unknown"])[0],
             "trip_ms": ((float(srv[0]["frame.time_epoch"]) - float(initials[0]["frame.time_epoch"])) * 1000
                         if srv and len(ch_sends) == 1 else None),
+            "setup": (_setup(initials[0], srv[0], "client Initial", "the server's first packet") if srv and len(ch_sends) == 1
+                      else {"unknown": "setup_resent" if len(ch_sends) > 1 else "no_setup"}),
             "received": [(float(r["frame.time_epoch"]), int((_vals(r, "udp.length") or ["8"])[0]) - 8)
                          for r in srv],
             "exchanges": exchanges, "spare": _quic_spare(cli, exchanges),
@@ -748,7 +781,44 @@ def _key(conn: str, x: dict) -> str:
     return f"{conn}:{x['n']}" + (f".{x['stream']}" if x["stream"] is not None else "")
 
 
-def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limit, resent, late, others) -> list:
+def _setup(asked, answered, first: str, second: str) -> dict:
+    """The round trip that opened a connection, between two rows; `at` is when it ended."""
+    t0, t1 = float(asked["frame.time_epoch"]), float(answered["frame.time_epoch"])
+    if t1 < t0:
+        return {"unknown": "no_setup"}
+    return {"ms": round((t1 - t0) * 1000, 3), "at": t1,
+            "from": f"frame {asked['frame.number']} {first} to frame {answered['frame.number']} {second}"}
+
+
+def _tcp_setup(st: dict, by_frame) -> dict:
+    if st["syn"] is None or st["synack"] is None:
+        return {"unknown": "no_setup"}
+    if st["syn_retr"] or st["synack_retr"]:
+        return {"unknown": "setup_resent"}
+    out = _setup(by_frame[st["syn"]], by_frame[st["synack"]], "SYN", "SYN-ACK")
+    # From the SYN to the client's own ACK is longer than to the SYN-ACK by the way from the recorder
+    # to the client and back: nothing when the client recorded it, the whole trip at the server.
+    leg = (st["first_rtt"] or 0) - out.get("ms", 0)
+    return dict(out, client_leg_ms=round(leg, 3)) if leg >= AWAY_MS and "ms" in out else out
+
+
+def _trip(by_frame, setup: dict, start: int, first: int, resent: list, acks=()) -> dict:
+    """Schema 1.8 `trip` of the wait between two frames: the round trip that opened the connection."""
+    if any(start <= n <= first for n in resent):
+        return {"unknown": "resent"}
+    if "unknown" in setup:
+        return setup
+    out = {k: v for k, v in setup.items() if k != "at"}
+    sent, answered = (float(by_frame[n]["frame.time_epoch"]) for n in (start, first))
+    out["age_s"] = round(max(0.0, sent - setup["at"]), 3)
+    # The receipt for the request, or for anything the client sent after it.
+    receipt = min((t for n, t in acks if n >= start and sent <= t < answered), default=None)
+    if receipt is not None:
+        out["ack_ms"] = round((receipt - sent) * 1000, 3)
+    return out
+
+
+def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limit, resent, late, others, trip=None) -> list:
     """app and transfer events of one request. `gap`, `resent` and `late` describe missing and
     resent packets in the way of the connection (TCP segments or QUIC stream frames)."""
     start, first, end = x["start"], x["first"], x["end"]
@@ -758,7 +828,7 @@ def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limi
     sent = f"; the request began in frame {x['n']}, its last part is timed" if start != x["n"] else ""
     lost = {"gap": x["gap"]} if x["gap"] else {}
     out = [ev(ts(start), "app", "start", f"{key}:req", f"frame {start} {what}".strip() + where + sent,
-              **gap(start, first or limit), **common)]
+              **gap(start, first or limit), **({"trip": trip(start, first)} if trip and first is not None else {}), **common)]
     if first is not None:
         out.append(ev(ts(first), "app", "end", f"{key}:first-byte",
                       f"frame {first} first response payload byte" + where + resent(start, first),
@@ -848,7 +918,8 @@ def _quic_events(ev, by_frame, q: dict, cap: str, named, unread: str = HTTPS_NO_
                     if frames else "")
         out.extend(_exchange_events(ev, by_frame, x, key, common, gap=lambda lo, hi: {}, limit=None,
                                     resent=resent, late=lambda end: "",
-                                    others=[o for o in q["exchanges"] if o is not x]))
+                                    others=[o for o in q["exchanges"] if o is not x],
+                                    trip=lambda lo, hi, x=x: _trip(by_frame, q["setup"], lo, hi, x["resent"])))
     return out
 
 
@@ -938,7 +1009,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                     "server_port": None, "requests": [], "responses": {},
                                     "server_data": [], "server_rst": [], "server_ip": None, "tls": False, "tls_ch": None,
                                     "tls_sh": None, "randoms": [], "tls13": False, "tls_recs": [], "sni": None,
-                                    "retr": [], "syn_retr": [], "synack_retr": [], "gaps": [], "last": 0, "h2": [], "exchanges": []})
+                                    "retr": [], "syn_retr": [], "synack_retr": [], "late": [], "first_rtt": None, "acks": [], "gaps": [], "last": 0, "h2": [], "exchanges": []})
         n = int(r["frame.number"])
         st["last"] = n
         syn, ack = _true(r.get("tcp.flags.syn")), _true(r.get("tcp.flags.ack"))
@@ -946,6 +1017,12 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             st["retr"].append(n)
             if syn:
                 st["synack_retr" if ack else "syn_retr"].append(n)
+        elif _true((_vals(r, "tcp.analysis.out_of_order") or [None])[-1]):
+            st["late"].append(n)   # a lost segment sent again soon looks like this (pcap_network.py)
+        if _ACKED in r:
+            st["acks"].append((n, float(r[_ACKED])))
+        if "tcp.analysis.initial_rtt" in r and st["first_rtt"] is None:
+            st["first_rtt"] = float(_vals(r, "tcp.analysis.initial_rtt")[0]) * 1000
         for k in GAPS:
             if _true(r.get(k)):
                 st["gaps"].append((n, k.rsplit(".", 1)[1]))
@@ -1133,7 +1210,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     ev, by_frame, x, key, common,
                     gap=lambda lo, hi: _gap(st, lo, hi), limit=limit,
                     resent=lambda lo, hi: _retrans_note(st, lo, hi),
-                    late=lambda end: _late_retrans_note(st, end, limit), others=others))
+                    late=lambda end: _late_retrans_note(st, end, limit), others=others,
+                    trip=lambda lo, hi: _trip(by_frame, _tcp_setup(st, by_frame), lo, hi, st["retr"] + st["late"], st["acks"])))
         block_end[conn] = len(events)
         if host and host != st["server_ip"] and st["syn"] is not None:
             syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
@@ -1265,6 +1343,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             for k in ("detail", "correlation", "gap"):
                 if e.get(k):
                     e[k] = _map_frames(e[k], frame_map)
+            if e.get("trip", {}).get("from"):
+                e["trip"] = dict(e["trip"], **{"from": _map_frames(e["trip"]["from"], frame_map)})
     meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows),
             "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings, "notes": notes,
             "network": network}

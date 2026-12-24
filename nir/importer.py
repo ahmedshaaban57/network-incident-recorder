@@ -2,7 +2,8 @@
 
 * Each line is validated against schema v1; bad lines go to `rejects`, never silently dropped.
 * Duplicates (same event_id, or identical content when no event_id) go to `duplicates`
-  with a pointer to the kept row, so they can be audited but never counted twice.
+  with a pointer to the kept row, so they can be audited but never counted twice. Only when the
+  new line is the kept event plus optional fields it lacked does it take the kept event's place.
 * Lines whose timestamp is earlier than the previous event line in the same file are
   flagged `out_of_order` (they are still used; ordering is always re-derived from timestamps).
 * Re-importing a file with identical bytes is a no-op.
@@ -26,6 +27,7 @@ class ImportResult:
     events: int = 0
     claims: int = 0
     duplicates: int = 0
+    updated: int = 0      # known events that this file adds a newer optional field to
     rejects: int = 0
     out_of_order: int = 0
     reject_messages: list = field(default_factory=list)
@@ -35,7 +37,8 @@ class ImportResult:
             return f"{self.path}: already imported (same sha256), skipped"
         return (f"{self.path}: {self.events} events, {self.claims} claims, "
                 f"{self.duplicates} duplicates ignored, {self.out_of_order} out of order, "
-                f"{self.rejects} rejected")
+                f"{self.rejects} rejected"
+                + (f", {self.updated} known events completed" if self.updated else ""))
 
 
 def file_sha256(path: str) -> str:
@@ -95,6 +98,11 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
             chash = schema.content_hash(ev)
             kept = conn.execute("SELECT id, content_hash FROM events WHERE dedupe_key = ?",
                                 (key,)).fetchone()
+            if kept and _only_adds(conn, kept, ev):
+                conn.execute("UPDATE events SET source_id = ?, line_no = ?, raw = ?, content_hash = ? WHERE id = ?",
+                             (source_id, line_no, raw, chash, kept["id"]))
+                result.updated += 1
+                continue
             if kept:
                 conn.execute(
                     "INSERT INTO duplicates(source_id, line_no, raw, kept_event, payload_differs)"
@@ -113,6 +121,14 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
             result.events += 1
             result.out_of_order += int(ooo)
     return result
+
+
+def _only_adds(conn, kept, ev: dict) -> bool:
+    """True if `ev` is the stored event plus optional fields it did not have: the same recording, read
+    again by a newer version. Anything else that differs stays a duplicate."""
+    old = json.loads(conn.execute("SELECT raw FROM events WHERE id = ?", (kept["id"],)).fetchone()["raw"])
+    added = {k for k in schema.EXTENDED if ev.get(k) is not None and old.get(k) is None}
+    return bool(added) and schema.content_hash({k: v for k, v in ev.items() if k not in added}) == kept["content_hash"]
 
 
 def _insert_claim(conn, source_id, line_no, raw, c):

@@ -53,6 +53,15 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 |---|---|
 | TShark's `tcp.reassemble_out_of_order` is used only for connections that need it, and only when it shows at least as much | Without it, one swapped packet stops the decryption of a connection. With it everywhere, a packet that is really missing hides everything after it: `zeek-http_bro.org.pcap` would lose 5 numbers. A capture in good order is still read once. |
 
+## Decisions of 24 December 2026 (network travel or server work)
+
+| Decision | Reason |
+|---|---|
+| The split is an estimate inside the "Waiting for the server" step, not a sixth step | A phase holds measured times only. |
+| The connection's own first round trip is used, never the average of other connections | Other connections may go to another machine or another way. In a HAR without connection names, the earlier connect to the same site and address is used and named. |
+| A resent packet in the wait or in the handshake gives unknown | That time is neither travel nor work. |
+| The server's bare TCP acknowledgements are read too, and only as a time on the packet they answer | They are the one sign of a trip that became slower after the connection opened. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |
