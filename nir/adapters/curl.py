@@ -31,7 +31,7 @@ def load_meta(path: str) -> dict:
 
 
 def _trip(w: dict, reused: bool, trips: dict, at: Decimal) -> dict:
-    """The round trip for this transfer's network travel: the time curl needed to connect (schema 1.8)."""
+    """The round trip for this transfer's network travel: the time curl needed to connect (schema 1.9)."""
     num = w.get("conn_id")
     if reused:
         known = trips.get(num) if num is not None else None

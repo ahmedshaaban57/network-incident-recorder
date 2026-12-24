@@ -19,7 +19,7 @@ What is measured, per HTTP request found in the capture (HTTP/2 and HTTP/3: see 
             stay unknown, because TLS 1.3 session tickets sent after the handshake look exactly
             like response data on the wire (finding L1).
   app       request frame -> first response payload byte (time to first byte, T2/C3)
-            Its start edge carries `trip` (schema 1.8): the round trip that opened the connection,
+            Its start edge carries `trip` (schema 1.9): the round trip that opened the connection,
             for the estimate in nir/waiting.py, or why that trip cannot be used
   transfer  first response payload byte -> frame that completes the response
             (for both, segments TShark flags as retransmitted inside the phase are counted in the
@@ -640,6 +640,14 @@ def _rcode(answer: dict | None) -> str | None:
     return RCODES.get(str(code), f"RCODE {code}")
 
 
+def _server(st) -> dict:
+    """The optional `server` attribute (schema 1.7) of a tcp start event: "address:port", IPv6 in brackets."""
+    address, port = st["server_ip"], st["server_port"]
+    if not address or not port:
+        return {}
+    return {"server": f"[{address}]:{port}" if ":" in address else f"{address}:{port}"}
+
+
 def _handshake_note(st: dict, kind: str) -> str:
     """Detail suffix when the SYN or SYN-ACK was sent again; the clock keeps the first one."""
     frames = st[kind + "_retr"]
@@ -803,7 +811,7 @@ def _tcp_setup(st: dict, by_frame) -> dict:
 
 
 def _trip(by_frame, setup: dict, start: int, first: int, resent: list, acks=()) -> dict:
-    """Schema 1.8 `trip` of the wait between two frames: the round trip that opened the connection."""
+    """Schema 1.9 `trip` of the wait between two frames: the round trip that opened the connection."""
     if any(start <= n <= first for n in resent):
         return {"unknown": "resent"}
     if "unknown" in setup:
@@ -1089,7 +1097,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         if st["server_rst"]:
             last = st["server_rst"][-1]
             ts = by_frame[last]["frame.time_epoch"]
-            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text, **common))
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text, **_server(st), **common))
             events.append(ev(ts, "tcp", "end", f"tcp{sid}:refused", f"frame {last} RST: the server refused the connection"
                              + (f" ({len(st['server_rst'])} times)" if len(st["server_rst"]) > 1 else ""),
                              failure=connection_refused(), **common))
@@ -1098,7 +1106,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             ms = (float(by_frame[last]["frame.time_epoch"]) - float(t0)) * 1000
             events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text + f"; sent again in frames "
                              + ", ".join(map(str, st["syn_retr"])) + "; no answer in the capture",
-                             failure=no_reply(tries, ms), **common))
+                             failure=no_reply(tries, ms), **_server(st), **common))
         for phase in ("tls", "app", "transfer"):
             events.append(ev(t0, phase, "skipped", f"tcp{sid}:{phase}-unopened", "the connection never opened", **common))
         return host
@@ -1151,7 +1159,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             gap = _gap(st, st["syn"], st["synack"])
             if st["syn"] is not None:
                 events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start", f"tcp{sid}:syn",
-                                 f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **gap, **common))
+                                 f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **gap, **_server(st), **common))
             if st["synack"] is not None:
                 events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end", f"tcp{sid}:synack",
                                  f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **gap, **common))

@@ -53,7 +53,7 @@ def _epoch(started: str) -> Decimal:
 
 
 def _trip(entry: dict, ptr: str, tcp_ms, connect, trips: dict, at: Decimal) -> dict:
-    """The round trip for this entry's network travel: the TCP part of `connect` (schema 1.8)."""
+    """The round trip for this entry's network travel: the TCP part of `connect` (schema 1.9)."""
     url = entry.get("request", {}).get("url", "")
     # Playwright and Firefox do not name the connection; an earlier connect to the same site and
     # address is then the nearest thing, and `from` says that it was another entry's.

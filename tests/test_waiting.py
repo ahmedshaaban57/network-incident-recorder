@@ -1,4 +1,4 @@
-"""The wait for the server, divided into network travel and the server's own work (schema 1.8)."""
+"""The wait for the server, divided into network travel and the server's own work (schema 1.9)."""
 import json
 import os
 import tempfile

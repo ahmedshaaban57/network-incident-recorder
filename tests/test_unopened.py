@@ -1,4 +1,5 @@
 """Connections that never opened: refused, or no reply at all (schema 1.6). Real TShark on built captures."""
+import json
 import os
 import socket
 import struct
@@ -8,7 +9,7 @@ import unittest
 from helpers import HAVE_TSHARK
 import pcapgen
 from pcapgen import ACK, CLIENT, RESOLVER, SERVER, SYN
-from nir import gui, i18n, report, store, ui, web
+from nir import failures, gui, i18n, report, store, ui, web
 from nir.adapters import pcap
 from nir.importer import import_file
 from nir.timeline import analyse
@@ -16,12 +17,20 @@ from nir.timeline import analyse
 RST = 4
 
 
-def syn(t, sport=40000):
-    return t, pcapgen.tcp(CLIENT, SERVER, sport, 80, 1000, 0, SYN)
+def syn(t, sport=40000, dport=80):
+    return t, pcapgen.tcp(CLIENT, SERVER, sport, dport, 1000, 0, SYN)
 
 
-def rst(t, sport=40000):
-    return t, pcapgen.tcp(SERVER, CLIENT, 80, sport, 0, 1001, RST | ACK)
+def rst(t, sport=40000, dport=80):
+    return t, pcapgen.tcp(SERVER, CLIENT, dport, sport, 0, 1001, RST | ACK)
+
+
+def refused(t, sport, dport=80, after=0.001):
+    return [syn(t, sport, dport), rst(t + after, sport, dport)]
+
+
+def silent(t, sport, dport=80):
+    return [syn(t, sport, dport), syn(t + 1, sport, dport), syn(t + 3, sport, dport)]
 
 
 def lookup(t):
@@ -39,7 +48,6 @@ class NeverOpened(unittest.TestCase):
         self.tmp = tmp.name
 
     def analyse(self, frames):
-        import json
         path = os.path.join(self.tmp, "c.pcap")
         pcapgen.write_pcap(path, frames)
         events, _ = pcap.convert(path, "b", "s")
@@ -103,6 +111,63 @@ class NeverOpened(unittest.TestCase):
         ans = gui.simple_answer(a)
         self.assertEqual(ans["phase"], "app")
         self.assertTrue(any("never opened: 1" in line for line in ans["lines"]))
+
+    def test_repeated_failures_share_one_line_and_keep_every_connection(self):
+        frames = lookup(10.0)
+        for i in range(5):
+            frames += refused(11.0 + i, 41000 + i, after=0.002 if i == 3 else 0.001)
+        frames += silent(20.0, 42000) + silent(30.0, 42001)                   # same server, another kind
+        frames += refused(40.0, 43000, 81) + refused(41.0, 43001, 81)         # same server, another port
+        frames += refused(50.0, 44000, 82)                                    # happened once: not a group
+        a = self.analyse(frames)
+        gs = failures.groups(a)
+        self.assertEqual([(g.kind, g.host, g.server, g.count) for g in gs], [
+            ("refused", "h.test", "10.0.0.2:80", 5), ("no reply", "h.test", "10.0.0.2:80", 2),
+            ("refused", "h.test", "10.0.0.2:81", 2)])
+        self.assertEqual(len(a.requests), 10)
+        self.assertEqual(failures.sentence(gs[0]), "h.test, port 80: Refused 5 times, from 00:00:11 to 00:00:15 UTC.")
+        page = web._simple_html(a, "")
+        self.assertEqual(page.count("class='row"), 4)
+        self.assertIn("&times;5<", page)
+        doc = json.loads(report.render_json(a))
+        self.assertEqual([len(g["request_ids"]) for g in doc["repeated_failures"]], [5, 2, 2])
+        self.assertEqual(len(doc["requests"]), 10)
+        for text in (page, web._explained_html(a), web._analysis_html(a, ""), report.render_text(a), report.render_markdown(a)):
+            for t in a.requests:
+                self.assertIn(t.request_id, text)
+        self.assertEqual(report.render_markdown(a).count("Repeated failure"), 3)
+
+    def test_the_answer_counts_only_the_same_failure(self):
+        a = self.analyse(silent(10.0, 42000) + silent(20.0, 42001) + refused(30.0, 41000))
+        ans = gui.simple_answer(a)
+        self.assertEqual(ans["headline"], "10.0.0.2 never answered.")
+        self.assertIn("It happened 2 times on port 80, from 00:00:10 to 00:00:20 UTC.", ans["lines"])
+        self.assertTrue(any("in another way: 1." in line for line in ans["lines"]))
+
+    def test_a_group_says_when_the_same_server_also_opened(self):
+        flow, _, _ = pcapgen.http_flow(12.0, response=[(0.1, b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")])
+        frames = refused(11.0, 41000) + flow + refused(13.0, 41001)
+        a = self.analyse(frames)
+        self.assertEqual([g.opened for g in failures.groups(a)], [1])
+        self.assertIn("did open in between: 1", web._simple_html(a, ""))
+
+    def test_without_the_server_nothing_is_grouped(self):
+        a = self.analyse(refused(11.0, 41000) + refused(12.0, 41001))
+        self.assertEqual(len(failures.groups(a)), 1)
+        for t in a.requests:
+            t.phases["tcp"].start.server = None      # evidence imported before schema 1.7
+        self.assertEqual(failures.groups(a), [])
+        self.assertEqual(web._simple_html(a, "").count("class='row"), 2)
+
+    def test_a_group_is_drawn_even_when_the_chart_is_full(self):
+        frames = refused(10.0, 41000) + refused(10.5, 41001)
+        for i in range(ui.MAX_CHART + 5):
+            frames += pcapgen.http_flow(20.0 + i, sport=45000 + i, response=[
+                (0.1, b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello")])[0]
+        a = self.analyse(frames)
+        page = web._simple_html(a, "")
+        self.assertEqual(page.count("class='row"), ui.MAX_CHART + 1)
+        self.assertIn(f"Showing the {ui.MAX_CHART + 2} slowest of {ui.MAX_CHART + 7} requests", page)
 
 
 if __name__ == "__main__":

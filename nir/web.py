@@ -27,7 +27,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, gui, i18n, importer, livecheck, netui, report, store, ui, version, waiting
+from . import brand, compare, failures, gui, i18n, importer, livecheck, netui, report, store, ui, version, waiting
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
@@ -188,10 +188,25 @@ def _shown(cell: str) -> str:
     return tr(cell) if cell.isalpha() and cell != "FAIL" else cell
 
 
+def _each(a, h: list, one, before: str = "", after: str = "") -> None:
+    """Call one(t), which appends to h, for every request. Repeated failures to one server fold into a single
+    line that opens; `before` and `after` wrap that line. A fold with nothing in it is left out."""
+    for item in failures.arrange(a):
+        if not isinstance(item, failures.Group):
+            one(item)
+            continue
+        at = len(h)
+        for t in item.requests:
+            one(t)
+        if len(h) > at:
+            h.insert(at, f"{before}<details class='same'><summary>{esc(failures.sentence(item))}</summary>")
+            h.append(f"</details>{after}")
+
+
 def _explained_html(a) -> str:
     """Details view: every phase in plain words with the file and line (and packet) behind it."""
     h = ["<section><h2>" + tr("Each request, step by step") + "</h2>"]
-    for t in a.requests:
+    def one(t):
         h.append(f"<details class='req' {'open' if t is a.requests[0] else ''}><summary>{esc(t.request_id)}</summary>"
                  f"<div class='tablewrap'><table>{_head('step', 'result', 'what it means', 'where the number came from')}")
         for p in PHASES:
@@ -210,6 +225,7 @@ def _explained_html(a) -> str:
             h.append(f"<tr><td>{esc(name)}<br><span class='muted'>{esc(tr(PHASE_LABEL[p]))}</span></td>"
                      f"<td class='{cls}'>{res}</td><td>{esc(meaning)}</td><td>{src}</td></tr>")
         h.append("</table></div></details>")
+    _each(a, h, one)
     h.append(f"</section><section><h2>{tr('What the marks mean')}</h2>" + _marks_html() + "<p class='muted'>"
              + tr("Every number is the time between two moments in your evidence; the file and line (and packet frame "
                   "number for captures) of both moments are shown above.") + "</p></section>")
@@ -297,8 +313,7 @@ def _analysis_html(a, qs: str) -> str:
     h = [f"<section><h2>{tr('Where did the delay start?')}</h2>"]
     if not a.requests:
         h.append(f"<p class='muted'>{tr('No requests in this scope.')}</p>")
-    for t in a.requests:
-        h.append(f"<p class='finding'><b>{esc(t.request_id)}</b>: {esc(t.finding)}</p>")
+    _each(a, h, lambda t: h.append(f"<p class='finding'><b>{esc(t.request_id)}</b>: {esc(t.finding)}</p>"))
     h.append(f"<p class='muted'>{tr('Observed durations only; no root cause is claimed.')} "
              f"<a href='/report.md?{qs}'>{tr('Markdown report')}</a> · <a href='/api/timeline?{qs}'>JSON</a></p></section>")
     sm = summarize(a)
@@ -331,7 +346,7 @@ def _analysis_html(a, qs: str) -> str:
         for p in PHASES) + "</p><p class='muted'>" + tr(
         "~ joined by inference · ! sources disagree · skipped = phase did not happen · - = no source records it · "
         "unknown = evidence missing (never estimated)") + "</p></section>")
-    for t in a.requests:
+    def evidence(t):
         rows = tr("{n} evidence rows", n=len(t.events))
         h.append(f"<section><h2>{esc(t.request_id)}</h2><div class='wf'>{_waterfall(t)}</div>"
                  f"<details><summary>{rows}</summary><div class='tablewrap'><table>"
@@ -344,6 +359,7 @@ def _analysis_html(a, qs: str) -> str:
                      f"<td>{esc(e.join_key)}{'<br><span class=muted>' + esc(e.correlation) + '</span>' if e.correlation else ''}</td>"
                      f"<td>{esc(e.detail)}</td></tr>")
         h.append("</table></div></details></section>")
+    _each(a, h, evidence, "<section>", "</section>")
     h.append(f"<section><h2>{tr('Ambiguities and data quality')}</h2><ul>")
     for u in a.unjoined:
         e = u.evidence
@@ -352,13 +368,14 @@ def _analysis_html(a, qs: str) -> str:
                  f"<bdi>{esc(e.ts)}</bdi>: {esc(u.reason)}{failed}. "
                  + tr("Candidates (hint only): {requests}.", requests=esc(", ".join(u.candidates) or tr("none")))
                  + f" <span class='muted'>{tr('How to join it next time:')} {esc(u.hint)}</span></li>")
-    for t in a.requests:
+    def unclear(t):
         for ph in list(t.phases.values()) + list(t.composites.values()):
             if ph.status in ("unknown", "ambiguous") and ph.hint:
                 h.append("<li><b>" + tr("{request}: {phase} is {status}", request=esc(t.request_id),
                                         phase=esc(tr(PHASE_LABEL[ph.phase])), status=esc(tr(ph.status)))
                          + f"</b>: {esc(ph.reason)}. <span class='muted'>{tr('How to get this next time:')} "
                            f"{esc(ph.hint)}</span></li>")
+    _each(a, h, unclear, "<li>", "</li>")
     for d in a.duplicates:
         h.append("<li>" + tr("Duplicate ignored: {source} repeats {kept}", source=f"<code>{esc(d['source'])}</code>",
                              kept=f"<code>{esc(d['kept'])}</code>")

@@ -26,8 +26,8 @@ REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 # Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
 # content hash when absent, so events that do not use them hash exactly as before.
-EXTENDED = ("caveat", "gap", "failure", "trip")
-# Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.8)
+EXTENDED = ("caveat", "gap", "failure", "server", "trip")
+# Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.9)
 TRIP_UNKNOWN = ("no_setup", "setup_resent", "resent", "slow_setup", "proxy", "reused", "mixed")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
@@ -88,7 +88,7 @@ def _check_str(rec: dict, key: str, required: bool) -> None:
 
 
 def _check_trip(rec: dict) -> None:
-    """`trip` (schema 1.8): the round trip to stand for this request's network travel, or why there is none."""
+    """`trip` (schema 1.9): the round trip to stand for this request's network travel, or why there is none."""
     trip = rec.get("trip")
     if trip is None:
         return
@@ -114,7 +114,7 @@ def normalise_event(rec: dict) -> dict:
     for key in REQUIRED:
         if key != "ts":
             _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation", "caveat", "gap", "failure"):
+    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k != "trip"):
         _check_str(rec, key, False)
     _check_trip(rec)
     if rec["phase"] not in ALL_PHASES:

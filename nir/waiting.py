@@ -61,7 +61,7 @@ class Split:
     travel_ms: float | None = None    # the least it can have been, as far as the evidence goes
     travel_max_ms: float | None = None    # the most; equal to travel_ms without a range
     reason_key: str = ""
-    trip: dict | None = None          # the round trip behind an estimate (schema 1.8)
+    trip: dict | None = None          # the round trip behind an estimate (schema 1.9)
     source: str = ""                  # observer that timed the server
 
     @property

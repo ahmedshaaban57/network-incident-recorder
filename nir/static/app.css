@@ -79,6 +79,9 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 .who{min-width:0}.who b,.who small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who small{color:var(--ink2)}
 .bar{position:absolute;top:1px;height:20px;min-width:3px;border-radius:4px;box-shadow:0 0 0 1px var(--card)}.row:hover .bar:hover{filter:brightness(1.15)}
 .sum{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;font-size:14px}
+.times{display:inline-block;background:var(--bad-soft);color:var(--bad);border-radius:99px;padding:1px 10px}
+.when{position:relative;height:26px;margin:4px 6px 14px;direction:ltr}.when::before{content:"";position:absolute;inset:12px -6px;height:2px;background:var(--line)}
+.when i{position:absolute;top:3px;width:4px;height:20px;margin-left:-2px;border-radius:2px;background:var(--bad)}.all{margin:10px 0}.same section{box-shadow:none;margin-top:14px}
 #tip{position:fixed;z-index:30;pointer-events:none;background:#111a30;color:#fff;border-radius:9px;padding:7px 11px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:280px}#tip b{display:block;font-size:16px}
 /* comparing two days */
 .scope.two-days label{flex:1 1 280px}
