@@ -150,6 +150,8 @@ It sends small ping messages to your router and to three well-known public serve
 
 Start recording **before** you open the site. If you start later, DNS and TCP will be `unknown`.
 
+**Which program was it?** Wireshark 5 or newer writes down which program sent each packet, for example `chrome.exe`. Stallmark shows it under each request, and you can type it in the search box. If it says **Program: unknown**, click it to see why. In Wireshark the setting is **Capture**, **Options**, **Output**, **Record process IDs and names**. With a VPN or antivirus you may see its name instead of the browser's.
+
 **Why is "Waiting for the server" unknown?** Most sites use HTTPS, so the content is encrypted. From outside we see only the first three steps. To see the rest, your browser has to save its encryption keys while you record.
 
 ### With Wireshark and the keys (HTTPS, HTTP/2 and HTTP/3)
@@ -173,7 +175,7 @@ Browser HAR (Chrome, Edge, Brave, Firefox), curl, k6, blackbox_exporter, Zeek, O
 
 ### Privacy
 
-A capture can contain the sites you visited, unencrypted text and cookies. Record only your own network or one you have permission for. Do not send the file to anyone or upload it to GitHub.
+A capture can contain the sites you visited, unencrypted text and cookies. Record only your own network or one you have permission for. Do not send the file to anyone or upload it to GitHub. Stallmark reads only the name and number of a program, but reports show them too.
 
 ## Command line
 

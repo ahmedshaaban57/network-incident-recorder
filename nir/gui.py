@@ -3,7 +3,7 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from . import failures, i18n
+from . import failures, i18n, programs
 from .brand import NAME
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -151,6 +151,7 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
+    lines += _program(t)
     if unopened:
         lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
                         host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
@@ -163,6 +164,10 @@ def simple_answer(a) -> dict:
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
+
+
+def _program(t) -> list:
+    return [tr("The program that made this request: {program}.", program=programs.short(t.program))] if t.program else []
 
 
 def _unopened_answer(t, a, unopened: list) -> dict:
@@ -185,6 +190,8 @@ def _unopened_answer(t, a, unopened: list) -> dict:
         lines.append(tr("It happened {n} times on port {port}, from {first} to {last} UTC.", n=f"{same.count:,}",
                         port=failures.port(same), first=first, last=last)
                      + (" " + failures.some_opened(same) if same.opened else ""))
+    if len({programs.short(x.program or "") for x in (same.requests if same else [t])}) == 1:   # else the list shows them
+        lines += _program(t)
     n = same.count if same else 1
     if len(unopened) > n:
         most = max((g for g in repeated if g is not same), key=lambda g: g.count, default=None)

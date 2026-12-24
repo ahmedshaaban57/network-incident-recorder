@@ -146,7 +146,7 @@ def _simple_html(a, qs: str) -> str:
 
 
 RECORD = [   # (title, what it is good for, HTML of the steps, warning)
-    ("Packet capture", "Best choice: it sees the wire itself.",
+    ("Packet capture", "Best choice: it sees the wire itself. Wireshark 5 or newer also writes down which program sent each packet.",
      "<ol><li>Open Wireshark and double-click the network you use (Wi-Fi or Ethernet).</li><li>Repeat the slow action.</li>"
      "<li>Press the red square, then File, Save As, and save a .pcapng file.</li></ol>",
      "A capture can contain private traffic. Record only networks you are allowed to, and do not share the file."),
@@ -207,7 +207,7 @@ def _explained_html(a) -> str:
     """Details view: every phase in plain words with the file and line (and packet) behind it."""
     h = ["<section><h2>" + tr("Each request, step by step") + "</h2>"]
     def one(t):
-        h.append(f"<details class='req' {'open' if t is a.requests[0] else ''}><summary>{esc(t.request_id)}</summary>"
+        h.append(f"<details class='req' {'open' if t is a.requests[0] else ''}><summary>{esc(t.request_id)}</summary>{ui.program(t)}"
                  f"<div class='tablewrap'><table>{_head('step', 'result', 'what it means', 'where the number came from')}")
         for p in PHASES:
             ph = t.phases[p]
