@@ -3,7 +3,7 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from . import i18n
+from . import i18n, programs
 from .brand import NAME
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -151,6 +151,7 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
+    lines += _program(t)
     if unopened:
         lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
                         host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
@@ -163,6 +164,10 @@ def simple_answer(a) -> dict:
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
+
+
+def _program(t) -> list:
+    return [tr("The program that made this request: {program}.", program=programs.short(t.program))] if t.program else []
 
 
 def _unopened_answer(t, n: int, total: int) -> dict:
@@ -178,6 +183,7 @@ def _unopened_answer(t, n: int, total: int) -> dict:
         lines = [tr("In plain words: {failure}. Usually the server is off, the address is wrong, or a firewall drops the "
                     "packets without a word.", failure=ph.failure),
                  tr("Check first: do other sites open? If they do, the problem is on the way to this server or at the server.")]
+    lines += _program(t)
     if total > 1:
         lines.append(tr("This happened to {n} of the {total} connections here. No other step was slow.", n=n, total=total))
     return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id}

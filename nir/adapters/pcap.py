@@ -67,7 +67,7 @@ from ..importer import file_sha256
 from ..schema import connection_refused, lookup_failed, no_reply
 from .common import iso_from_epoch
 from .pcap_network import NETWORK_FIELDS, network_record
-from . import pcap_split
+from . import pcap_programs, pcap_split
 from .pcap_streams import H2_FIELDS, H3_FIELDS, h2_exchanges, h3_exchanges, pack
 
 FIELDS = [
@@ -86,7 +86,10 @@ FIELDS = [
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
     "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random", "quic.packet_number",
-] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS
+] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS + pcap_programs.FIELDS
+# Fields that an older TShark does not know: left out when it says so, remembered for each TShark.
+_NEWER = H3_FIELDS + pcap_programs.FIELDS
+_UNKNOWN: dict[str, set] = {}
 # RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
 RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
 GAPS = ("tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment")
@@ -427,11 +430,13 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
     import tempfile
     with tempfile.TemporaryDirectory(prefix="nir-tshark-") as tmp:
         out = os.path.join(tmp, "tshark.json")
-        fields = FIELDS
+        fields = [f for f in FIELDS if f not in _UNKNOWN.get(tshark, ())]
         returncode, stderr = _run_to_file(cmd + [a for f in fields for a in ("-e", f)], out)
-        if returncode == 1:   # an older TShark that does not know some HTTP/3 fields: read the rest
-            fields = [f for f in FIELDS if f not in H3_FIELDS or not re.search(rf"^\s*{re.escape(f)}\s*$", stderr, re.M)]
-            if len(fields) < len(FIELDS):
+        if returncode == 1:   # an older TShark that does not know some newer fields: read the rest
+            unknown = {f for f in fields if f in _NEWER and re.search(rf"^\s*{re.escape(f)}\s*$", stderr, re.M)}
+            if unknown:
+                _UNKNOWN[tshark] = _UNKNOWN.get(tshark, set()) | unknown
+                fields = [f for f in fields if f not in unknown]
                 returncode, stderr = _run_to_file(cmd + [a for f in fields for a in ("-e", f)], out)
         damaged = returncode not in (0, 1) and ("cut short" in stderr or "appears to be damaged" in stderr)
         if returncode != 0 and not damaged:
@@ -444,6 +449,7 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                     complete = True
                     break
                 layers = pack(pkt["_source"]["layers"])
+                pcap_programs.pack(layers, shared)
                 if frames is not None:
                     for k in _FRAME_FIELDS:
                         if k in layers:
@@ -701,6 +707,7 @@ def _quic_connections(rows) -> list[dict]:
             "first_short": fn(first_short) if first_short is not None else None,
             "end": end, "end_how": how, "window": window,
             # for the connection check (pcap_network): the way to the server and what came from it
+            "client_port": cport,
             "address": (_vals(ch, "ip.dst") or _vals(ch, "ipv6.dst") or ["unknown"])[0],
             "trip_ms": ((float(srv[0]["frame.time_epoch"]) - float(initials[0]["frame.time_epoch"])) * 1000
                         if srv and len(ch_sends) == 1 else None),
@@ -1037,6 +1044,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         st["exchanges"] = (h2_exchanges(st["h2"], st["server_port"]) if st["h2"] and not st["requests"]
                            else _http1_exchanges(st, by_frame))
     quic = _quic_connections(rows)
+    tool = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    programs = pcap_programs.Programs(rows, not _UNKNOWN.get(tool, set()) & set(pcap_programs.FIELDS))
+    program_of: dict[str, dict] = {}   # connection -> the event fields that name its program
     network = network_record(rows, streams, quic, txs, base, f"pcap:{tag}:network")
     id_seen: dict = {}
     repeat_name: dict = {}
@@ -1069,6 +1079,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                               if streams[s]["exchanges"] or streams[s]["syn"] else 0)):
         st = streams.pop(sid)   # freed when its events are written (memory on a big capture)
         conn = f"{cap}:tcp{sid}"
+        program_of[conn] = programs.of("tcp", sid, st["client_port"], st["synack"] is not None or bool(st["server_data"]))
 
         def tcp_events(common):
             gap = _gap(st, st["syn"], st["synack"])
@@ -1151,9 +1162,16 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     for q in quic:
         events.extend(_quic_events(ev, by_frame, q, cap, named, _unread(q["randoms"], keylog, keys)))
         block_end[q["conn"]] = len(events)
+        program_of[q["conn"]] = programs.of("quic", q["num"], q["client_port"])
         if q["host"]:
             q_ts = float(by_frame[q["start"]]["frame.time_epoch"])
             dns_jobs.append((1 if q["spare"] else 0, q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
+
+    told = set()   # the program is written once per request, on its first event
+    for e in events:
+        if e.get("conn_id") in program_of and e["request_id"] not in told:
+            told.add(e["request_id"])
+            e.update(program_of[e["conn_id"]])
 
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.

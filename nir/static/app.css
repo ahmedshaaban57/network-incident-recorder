@@ -66,7 +66,7 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 .ti{grid-row:1/3;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}.ti .i{width:23px;height:23px}
 .tile.ok .ti{background:var(--good-soft);color:var(--good)}.tile.slow .ti,.tile.failed .ti{background:var(--bad-soft);color:var(--bad)}.tile.unknown .ti{background:var(--warn-soft);color:var(--warn)}
 /* chart */
-.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:12px 0}.filters input{flex:0 1 230px}
+.filters{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:12px 0}.filters input{flex:0 1 270px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:6px 13px;cursor:pointer}
 .chip:hover{background:var(--soft)}.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .sort{flex-direction:row;align-items:center;margin-inline-start:auto}
@@ -101,7 +101,7 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 .step.slow .state,.step.failed .state{background:var(--bad-soft);color:var(--bad)}.step.ok .state{background:var(--good-soft);color:var(--good)}.step.unknown .state,.step.ambiguous .state{background:var(--warn-soft);color:var(--warn)}
 .step[aria-selected=true]{background:var(--soft)}
 .why{background:var(--soft);border-radius:14px;padding:12px 18px;margin-top:8px;border-top:4px solid var(--p)}.tip{background:var(--warn-soft);color:var(--ink);padding:8px 12px;border-radius:9px}.src{font-size:13px;color:var(--ink2)}
-.finding{margin-top:12px}.step b small,.what b small,.learn h3 small{display:block;font-weight:400;font-size:12.5px;color:var(--ink2)}.who-does{color:var(--ink2)}
+.program{margin:2px 0 12px}.finding{margin-top:12px}.step b small,.what b small,.learn h3 small{display:block;font-weight:400;font-size:12.5px;color:var(--ink2)}.who-does{color:var(--ink2)}
 /* the connection itself */
 .network{border-inline-start:6px solid var(--line)}.network.good{border-inline-start-color:var(--good)}.network.bad{border-inline-start-color:var(--bad)}
 .verdict{display:flex;gap:10px;align-items:center;font-size:19px;line-height:1.4}.verdict .i{flex:none;width:28px;height:28px}.good .verdict .i{color:var(--good)}.bad .verdict .i{color:var(--bad)}

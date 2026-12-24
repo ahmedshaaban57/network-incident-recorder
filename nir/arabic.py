@@ -98,7 +98,7 @@ ARABIC = {
     "Slowest connections": "أبطأ الاتصالات",
     "Each bar is one request, from its first measured moment to its last. Click a request to see its journey.":
         "كل شريط طلب واحد، من أول لحظة اتقاست لآخر لحظة، والوقت ماشي من الشمال لليمين. اضغط على أي طلب عشان تشوف رحلته.",
-    "Search request or server": "دوّر على طلب أو سيرفر",
+    "Search request, server or program": "دوّر على طلب أو سيرفر أو برنامج",
     "Show requests that were slow in": "ورّيني الطلبات البطيئة في",
     "All": "الكل",
     "Slow: {step}": "بطيء في: {step}",
@@ -229,7 +229,8 @@ ARABIC = {
         "فتح صفحة بيبان كأنه حاجة واحدة، بس الكمبيوتر بيعمل الخطوات دي بالترتيب. والتأخير في أي واحدة فيهم بتحس بيه بنفس الشكل.",
     "How to record a file": "إزاي تسجّل ملف",
     "Packet capture": "تسجيل شبكة (Packet capture)",
-    "Best choice: it sees the wire itself.": "أحسن اختيار، لأنه شايف الشبكة نفسها.",
+    "Best choice: it sees the wire itself. Wireshark 5 or newer also writes down which program sent each packet.":
+        "أحسن اختيار، لأنه شايف الشبكة نفسها. وWireshark 5 أو أحدث بيكتب كمان أنهي برنامج بعت كل packet.",
     "<ol><li>Open Wireshark and double-click the network you use (Wi-Fi or Ethernet).</li><li>Repeat the slow action.</li>"
     "<li>Press the red square, then File, Save As, and save a .pcapng file.</li></ol>":
         "<ol><li>افتح Wireshark واضغط مرتين على الشبكة اللي بتستخدمها (Wi-Fi أو Ethernet).</li><li>كرر الحاجة البطيئة.</li>"
@@ -592,4 +593,39 @@ ARABIC = {
         "اتقاس الساعة {when}. ده بيوصف النت في اللحظة دي، مش يوم ما التسجيل اتعمل. وأوقات السيرفرات اللي برّه محسوب فيها "
         "الطريق للراوتر.",
     "A check is already running. Wait until it finishes.": "في فحص شغال دلوقتي. استنى لما يخلص.",
+    # which program made the request
+    "Program:": "البرنامج:",
+    "Program: unknown": "البرنامج: مش معروف",
+    "The program that made this request: {program}.": "البرنامج اللي عمل الطلب ده: {program}.",
+    "To know the program next time:": "عشان تعرف البرنامج المرة الجاية:",
+    "This recording does not say which program sent each packet.": "التسجيل ده مش مكتوب فيه أنهي برنامج بعت كل packet.",
+    "Record again with Wireshark 5 or newer and save the file as pcapng: it writes the names down by itself. If they are "
+    "still missing, open Capture, Options, Output in Wireshark and choose \"Record process IDs and names\". Names cannot "
+    "be added to an old recording.":
+        "سجّل تاني بـ Wireshark 5 أو أحدث واحفظ الملف pcapng: هو بيكتب الأسماء لوحده. لو لسه مش موجودة، افتح في Wireshark: "
+        "Capture وبعدها Options وبعدها Output، واختار \"Record process IDs and names\". مينفعش نضيف الأسماء لتسجيل قديم.",
+    "The recording names programs, but none for this connection. Wireshark can only see the name while the "
+    "connection is open, so very short ones can be missed. It also cannot name a program on another computer.":
+        "التسجيل فيه أسماء برامج، بس مفيش اسم للاتصال ده. Wireshark بيشوف الاسم والاتصال مفتوح بس، فالاتصالات القصيرة جدًا "
+        "ممكن تفوته. وكمان مينفعش يعرف اسم برنامج على كمبيوتر تاني.",
+    "Repeat the slow action while recording on the computer that makes the request.":
+        "كرّر الحاجة البطيئة وانت بتسجّل على الكمبيوتر اللي بيعمل الطلب.",
+    "The Wireshark on this computer is older than version 5, so it cannot read program names.":
+        "الـ Wireshark اللي على الكمبيوتر ده أقدم من نسخة 5، فمش بيعرف يقرا أسماء البرامج.",
+    "Install Wireshark 5 or newer, then record again.": "نزّل Wireshark 5 أو أحدث، وبعدين سجّل تاني.",
+    "Both ends of this connection are on the same computer and only one program was seen, so it could be the one "
+    "that asked or the one that answered.":
+        "طرفين الاتصال ده على نفس الكمبيوتر، وظهر برنامج واحد بس، فممكن يكون هو اللي سأل أو هو اللي رد.",
+    "Record again: a longer connection gives Wireshark time to see both programs.":
+        "سجّل تاني: الاتصال الأطول بيدّي Wireshark وقت يشوف البرنامجين.",
+    "This looks like a recording made on the server: {program} answered here. The program that made the request is on "
+    "the other computer.":
+        "واضح إن التسجيل ده اتعمل على السيرفر: {program} هو اللي رد هنا. البرنامج اللي عمل الطلب على الكمبيوتر التاني.",
+    "Record on the computer that makes the request.": "سجّل على الكمبيوتر اللي بيعمل الطلب.",
+    "This recording was added before {name} could read program names.":
+        "التسجيل ده اتضاف قبل ما {name} يعرف يقرا أسماء البرامج.",
+    "Start with an empty database, then add the recording again.": "ابدأ بقاعدة بيانات فاضية، وبعدين ضيف التسجيل تاني.",
+    "This kind of file does not name the program. A HAR or curl file comes from the program that wrote it.":
+        "النوع ده من الملفات مش بيكتب اسم البرنامج. ملف HAR أو curl بيبقى جاي من البرنامج اللي كتبه.",
+    "Add a Wireshark 5 recording (pcapng) of the same request.": "ضيف تسجيل Wireshark 5 (pcapng) لنفس الطلب.",
 }

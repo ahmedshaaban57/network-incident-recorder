@@ -7,7 +7,7 @@ from __future__ import annotations
 import html
 import os
 
-from . import gui
+from . import gui, programs
 from .compare import CHANGED_MS, CHANGED_REL, FEW
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -176,7 +176,7 @@ def explorer(a, answer_request: str | None) -> str:
     slow_in = [p for p in list(PHASES) + list(COMPOSITES) if any(dict(steps(r[2])).get(p) and
                dict(steps(r[2]))[p].slow for r in rows)]
     if len(rows) > 1:
-        search = esc(tr("Search request or server"))
+        search = esc(tr("Search request, server or program"))
         h.append(f"<div class='filters'><input type='search' id='q' placeholder='{search}' aria-label='{search}'>"
                  f"<div class='chips' role='group' aria-label='{esc(tr('Show requests that were slow in'))}'>"
                  f"<button type='button' class='chip on' data-slow=''>{tr('All')}</button>" + "".join(
@@ -194,12 +194,13 @@ def explorer(a, answer_request: str | None) -> str:
             f"<i class='bar b-{css(p)}' style='left:{(ph.start.ts_us - t0) / 1000 / top * 100:.3f}%;"
             f"width:{ph.duration_ms / top * 100:.3f}%' data-tip='{esc(gui._ms(ph.duration_ms))}' "
             f"data-tip2='{esc(_plain(p)[0])}{esc(' ' + tr('(slow)')) if ph.slow else ''}'></i>" for p, ph in obs)
+        prog = programs.short(t.program) if t.program else ""
         text = tr("nothing could be timed") if not obs else gui._ms(total)
         slows = " ".join(p for p, ph in steps(t) if ph.slow)
         h.append(f"<button type='button' class='row{' on' if i == chosen else ''}' data-i='{i}' data-order='{order}' "
-                 f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc((t.request_id + ' ' + host).lower())}' "
+                 f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc(' '.join((t.request_id, host, prog)).lower())}' "
                  f"aria-pressed='{'true' if i == chosen else 'false'}'>"
-                 f"<span class='who'><b>{esc(t.request_id)}</b><small>{esc(host)}</small></span>"
+                 f"<span class='who'><b>{esc(t.request_id)}</b><small>{esc(host)}</small>{f'<small>{esc(prog)}</small>' if prog else ''}</span>"
                  f"<span class='plot'>{bars}</span><span class='sum'>{esc(text)}</span></button>")
     h.append(f"</div><p id='nomatch' class='muted' hidden>{tr('No request matches this filter.')}</p></div>")
     if total_rows > len(rows):
@@ -211,6 +212,15 @@ def explorer(a, answer_request: str | None) -> str:
     return "".join(h)
 
 
+def program(t) -> str:
+    """Which program made the request, or why that is unknown and how to get it next time."""
+    if t.program:
+        return f"<p class='program'><b>{tr('Program:')}</b> <bdi>{esc(t.program)}</bdi></p>"
+    reason, hint = programs.why(t.program_note)
+    return (f"<details class='program'><summary><b>{tr('Program: unknown')}</b></summary><p>{esc(reason)}</p>"
+            f"<p class='tip'><b>{tr('To know the program next time:')}</b> {esc(hint)}</p></details>")
+
+
 def journey(t, i: int, shown: bool) -> str:
     """The steps of one request in order; clicking a step explains it and cites its evidence."""
     items = steps(t)
@@ -218,7 +228,7 @@ def journey(t, i: int, shown: bool) -> str:
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
     h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>{tr('The journey of')} "
-         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3><div class='steps' role='tablist'>"]
+         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{program(t)}<div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
         st = state(ph)
         ic, words = STATE[st]

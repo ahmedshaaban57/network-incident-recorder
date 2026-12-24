@@ -62,6 +62,7 @@ on its own terms.
 | Big captures divided by connection | Own design | - | `test_split.py` |
 | Is the connection weak? Per-server round trip and loss from a capture (schema 1.5) | Own design | `evidence/lab-network/` | `test_network.py` |
 | Connections that never opened: refused, or no reply (schema 1.6) | Competitor study N3 | - | `test_unopened.py` |
+| Which program made each request, or why it is unknown (schema 1.7) | Competitor study (Wireshark 5), own finding **P1** (not REA) | `evidence/lab-programs/` | `test_programs.py` (needs TShark 5 for 3 of its tests) |
 | Version in the page footer; a second start opens the page that is already running | Own design | - | `test_version.py`, `test_dashboard_port.py` |
 | Compressed captures (`.pcapng.gz`, `.pcapng.zst`) | TShark opens them; only the recognition is ours | - | `test_ingest.py` |
 | Live check: router or beyond it | Own design | - | `test_livecheck.py` |

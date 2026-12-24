@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 
+from . import programs
 from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis, summarize
 from .schema import PHASES, lookup_failed
 
@@ -53,7 +54,7 @@ def render_text(a: Analysis) -> str:
     out.append("(* exceeds threshold, ~ joined by inference, ! sources disagree, "
                "skipped = phase not performed, - = not recorded, + = combined span, e.g. dns+tcp or dns+wait)")
     for t in a.requests:
-        out += ["", f"== {t.request_id} =="]
+        out += ["", f"== {t.request_id} ==", f"  Program: {programs.sentence(t)}"]
         for e in t.events:
             off = (e.ts_us - t.first_us) / 1000.0
             flag = " [arrived out of order]" if e.out_of_order else ""
@@ -193,7 +194,7 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
     md.append("")
     md += ["## Evidence", ""]
     for t in a.requests:
-        md += [f"### {t.request_id}", "", "| offset | timestamp | event | joined via | source | observer |",
+        md += [f"### {t.request_id}", "", f"Program: {programs.sentence(t)}", "", "| offset | timestamp | event | joined via | source | observer |",
                "|---:|---|---|---|---|---|"]
         for e in t.events:
             off = (e.ts_us - t.first_us) / 1000.0
@@ -216,6 +217,8 @@ def render_json(a: Analysis) -> str:
         "requests": [{
             "request_id": t.request_id,
             "finding": t.finding,
+            "program": t.program,
+            **({} if t.program else {"program_unknown": dict(zip(("reason", "hint"), programs.why(t.program_note)))}),
             "delay_phase": t.delay_phase,
             "phases": {p: {"status": ph.status, "duration_ms": ph.duration_ms, "slow": ph.slow,
                            "reason": ph.reason, "observer": ph.observer,
