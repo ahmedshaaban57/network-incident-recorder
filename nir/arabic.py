@@ -416,6 +416,14 @@ ARABIC = {
     "server logs) also give this number.":
         "الاتصال ده HTTP/3 والتسجيل مفيهوش مفاتيح الجلسة: سجّل تاني و SSLKEYLOGFILE متظبط في المتصفح، وضيف ملف المفاتيح مع "
         "التسجيل في نفس المرة. أحداث من جوه البرنامج (OpenTelemetry أو سجلات السيرفر) بتدي الرقم ده برضه.",
+    "The key file has no keys for this connection: it was probably opened by another program or browser window, or "
+    "before the keys were being saved. Close that window, then open the page only in the window that saves the keys.":
+        "ملف المفاتيح مافيهوش مفاتيح الاتصال ده: غالبًا فتحه برنامج تاني أو شباك متصفح تاني، أو اتفتح قبل ما المفاتيح تبدأ "
+        "تتحفظ. اقفل الشباك ده، وافتح الصفحة بس في الشباك اللي بيحفظ المفاتيح.",
+    "The key file has the keys for this connection, but the request could not be read: some packets are probably "
+    "missing from the capture. Record again, and start the recording before you open the page.":
+        "ملف المفاتيح فيه مفاتيح الاتصال ده، بس ماقدرناش نقرا الطلب: غالبًا فيه packets ناقصة من التسجيل. سجّل تاني، وابدأ "
+        "التسجيل قبل ما تفتح الصفحة.",
     "This tool times DNS together with another step and one of its two moments is missing: re-export the tool's full "
     "output for this request, or add a packet capture to time DNS and TCP separately.":
         "الأداة دي بتقيس DNS مع خطوة تانية، وفي لحظة من الاتنين ناقصة: طلّع ناتج الأداة كامل للطلب ده، أو ضيف تسجيل شبكة "

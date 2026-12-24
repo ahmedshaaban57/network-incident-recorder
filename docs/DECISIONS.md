@@ -47,6 +47,12 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Windows ping through `iphlpapi.dll`, not `ping.exe` | `ping` and `ipconfig` print in the system's language. |
 | Firefox and geckodriver downloaded for the lab (about 110 MB) | To test with the real Firefox. Lab only, not needed to use Stallmark. |
 
+## Decision of 24 December 2026 (PR 29)
+
+| Decision | Reason |
+|---|---|
+| TShark's `tcp.reassemble_out_of_order` is used only for connections that need it, and only when it shows at least as much | Without it, one swapped packet stops the decryption of a connection. With it everywhere, a packet that is really missing hides everything after it: `zeek-http_bro.org.pcap` would lose 5 numbers. A capture in good order is still read once. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

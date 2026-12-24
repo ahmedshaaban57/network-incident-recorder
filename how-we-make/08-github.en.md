@@ -148,7 +148,7 @@ The button **Draft a new release** has a confusing name: it only opens the writi
 
 **The state on 22 December:** no tags, no releases and no saved draft. If you opened "Draft a new release" and closed it without saving, nothing happened.
 
-**Why a pre-release and not a normal one?** The new viewer has not been tried on Windows yet. It would be wrong to call it final before that.
+**Why a pre-release and not a normal one?** It has been tried on one Windows laptop only, and the first real recording there still found a bug. It would be wrong to call it final so early.
 
 ## How to make a release yourself
 
@@ -233,6 +233,7 @@ This is **different** from a release:
 | 26 | Inside HTTP/2 and HTTP/3, Firefox, the internet check, the new logo, bigger captures | 22 |
 | 27 | The desktop icon, one version in both places, connections that never opened | 23 |
 | 28 | The final logo: an S made of network nodes | 23 |
+| 29 | Reading connections whose packets were captured out of order | 24 |
 
 ## Questions you may get
 
