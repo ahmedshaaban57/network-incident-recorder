@@ -26,7 +26,8 @@ check below, and only when you press its button.
 
 1. Install [Python 3.10 or newer](https://www.python.org/downloads/) (tick "Add python.exe to PATH")
    and, for packet captures, [Wireshark](https://www.wireshark.org/download.html).
-2. Download this repository and double-click **`START_NIR.bat`**. The first time it installs Stallmark
+2. Download this repository (**Code** > **Download ZIP**, then right-click the zip and choose **Extract All**) and
+   double-click **`START_NIR.bat`** in the extracted folder. The first time it installs Stallmark
    into the folder (about a minute), then your browser opens on http://127.0.0.1:8765/.
 3. Drop your file on the page, type the branch and service, and press
    **Find where the delay started**. (`START_NIR.bat demo` shows an example incident.)

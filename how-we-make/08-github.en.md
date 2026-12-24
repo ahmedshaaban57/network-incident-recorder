@@ -1,6 +1,6 @@
 # 8. Everything we did on GitHub, step by step
 
-This page assumes you have never used GitHub. Each step says **what we did, how, and why**. The facts come from the repository itself on 22 December 2026; dates are UTC.
+This page assumes you have never used GitHub. Each step says **what we did, how, and why**. The facts come from the repository itself, last checked on 24 December 2026; dates are UTC.
 
 ## First: Git and GitHub are not the same thing
 
@@ -144,15 +144,21 @@ The button **Draft a new release** has a confusing name: it only opens the writi
 
 **Done:** the number `0.4.0rc1` was written in the code and the README was prepared.
 
-**Not done:** the release itself. The cloud machine tried to upload the tag and GitHub refused with a 403, meaning "you are not allowed". So it was left as a step for Ahmed.
+**What Claude could not do:** the release itself. The cloud machine tried to upload the tag and GitHub refused with a 403, meaning "you are not allowed". So it was left as a step for Ahmed.
 
-**The state on 22 December:** no tags, no releases and no saved draft. If you opened "Draft a new release" and closed it without saving, nothing happened.
+**What Ahmed did on 24 December, in this order:**
+
+1. **Repeated the real test on the laptop first.** It showed the server's time, so nothing known was broken.
+2. **Made the repository public,** so that people can see and download it.
+3. **Published the pre-release** `v0.4.0-rc1` from `master`, at commit `9efc4e8`. The **tag** fixes that number to that commit for good: `master` can keep changing, and the tag still gives the same files.
+
+**What we checked after that:** Claude opened the page without signing in, saw the **Pre-release** label, downloaded the zip and ran all 321 tests from it on Linux. A first start from the zip on a Windows computer without Stallmark has not been tried.
 
 **Why a pre-release and not a normal one?** It has been tried on one Windows laptop only, and the first real recording there still found a bug. It would be wrong to call it final so early.
 
 ## How to make a release yourself
 
-Do this after trying the program on the laptop.
+These are the steps Ahmed followed. For the next version, change the number.
 
 1. Open the repository page. On the right, click **Releases**.
 2. Click **Draft a new release**.
@@ -165,8 +171,13 @@ Do this after trying the program on the laptop.
 First public test version of Stallmark.
 Drop a packet capture, HAR, or other supported file, and it tells you
 which step of a slow request took the time.
-Windows: download the zip, unzip it, and double-click START_NIR.bat.
-Needs Python 3.10+, and Wireshark for packet captures.
+
+Start on Windows
+1. Install Python 3.10 or newer (tick "Add python.exe to PATH").
+   For network captures, install Wireshark too.
+2. Under Assets, download "Source code (zip)". Right-click it and
+   choose Extract All.
+3. In the extracted folder, double-click START_NIR.bat.
 ```
 
 7. Tick the box that mentions **pre-release**.
@@ -235,6 +246,7 @@ This is **different** from a release:
 | 28 | The final logo: an S made of network nodes | 23 |
 | 29 | Reading connections whose packets were captured out of order | 24 |
 | 30 | A clear message for spare browser connections | 24 |
+| 31 | This page after going public and the first pre-release | 24 |
 
 ## Questions you may get
 
