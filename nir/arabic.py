@@ -424,6 +424,10 @@ ARABIC = {
     "missing from the capture. Record again, and start the recording before you open the page.":
         "ملف المفاتيح فيه مفاتيح الاتصال ده، بس ماقدرناش نقرا الطلب: غالبًا فيه packets ناقصة من التسجيل. سجّل تاني، وابدأ "
         "التسجيل قبل ما تفتح الصفحة.",
+    "No request was sent on this connection during the recording, so there is nothing to measure: browsers often open a "
+    "spare connection and never use it. Look at the other requests to the same site.":
+        "مفيش أي طلب اتبعت على الاتصال ده وقت التسجيل، فمفيش حاجة تتقاس: المتصفحات كتير بتفتح اتصال احتياطي ومابتستخدموش. بص على "
+        "الطلبات التانية لنفس الموقع.",
     "This tool times DNS together with another step and one of its two moments is missing: re-export the tool's full "
     "output for this request, or add a packet capture to time DNS and TCP separately.":
         "الأداة دي بتقيس DNS مع خطوة تانية، وفي لحظة من الاتنين ناقصة: طلّع ناتج الأداة كامل للطلب ده، أو ضيف تسجيل شبكة "

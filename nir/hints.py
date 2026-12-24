@@ -14,6 +14,7 @@ from .i18n import tr
 HTTPS_NO_KEYS = "not decrypted (no TLS key log)"
 KEYS_ELSEWHERE = "not decrypted (the TLS key log has no keys for it)"
 KEYS_UNREAD = "not decrypted (although the TLS key log has its keys)"
+SPARE = "was decrypted and carried no request"
 QUIC_MARK = "HTTP/3 on QUIC connection"
 
 REASONS = {
@@ -45,6 +46,9 @@ _ELSEWHERE = ("The key file has no keys for this connection: it was probably ope
               "before the keys were being saved. Close that window, then open the page only in the window that saves the keys.")
 _UNREAD = ("The key file has the keys for this connection, but the request could not be read: some packets are probably "
            "missing from the capture. Record again, and start the recording before you open the page.")
+
+_SPARE = ("No request was sent on this connection during the recording, so there is nothing to measure: browsers often "
+          "open a spare connection and never use it. Look at the other requests to the same site.")
 
 _COMPOSITE = ("This tool times DNS together with another step and one of its two moments is missing: re-export "
               "the tool's full output for this request, or add a packet capture to time DNS and TCP separately.")
@@ -118,7 +122,7 @@ def hint_for(phase: str, keys: list, events: list, missing: str = "") -> str:
     for key in keys:
         h = HINTS[key]
         if key in ("no_events", "missing_edge") and phase in ("app", "transfer"):
-            known = next((text for mark, text in ((KEYS_ELSEWHERE, _ELSEWHERE), (KEYS_UNREAD, _UNREAD), (QUIC_MARK, _QUIC),
+            known = next((text for mark, text in ((SPARE, _SPARE), (KEYS_ELSEWHERE, _ELSEWHERE), (KEYS_UNREAD, _UNREAD), (QUIC_MARK, _QUIC),
                                                   (HTTPS_NO_KEYS, _HTTPS)) if mark in notes), None)
             if known:
                 out.append(tr(known))
