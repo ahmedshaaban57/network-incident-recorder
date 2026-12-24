@@ -88,14 +88,13 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 |---|---:|---:|---:|---:|
 | Known-answer lab: delays added on purpose (slow DNS, high RTT, slow TLS, slow server, lost packets), real curl and headless Chrome; Stallmark must blame the right step and match TShark within 1 ms | 88 | 68 | 8 | 12 |
 | Honesty: evidence or packets deleted; Stallmark must say `unknown`, never guess | 538 | 529 | 0 | 9 |
-| Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 121 | 8 | 22 |
+| Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 125 | 4 | 22 |
 | Bad input: 2,200 fuzzed files for 11 importers and 29 command-line mistakes; no crash, a clear message | 2229 | 2229 | 0 | 0 |
 | Very large capture (427 MB, 4.1 million packets) | 3 | 3 | 0 | 0 |
-| **all** | **3009** | **2950** | **16** | **43** |
+| **all** | **3009** | **2954** | **12** | **43** |
 
-Before the fixes of phase 4 the same suite had 676 failures. None of the 16 left is a wrong number:
-8 are browser behaviour or a wrong lab expectation, 4 are packets with identical timestamps that
-Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cut-off captures. Each has its root cause in the report.
+Before the fixes of phase 4 the same suite had 676 failures. None of the 12 left is a wrong number:
+8 are browser behaviour or a wrong lab expectation, and 4 are a known design limit for cut-off captures. Each has its root cause in the report.
 
 ## Honest limitations
 
@@ -114,9 +113,10 @@ Stallmark honestly reports as `ambiguous`, and 4 are a known design limit for cu
   with real `tc netem` (for example in WSL) has not been run yet.
 - **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the
   provider's network, and a VPN changes what is measured.
-- **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic with the
-  right answer for the lab capture, and the desktop icon, the sync at start and the live check worked.
-  `RECORD_WITH_KEYS.bat` and the Compare page have not been tried on Windows yet.
+- **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic, adding a
+  file gave the right answer for the lab capture, and the Compare page, the desktop icon, the sync at
+  start and the live check worked. The first real recording with `RECORD_WITH_KEYS.bat` there showed
+  a fault with packets captured out of order. It is fixed, but the fix has not run on Windows yet.
 
 ## Future work (not built yet)
 

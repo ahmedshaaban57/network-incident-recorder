@@ -62,7 +62,7 @@ import subprocess
 import sys
 from array import array
 
-from ..hints import HTTPS_NO_KEYS, QUIC_MARK
+from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, QUIC_MARK
 from ..importer import file_sha256
 from ..schema import connection_refused, lookup_failed, no_reply
 from .common import iso_from_epoch
@@ -85,7 +85,7 @@ FIELDS = [
     "tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
-    "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset",
+    "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random",
 ] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS
 # RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
 RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
@@ -340,14 +340,86 @@ _STREAMS = ("tcp.stream", "quic.connection.number")
 _FRAME_FIELDS = ("frame.number", "dns.retransmit_request_in", "dns.response_to", "http.request_in")
 
 
+# Read only in the second look at a connection whose packets were captured out of order.
+_ORDER_FIELDS = ("tcp.seq", "tcp.ack", "tcp.flags.fin")
+# Flags that a later packet can explain: the bytes were not missing, they came late.
+_DISORDER = ("tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment", "tcp.analysis.out_of_order")
+
+
 def _read_rows(path: str, tshark: str, keylog, warnings, pool, frames=None, prefix: str = "") -> list:
-    """Run TShark once over `path`. A capture cut short (TShark exits non-zero, saying the
+    """Read `path`, and read again the connections whose packets were captured out of order.
+
+    TShark takes TCP data in capture order unless told otherwise. When two packets of one connection
+    are swapped (seen on Wi-Fi), it cannot decrypt what follows, so the request on it is lost to
+    us. With tcp.reassemble_out_of_order it puts them back in order, but then a packet that is
+    really missing hides everything after it. So each connection keeps the reading that shows more."""
+    rows = _read_once(path, tshark, keylog, warnings, pool, frames, prefix)
+    streams = {r.get("tcp.stream") for r in rows if any(_true(r.get(k)) for k in _DISORDER)} - {None}
+    if not streams:
+        return rows
+    try:
+        again = _read_once(path, tshark, keylog, None, pool, frames, prefix, streams)
+    except PcapError:   # a TShark without this setting: keep the first reading
+        return rows
+    before, after = _readable(rows, streams), _readable(again, streams)
+    better = {s for s in streams if after.get(s, 0) >= before.get(s, 0)}
+    second = {r["frame.number"]: r for r in again if r.get("tcp.stream") in better}
+    return [second.get(r["frame.number"], r) if r.get("tcp.stream") in better else r for r in rows]
+
+
+def _readable(rows: list, streams: set) -> dict:
+    """TCP stream -> how many messages TShark could read in it."""
+    out: dict = {}
+    for r in rows:
+        s = r.get("tcp.stream")
+        if s in streams:
+            out[s] = out.get(s, 0) + (len(_vals(r, "http.request")) + len(_vals(r, "http.response"))
+                                      + len(_vals(r, "http2.type")) + _vals(r, "tls.record.content_type").count("23"))
+    return out
+
+
+def _late_not_lost(found: list) -> set:
+    """Positions in `found` whose "segment missing" flag was answered by a packet captured later.
+    `found` holds (position, stream, source port, seq, next seq, ack, flags) of each TCP packet."""
+    spans: dict = {}
+    for _, stream, port, seq, end, _, _ in found:
+        spans.setdefault((stream, port), []).append((seq, end))
+    whole: dict = {}   # (stream, port) -> the byte up to which nothing is missing
+    for side, parts in spans.items():
+        parts.sort()
+        reached = parts[0][0]
+        for seq, end in parts:
+            if seq > reached:
+                break
+            reached = max(reached, end)
+        whole[side] = reached
+    ports: dict = {}
+    for stream, port in spans:
+        ports.setdefault(stream, []).append(port)
+    late = set()
+    for at, stream, port, seq, _, ack, flags in found:
+        other = next((whole[stream, p] for p in ports[stream] if p != port), 0)
+        if ("tcp.analysis.lost_segment" not in flags or whole[stream, port] >= seq) \
+                and ("tcp.analysis.ack_lost_segment" not in flags or other >= ack) and flags:
+            late.add(at)
+    return late
+
+
+def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, prefix: str = "", reorder=None) -> list:
+    """Run TShark once over `path`, or with `reorder` over those TCP streams only, putting their
+    segments back in order. A capture cut short (TShark exits non-zero, saying the
     file was cut short or is damaged, but prints valid JSON on stdout) still returns the packets read, and the reason is appended to `warnings`;
     any other non-zero exit raises PcapError. For a part of a bigger capture, `frames` maps its frame
     numbers to those of the capture and `prefix` marks its stream numbers."""
     # One pass, not two (-2): TShark 4.2 leaves HTTP/3 out of a two-pass run, and the numbers NIR
     # reads are the same in both (docs/DECISIONS.md D12).
-    cmd = [tshark, "-n", "-r", path, "-Y", DISPLAY_FILTER, "-T", "json"]
+    show = DISPLAY_FILTER
+    if reorder and len(reorder) <= 200:   # more would not fit in a Windows command line
+        show = f"({show}) && tcp.stream in {{{', '.join(sorted(s[len(prefix):] for s in reorder))}}}"
+    cmd = [tshark, "-n", "-r", path, "-Y", show, "-T", "json"]
+    if reorder:
+        cmd += ["-o", "tcp.reassemble_out_of_order:TRUE"] + [a for f in _ORDER_FIELDS for a in ("-e", f)]
+    found: list = []
     if keylog:
         cmd += ["-o", f"tls.keylog_file:{keylog}"]
     # TShark's JSON goes to a temporary file and is read one packet at a time: a 427 MB capture
@@ -379,6 +451,14 @@ def _read_rows(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                     for k in _STREAMS:
                         if k in layers:
                             layers[k] = [prefix + x for x in layers[k]]
+                if reorder:
+                    if "tcp.stream" not in layers or layers["tcp.stream"][-1] not in reorder:
+                        continue
+                    seq, ack, fin = (layers.pop(k, ["0"])[-1] for k in _ORDER_FIELDS)
+                    size = int((layers.get("tcp.len") or ["0"])[-1])
+                    size += _true(fin) + _true((layers.get("tcp.flags.syn") or [None])[-1])
+                    found.append((len(rows), layers["tcp.stream"][-1], layers["tcp.srcport"][-1], int(seq), int(seq) + size,
+                                  int(ack), [k for k in GAPS if k in layers and _true(layers[k][-1])]))
                 # Share the field names and short values between rows: each packet is decoded on
                 # its own, so without this every row held its own copies (B1, memory).
                 values = []
@@ -392,6 +472,9 @@ def _read_rows(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                 if shape is None:
                     shape = shapes[names] = {sys.intern(k): i for i, k in enumerate(names)}
                 rows.append(_Row(shape, tuple(values)))
+    for at in _late_not_lost(found):
+        shape, values = rows[at].shape, rows[at].values
+        rows[at].values = tuple("0" if k in GAPS else values[i] for k, i in shape.items())
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
     if not complete:
@@ -472,7 +555,9 @@ def _tls_handshake(st: dict) -> int | None:
             s = sh
     if c is None or s is None:
         return None
-    return max(c, s)
+    # Captured out of order, a late packet can complete the whole handshake in the ClientHello's
+    # frame: 0.0 ms would be false, so the end stays unknown.
+    return max(c, s) if st["tls_ch"] is None or max(c, s) > st["tls_ch"] else None
 
 
 def _carried_request(st: dict) -> bool:
@@ -607,7 +692,7 @@ def _quic_connections(rows) -> list[dict]:
             end, how = None, None
         versions = sorted({v for r in initials for v in _vals(r, "quic.version")})
         out.append({
-            "num": num, "conn": None, "host": (_vals(ch, "tls.handshake.extensions_server_name") or [None])[0],
+            "num": num, "conn": None, "randoms": _vals(ch, "tls.handshake.random"), "host": (_vals(ch, "tls.handshake.extensions_server_name") or [None])[0],
             "start": fn(initials[0]), "ch_sends": ch_sends,
             "server_initial": next((fn(r) for r in srv if "initial" in _quic_types(r)), None),
             "retry": next((fn(r) for r in srv if "retry" in _quic_types(r)), None),
@@ -679,13 +764,13 @@ def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limi
     return out
 
 
-def _quic_events(ev, by_frame, q: dict, cap: str, named) -> list:
+def _quic_events(ev, by_frame, q: dict, cap: str, named, unread: str = HTTPS_NO_KEYS) -> list:
     """Events of one QUIC connection: tcp skipped, tls (the handshake), and the requests on it if
     the key log let TShark read them. Without keys app/transfer stay unknown (Q2)."""
     num = q["num"]
     q["conn"] = conn = f"{cap}:quic{num}"
     host = q["host"]
-    note = (f"{QUIC_MARK} {num} is encrypted: the requests on this connection cannot "
+    note = (f"{QUIC_MARK} {num} is encrypted, {unread}: the requests on this connection cannot "
             "be told apart and app/transfer are not measured, because requests, responses and "
             "session tickets all travel in encrypted 1-RTT packets (finding Q2); the connection "
             "is named by position" + (f"; server name {host} from the ClientHello SNI" if host else ""))
@@ -749,6 +834,21 @@ def _quic_events(ev, by_frame, q: dict, cap: str, named) -> list:
     return out
 
 
+def _key_ids(keylog: str | None) -> set:
+    """Client randoms in a TLS key log: each names the connection whose keys the line holds."""
+    if not keylog:
+        return set()
+    with open(keylog, encoding="utf-8", errors="replace") as fh:
+        return {p[1].lower() for p in (line.split() for line in fh) if len(p) >= 3 and not p[0].startswith("#")}
+
+
+def _unread(randoms: list, keylog: str | None, keys: set) -> str:
+    """Why the requests of an encrypted connection could not be read (a marker hints.py knows)."""
+    if not keylog:
+        return HTTPS_NO_KEYS
+    return KEYS_UNREAD if any(x.replace(":", "").lower() in keys for x in randoms) else KEYS_ELSEWHERE
+
+
 def convert(path: str, branch: str, service: str, tshark: str | None = None,
             keylog: str | None = None) -> tuple[list, dict]:
     sha = file_sha256(path)
@@ -778,6 +878,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         return e
 
     by_frame = _ByFrame(rows)
+    keys = _key_ids(keylog)
 
     # ---- DNS transactions -------------------------------------------------------------
     queries, retrans, answers = {}, [], {}
@@ -818,7 +919,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         st = streams.setdefault(s, {"syn": None, "synack": None, "client_port": None,
                                     "server_port": None, "requests": [], "responses": {},
                                     "server_data": [], "server_rst": [], "server_ip": None, "tls": False, "tls_ch": None,
-                                    "tls_sh": None, "tls13": False, "tls_recs": [], "sni": None,
+                                    "tls_sh": None, "randoms": [], "tls13": False, "tls_recs": [], "sni": None,
                                     "retr": [], "syn_retr": [], "synack_retr": [], "gaps": [], "last": 0, "h2": [], "exchanges": []})
         n = int(r["frame.number"])
         st["last"] = n
@@ -847,6 +948,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             st["tls_recs"].append((n, side, cts))
             if "1" in hs and st["tls_ch"] is None:
                 st["tls_ch"] = n
+                st["randoms"] = _vals(r, "tls.handshake.random")
                 st["sni"] = (_vals(r, "tls.handshake.extensions_server_name") or [None])[0]
             if "2" in hs and st["tls_sh"] is None:
                 st["tls_sh"] = n
@@ -859,8 +961,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             st["requests"].append(n)
             if st["client_port"] is None:
                 st["client_port"], st["server_port"] = r.get("tcp.srcport"), r.get("tcp.dstport")
-        if r.get("http.request_in"):
-            st["responses"][int(r["http.request_in"])] = n
+        for q in _vals(r, "http.request_in"):   # several when a late packet completes more than one
+            st["responses"][int(q)] = n
         if st["server_port"] is not None and r.get("tcp.srcport") == st["server_port"] \
                 and int(r.get("tcp.len") or 0) > 0:
             # On TLS only a decrypted application-data record is response data: TLS 1.3 servers
@@ -969,7 +1071,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 note = (f"HTTPS on TCP stream {sid} was decrypted and carried no request: a spare HTTP/2 "
                         "connection; the stream is named by position")
             else:
-                note = (f"HTTPS on TCP stream {sid} is {HTTPS_NO_KEYS}: the requests on this "
+                note = (f"HTTPS on TCP stream {sid} is {_unread(st['randoms'], keylog, keys)}: the requests on this "
                         "connection cannot be told apart and app/transfer are not measured, because "
                         "encrypted session tickets look like response data (finding L1); the stream is "
                         "named by position")
@@ -1029,7 +1131,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
 
     # ---- QUIC connections (HTTP/3) ---------------------------------------------------
     for q in quic:
-        events.extend(_quic_events(ev, by_frame, q, cap, named))
+        events.extend(_quic_events(ev, by_frame, q, cap, named, _unread(q["randoms"], keylog, keys)))
         block_end[q["conn"]] = len(events)
         if q["host"]:
             q_ts = float(by_frame[q["start"]]["frame.time_epoch"])

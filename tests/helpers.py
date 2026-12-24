@@ -22,3 +22,37 @@ def rea_packets(name):
 
 def by_frame(packets):
     return {int(p["frame.number"]): p for p in packets}
+
+
+def rewrite_pcap(source, target, order):
+    """Copy a classic pcap. `order` gets the number of packets and returns, for each place in the new
+    file, the number (from 1) of the packet to put there. The times stay with the places, so
+    swapping two numbers gives a capture in which those packets arrived in the other order."""
+    import struct
+    with open(source, "rb") as fh:
+        data = fh.read()
+    end = "<" if data[:4] in (b"\xd4\xc3\xb2\xa1", b"\x4d\x3c\xb2\xa1") else ">"
+    packets, at = [], 24
+    while at < len(data):
+        size = struct.unpack(end + "I", data[at + 8:at + 12])[0]
+        packets.append((data[at:at + 8], data[at + 8:at + 16 + size]))
+        at += 16 + size
+    with open(target, "wb") as fh:
+        fh.write(data[:24])
+        for place, n in order(len(packets)):
+            fh.write(packets[place - 1][0] + packets[n - 1][1])
+
+
+def swapped(*pairs):
+    """An `order` for rewrite_pcap: each pair of packets changes places."""
+    def order(count):
+        put = {p: p for p in range(1, count + 1)}
+        for a, b in pairs:
+            put[a], put[b] = put[b], put[a]
+        return put.items()
+    return order
+
+
+def without(*frames):
+    """An `order` for rewrite_pcap: these packets are missing."""
+    return lambda count: [(p, p) for p in range(1, count + 1) if p not in frames]

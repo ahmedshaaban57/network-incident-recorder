@@ -160,6 +160,8 @@ Start recording **before** you open the site. If you start later, DNS and TCP wi
 5. In Stallmark choose **two files together**: the recording, and `captures\keys.txt` from the project folder.
 6. You should now see a time under "Waiting for the server" for each request.
 
+**Still unknown?** Press the request: the page says why. If the key file has no keys for the connection, another program or window opened it. If the keys are there but packets are missing, record again and start before you open the page.
+
 **Warning:** whoever has both files can read everything you did in that window, passwords included. Do not sign in to anything important there, never send the files to anyone, and delete them when you finish. Git is set to ignore the `captures` folder.
 
 On Linux or macOS: `SSLKEYLOGFILE=~/keys.txt firefox`, after closing every Firefox window.

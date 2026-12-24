@@ -48,6 +48,11 @@ just under the 4 GiB limit, so a larger capture will need more. The totals are n
 
 **Second update, 22 December 2026 (PR 26):** run again after the HTTP/2, HTTP/3 and splitting work. All groups gave the same counts as before, and the lab again in its short form (one try per case) had only the same 2 failures. The 427 MB capture: conversion 306 s and 3.76 GiB, import 0.02 GiB, summary 3.97 GiB. One check was corrected: it said a QUIC number is always a guess, but a public capture with its keys inside is now readable. The check now demands that TShark itself shows the decrypted frames and that its times give the same number.
 
+**Third update, 24 December 2026 (packets captured out of order, O2 fixed):** connections with packets out of order are now read
+a second time with TShark's own reordering switched on, so the 4 O2 cases pass. The data groups were run again: out-of-order copies
+8 of 8, every other group as before. The 427 MB capture still
+passes: conversion 306 s and 3.95 GiB (3.76 before), import 0.02 GiB, summary 3.97 GiB, under the 4 GiB limit. The lab was not run again. The totals are now 2954 pass, 12 fail, 43 not run.
+
 **Fixed in phase 4** (PR in brackets): E1 CLI errors (#13), F1-F5 importer crashes and an OTel hang
 (#13), F6 a JSON file given as a capture made TShark 4.6 slow (#16), H1 hints for composite phases
 (#14), O1 out-of-order captures (#15), B1 memory and quadratic time on big captures (#16), L1 late

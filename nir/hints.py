@@ -12,6 +12,8 @@ from .i18n import tr
 
 # Markers the pcap converter writes into `correlation`, used to pick a more specific hint.
 HTTPS_NO_KEYS = "not decrypted (no TLS key log)"
+KEYS_ELSEWHERE = "not decrypted (the TLS key log has no keys for it)"
+KEYS_UNREAD = "not decrypted (although the TLS key log has its keys)"
 QUIC_MARK = "HTTP/3 on QUIC connection"
 
 REASONS = {
@@ -38,6 +40,11 @@ _HTTPS = ("The traffic is HTTPS and the capture has no session keys: record agai
 _QUIC = ("This connection is HTTP/3 and the capture has no session keys: record again with SSLKEYLOGFILE set "
          "in the browser, and add that file together with the capture. App-side events (OpenTelemetry spans, "
          "server logs) also give this number.")
+
+_ELSEWHERE = ("The key file has no keys for this connection: it was probably opened by another program or browser window, or "
+              "before the keys were being saved. Close that window, then open the page only in the window that saves the keys.")
+_UNREAD = ("The key file has the keys for this connection, but the request could not be read: some packets are probably "
+           "missing from the capture. Record again, and start the recording before you open the page.")
 
 _COMPOSITE = ("This tool times DNS together with another step and one of its two moments is missing: re-export "
               "the tool's full output for this request, or add a packet capture to time DNS and TCP separately.")
@@ -111,11 +118,10 @@ def hint_for(phase: str, keys: list, events: list, missing: str = "") -> str:
     for key in keys:
         h = HINTS[key]
         if key in ("no_events", "missing_edge") and phase in ("app", "transfer"):
-            if HTTPS_NO_KEYS in notes:
-                out.append(tr(_HTTPS))
-                continue
-            if QUIC_MARK in notes:
-                out.append(tr(_QUIC))
+            known = next((text for mark, text in ((KEYS_ELSEWHERE, _ELSEWHERE), (KEYS_UNREAD, _UNREAD), (QUIC_MARK, _QUIC),
+                                                  (HTTPS_NO_KEYS, _HTTPS)) if mark in notes), None)
+            if known:
+                out.append(tr(known))
                 continue
         if key == "no_events":
             h = h[phase]
