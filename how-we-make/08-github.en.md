@@ -234,6 +234,7 @@ This is **different** from a release:
 | 27 | The desktop icon, one version in both places, connections that never opened | 23 |
 | 28 | The final logo: an S made of network nodes | 23 |
 | 29 | Reading connections whose packets were captured out of order | 24 |
+| 30 | A clear message for spare browser connections | 24 |
 
 ## Questions you may get
 

@@ -62,7 +62,7 @@ import subprocess
 import sys
 from array import array
 
-from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, QUIC_MARK
+from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, QUIC_MARK, SPARE
 from ..importer import file_sha256
 from ..schema import connection_refused, lookup_failed, no_reply
 from .common import iso_from_epoch
@@ -85,7 +85,7 @@ FIELDS = [
     "tcp.analysis.retransmission", "tcp.analysis.fast_retransmission",
     "tcp.analysis.spurious_retransmission",
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
-    "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random",
+    "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random", "quic.packet_number",
 ] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS
 # RFC 1035 / 6895 response codes; anything else is shown as "RCODE n"
 RCODES = {"0": "NOERROR", "1": "FORMERR", "2": "SERVFAIL", "3": "NXDOMAIN", "4": "NOTIMP", "5": "REFUSED"}
@@ -690,6 +690,7 @@ def _quic_connections(rows) -> list[dict]:
             end, how = fn(hs_before[-1]), "inferred"
         else:
             end, how = None, None
+        exchanges = h3_exchanges(rs, ch.get("udp.dstport"))
         versions = sorted({v for r in initials for v in _vals(r, "quic.version")})
         out.append({
             "num": num, "conn": None, "randoms": _vals(ch, "tls.handshake.random"), "host": (_vals(ch, "tls.handshake.extensions_server_name") or [None])[0],
@@ -705,11 +706,25 @@ def _quic_connections(rows) -> list[dict]:
                         if srv and len(ch_sends) == 1 else None),
             "received": [(float(r["frame.time_epoch"]), int((_vals(r, "udp.length") or ["8"])[0]) - 8)
                          for r in srv],
-            "exchanges": h3_exchanges(rs, ch.get("udp.dstport")),
+            "exchanges": exchanges, "spare": _quic_spare(cli, exchanges),
             "version": "v2" if QUIC_V2 in versions else ("v1" if "0x00000001" in versions
                                                          else "/".join(versions) or "unknown"),
         })
     return out
+
+
+def _quic_spare(client: list, exchanges: list) -> bool:
+    """True if the client provably sent no request: each of its packets was decrypted (TShark shows a
+    packet number only then) and no 1-RTT packet number is missing from the capture."""
+    seen, before = set(), {-1, 0}   # `before`: numbers that the first 1-RTT packet may follow
+    for r in client:
+        forms, numbers = _vals(r, "quic.header_form"), _vals(r, "quic.packet_number")
+        if len(numbers) != len(forms):
+            return False
+        if forms[-1] == "0":   # a 1-RTT packet is always the last one in its datagram
+            seen.add(int(numbers.pop()))
+        before.update(map(int, numbers))   # Chromium counts on from the handshake, Firefox starts again
+    return bool(seen) and not exchanges and min(seen) - 1 in before and len(seen) == max(seen) - min(seen) + 1
 
 
 def _http1_exchanges(st: dict, by_frame) -> list:
@@ -774,6 +789,9 @@ def _quic_events(ev, by_frame, q: dict, cap: str, named, unread: str = HTTPS_NO_
             "be told apart and app/transfer are not measured, because requests, responses and "
             "session tickets all travel in encrypted 1-RTT packets (finding Q2); the connection "
             "is named by position" + (f"; server name {host} from the ClientHello SNI" if host else ""))
+    if q["spare"]:
+        note = (f"{QUIC_MARK} {num} {SPARE}: a spare connection; it is named by position"
+                + (f"; server name {host} from the ClientHello SNI" if host else ""))
     common = dict(request_id=f"{conn}#1", conn_id=conn, host=host, correlation=note)
     if q["exchanges"]:
         where = f"QUIC connection {num}"
@@ -1068,7 +1086,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         elif not st["exchanges"]:
             host = st["sni"]
             if st["h2"]:
-                note = (f"HTTPS on TCP stream {sid} was decrypted and carried no request: a spare HTTP/2 "
+                note = (f"HTTPS on TCP stream {sid} {SPARE}: a spare HTTP/2 "
                         "connection; the stream is named by position")
             else:
                 note = (f"HTTPS on TCP stream {sid} is {_unread(st['randoms'], keylog, keys)}: the requests on this "
@@ -1135,7 +1153,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         block_end[q["conn"]] = len(events)
         if q["host"]:
             q_ts = float(by_frame[q["start"]]["frame.time_epoch"])
-            dns_jobs.append((0, q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
+            dns_jobs.append((1 if q["spare"] else 0, q_ts, q_ts, q["start"], q["host"], q["conn"], f"first QUIC Initial frame {q['start']}"))
 
     # ---- DNS for the first request on each connection, TCP and QUIC in capture order -------
     # Each joined lookup is written right after the events of its connection.

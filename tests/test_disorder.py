@@ -2,6 +2,7 @@
 encrypted connection could not be read. The captures are lab ones with packets swapped or removed."""
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -86,6 +87,36 @@ class Disorder(unittest.TestCase):
         self.addCleanup(setattr, pcap, "_run_to_file", real)
         pcap.convert(PLAIN, "b", "s")
         self.assertEqual(len(runs), 1)
+
+    def first_request(self, name):
+        """Capture, key log, and the frame in which the browser sends its first HTTP/3 request."""
+        path = os.path.join(ROOT, "evidence", "lab-browser-h2-h3", name)
+        rows = pcap._read_rows(path + ".pcap", shutil.which("tshark"), path + "-keylog.txt", [], ({}, {}))
+        first = next(int(r["frame.number"]) for r in rows if any(s[0] == 0 for s in r.get("nir.quic.streams") or ()))
+        return path + ".pcap", path + "-keylog.txt", first
+
+    def test_a_spare_http3_connection_is_named_as_one(self):
+        for name in ("chromium-h3", "firefox-h3"):
+            with self.subTest(name):
+                source, keys, first = self.first_request(name)
+                spare = self.altered(source, lambda count, first=first: [(p, p) for p in range(1, first)])
+                self.assertEqual(self.hints(spare, keys), {hints._SPARE})
+                self.assertEqual(self.hints(spare, None), {hints._QUIC})
+                # The request itself is missing but later packets are there: not a spare connection.
+                self.assertNotIn(hints._SPARE, self.hints(self.altered(source, without(first)), keys))
+
+    def test_spare_needs_every_client_packet(self):
+        def packet(numbers, forms):
+            return {"quic.header_form": forms, "quic.packet_number": numbers}
+        chromium = [packet(["1"], ["1"]), packet(["2", "3"], ["1", "0"]), packet(["4"], ["0"])]
+        firefox = [packet(["5"], ["1"]), packet(["1", "0"], ["1", "0"]), packet(["1"], ["0"])]
+        self.assertTrue(pcap._quic_spare(chromium, []))
+        self.assertTrue(pcap._quic_spare(firefox, []))
+        self.assertFalse(pcap._quic_spare(chromium, ["a request"]))
+        self.assertFalse(pcap._quic_spare(chromium[:1], []))                             # only the handshake
+        self.assertFalse(pcap._quic_spare(chromium + [packet(["6"], ["0"])], []))        # 5 is missing
+        self.assertFalse(pcap._quic_spare([chromium[0], chromium[2]], []))               # 3 is missing
+        self.assertFalse(pcap._quic_spare(chromium + [packet([], ["0"])], []))           # not decrypted
 
     def hints(self, path, keylog):
         db = os.path.join(self.tmp, "h.db")

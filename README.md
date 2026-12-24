@@ -115,8 +115,8 @@ Before the fixes of phase 4 the same suite had 676 failures. None of the 12 left
   provider's network, and a VPN changes what is measured.
 - **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic, adding a
   file gave the right answer for the lab capture, and the Compare page, the desktop icon, the sync at
-  start and the live check worked. The first real recording with `RECORD_WITH_KEYS.bat` there showed
-  a fault with packets captured out of order. It is fixed, but the fix has not run on Windows yet.
+  start and the live check worked. A real recording with `RECORD_WITH_KEYS.bat` there gave the
+  server's time, after a fault with packets captured out of order was fixed. No other computer has been tried.
 
 ## Future work (not built yet)
 
