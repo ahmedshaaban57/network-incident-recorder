@@ -88,6 +88,7 @@ The button shows only while your database is empty. Otherwise open PowerShell in
 1. **Answer:** the result in one sentence. The big number is the slowest step.
 2. **The four boxes:** requests, requests with a slow step, failed steps, and steps the evidence cannot show.
 3. **Slowest connections:** one line per request, one colour per step. Hover a colour for its number. Search, or press **Slow: ...** to see one kind.
+   A server that refused you, or never answered, more than once gets **one line** marked with how many times, such as **×47**. Click it to see when each one happened, and press **Show every one of them** for the full list.
 4. **The journey:** click a request to see its steps, and click a step for its meaning and where the number came from.
 5. **More details:** everything, for every request, with the file line or packet number.
 6. The moon button switches light and dark. **Learn** explains the words.
