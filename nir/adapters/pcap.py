@@ -609,6 +609,14 @@ def _rcode(answer: dict | None) -> str | None:
     return RCODES.get(str(code), f"RCODE {code}")
 
 
+def _server(st) -> dict:
+    """The optional `server` attribute (schema 1.7) of a tcp start event: "address:port", IPv6 in brackets."""
+    address, port = st["server_ip"], st["server_port"]
+    if not address or not port:
+        return {}
+    return {"server": f"[{address}]:{port}" if ":" in address else f"{address}:{port}"}
+
+
 def _handshake_note(st: dict, kind: str) -> str:
     """Detail suffix when the SYN or SYN-ACK was sent again; the clock keeps the first one."""
     frames = st[kind + "_retr"]
@@ -1012,7 +1020,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         if st["server_rst"]:
             last = st["server_rst"][-1]
             ts = by_frame[last]["frame.time_epoch"]
-            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text, **common))
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text, **_server(st), **common))
             events.append(ev(ts, "tcp", "end", f"tcp{sid}:refused", f"frame {last} RST: the server refused the connection"
                              + (f" ({len(st['server_rst'])} times)" if len(st["server_rst"]) > 1 else ""),
                              failure=connection_refused(), **common))
@@ -1021,7 +1029,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             ms = (float(by_frame[last]["frame.time_epoch"]) - float(t0)) * 1000
             events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text + f"; sent again in frames "
                              + ", ".join(map(str, st["syn_retr"])) + "; no answer in the capture",
-                             failure=no_reply(tries, ms), **common))
+                             failure=no_reply(tries, ms), **_server(st), **common))
         for phase in ("tls", "app", "transfer"):
             events.append(ev(t0, phase, "skipped", f"tcp{sid}:{phase}-unopened", "the connection never opened", **common))
         return host
@@ -1074,7 +1082,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             gap = _gap(st, st["syn"], st["synack"])
             if st["syn"] is not None:
                 events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start", f"tcp{sid}:syn",
-                                 f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **gap, **common))
+                                 f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **gap, **_server(st), **common))
             if st["synack"] is not None:
                 events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end", f"tcp{sid}:synack",
                                  f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **gap, **common))

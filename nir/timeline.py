@@ -59,6 +59,7 @@ class Evidence:
     caveat: str | None = None     # optional schema 1.2 field: a limit of the evidence (e.g. truncated capture)
     gap: str | None = None        # optional schema 1.3 field: the capture is missing data inside this phase
     failure: str | None = None    # optional schema 1.4 field: the source says this phase ended in an error (DNS rcode)
+    server: str | None = None     # optional schema 1.7 field: "address:port" the connection was opened to
 
     @property
     def ref(self) -> str:
@@ -174,7 +175,7 @@ def _evidence(row) -> Evidence:
                     out_of_order=bool(row["out_of_order"]),
                     observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
-                    failure=ext.get("failure"))
+                    failure=ext.get("failure"), server=_shared(ext.get("server")))
 
 
 def _failure_text(rcode: str, ms: float | None) -> str:

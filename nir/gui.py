@@ -3,7 +3,7 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from . import i18n
+from . import failures, i18n
 from .brand import NAME
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -127,7 +127,7 @@ def simple_answer(a) -> dict:
                 "lines": [], "phase": None, "host": None, "ms": None, "request": None}
     if unopened and not any(c[1] for c in cands):   # nothing was slow, so the closed door is the answer
         t = max(unopened, key=lambda t: (t.phases["tcp"].status != "observed", t.phases["tcp"].duration_ms or 0))
-        return _unopened_answer(t, len(unopened), len(a.requests))
+        return _unopened_answer(t, a, unopened)
     if not cands:
         n = len(a.requests)
         head = tr("{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More "
@@ -165,7 +165,7 @@ def simple_answer(a) -> dict:
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
 
 
-def _unopened_answer(t, n: int, total: int) -> dict:
+def _unopened_answer(t, a, unopened: list) -> dict:
     """The answer when a connection never opened: what happened, what it proves, and what to check."""
     ph, host = t.phases["tcp"], _host(t, "tcp")
     if ph.status == "observed":
@@ -178,8 +178,20 @@ def _unopened_answer(t, n: int, total: int) -> dict:
         lines = [tr("In plain words: {failure}. Usually the server is off, the address is wrong, or a firewall drops the "
                     "packets without a word.", failure=ph.failure),
                  tr("Check first: do other sites open? If they do, the problem is on the way to this server or at the server.")]
+    total, repeated = len(a.requests), failures.groups(a)
+    same = next((g for g in repeated if any(x is t for x in g.requests)), None)
+    if same:
+        first, last = failures.times(same)
+        lines.append(tr("It happened {n} times on port {port}, from {first} to {last} UTC.", n=f"{same.count:,}",
+                        port=failures.port(same), first=first, last=last)
+                     + (" " + failures.some_opened(same) if same.opened else ""))
+    n = same.count if same else 1
+    if len(unopened) > n:
+        most = max((g for g in repeated if g is not same), key=lambda g: g.count, default=None)
+        lines.append(tr("Other connections that never opened, to another server or port, or in another way: {n}.", n=len(unopened) - n)
+                     + (" " + tr("The most repeated:") + " " + failures.sentence(most) if most else ""))
     if total > 1:
-        lines.append(tr("This happened to {n} of the {total} connections here. No other step was slow.", n=n, total=total))
+        lines.append(tr("Connections that never opened: {n} of {total}. No other step was slow.", n=len(unopened), total=total))
     return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id}
 
 
