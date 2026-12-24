@@ -45,7 +45,7 @@ If the recording lacks one of the two moments, the step is **unknown**. Stallmar
 
 ## Start it on Windows
 
-1. Open the project folder.
+1. Open the project folder. New here? Download the zip from the [releases page](https://github.com/ahmedshaaban57/network-incident-recorder/releases), right-click it and choose **Extract All**, then open the extracted folder. It does not work from inside the zip.
 2. Double-click **`START_NIR.bat`**.
 3. The first time, it installs itself inside the folder. This takes about a minute and needs the internet.
 4. Your browser opens on `http://127.0.0.1:8765/` with the Stallmark name at the top.

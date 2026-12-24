@@ -2,7 +2,7 @@
 
 # 8. كل حاجة عملناها على GitHub، خطوة خطوة
 
-الصفحة دي بتفترض إنك أول مرة تشوف GitHub. كل خطوة فيها: **عملنا إيه، وإزاي، وليه**. المعلومات من الريبو نفسه يوم 22 ديسمبر 2026، والتواريخ بتوقيت UTC.
+الصفحة دي بتفترض إنك أول مرة تشوف GitHub. كل خطوة فيها: **عملنا إيه، وإزاي، وليه**. المعلومات من الريبو نفسه، وآخر مراجعة ليها يوم 24 ديسمبر 2026، والتواريخ بتوقيت UTC.
 
 ## الأول: Git و GitHub مش نفس الحاجة
 
@@ -146,15 +146,21 @@ CI ساعدنا هنا كمان: لقى فرق في نسخة TShark الجديد
 
 **اللي اتعمل:** كتبنا الرقم `0.4.0rc1` جوه الكود، وجهّزنا الـ README.
 
-**اللي ما اتعملش:** الـ release نفسه. الكلاود حاول يرفع الـ tag، و GitHub رفض برسالة 403، يعني "مش مسموح لك". فاتكتب إنها خطوة ليك انت.
+**اللي Claude ماقدرش يعمله:** الـ release نفسه. الكلاود حاول يرفع الـ tag، و GitHub رفض برسالة 403، يعني "مش مسموح لك". فبقت خطوة ليك انت.
 
-**الحالة يوم 22 ديسمبر:** مفيش أي tag، ومفيش أي release، ومفيش draft محفوظ. لو فتحت صفحة Draft a new release وقفلتها من غير حفظ، يبقى مفيش حاجة حصلت.
+**اللي انت عملته يوم 24 ديسمبر، بالترتيب:**
+
+1. **التجربة الحقيقية اتعادت على اللابتوب الأول.** ظهر وقت السيرفر، يعني مفيش عيب معروف فاضل.
+2. **خليت الريبو public،** عشان الناس تقدر تشوفه وتنزّله.
+3. **نشرت الـ pre-release** `v0.4.0-rc1` من `master`، عند commit رقمه `9efc4e8`. الـ **tag** بيثبّت الرقم ده على الـ commit ده: `master` يفضل يتغير، والـ tag يفضل يديك نفس الملفات.
+
+**واتأكدنا من إيه بعدها:** Claude فتح الصفحة من غير تسجيل دخول، وشاف علامة **Pre-release**، ونزّل الـ zip وشغّل منه الـ 321 تيست على Linux. أول تشغيل من الـ zip على جهاز Windows مافيهوش Stallmark لسه ما اتجربش.
 
 **ليه pre-release مش release عادي؟** لأنه اتجرّب على لابتوب Windows واحد بس، وأول تسجيل حقيقي عليه كشف غلطة. مايصحش نقول "نهائي" بدري كده.
 
 ## إزاي تعمل Release بنفسك
 
-اعملها بعد ما تجرّب البرنامج على اللابتوب.
+دي نفس الخطوات اللي مشيت عليها. في النسخة الجاية غيّر الرقم.
 
 1. افتح صفحة الريبو. على اليمين هتلاقي **Releases**. اضغط عليها.
 2. اضغط **Draft a new release**.
@@ -169,8 +175,13 @@ CI ساعدنا هنا كمان: لقى فرق في نسخة TShark الجديد
 First public test version of Stallmark.
 Drop a packet capture, HAR, or other supported file, and it tells you
 which step of a slow request took the time.
-Windows: download the zip, unzip it, and double-click START_NIR.bat.
-Needs Python 3.10+, and Wireshark for packet captures.
+
+Start on Windows
+1. Install Python 3.10 or newer (tick "Add python.exe to PATH").
+   For network captures, install Wireshark too.
+2. Under Assets, download "Source code (zip)". Right-click it and
+   choose Extract All.
+3. In the extracted folder, double-click START_NIR.bat.
 ```
 
 <div dir="rtl">
@@ -241,6 +252,7 @@ Needs Python 3.10+, and Wireshark for packet captures.
 | 28 | اللوجو النهائي: حرف S من نقط شبكة | 23 |
 | 29 | قراية الاتصالات اللي الـ packets بتاعتها اتسجّلت بترتيب مقلوب | 24 |
 | 30 | رسالة واضحة للاتصال الاحتياطي بتاع المتصفح | 24 |
+| 31 | الصفحة دي بعد ما الريبو بقى public وأول pre-release | 24 |
 
 ## أسئلة ممكن تتسألها
 
