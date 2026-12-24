@@ -383,8 +383,30 @@ ARABIC = {
         "يعني {failure}. غالباً السيرفر مقفول، أو العنوان غلط، أو firewall بيرمي الـ packets من غير ما يقول.",
     "Check first: do other sites open? If they do, the problem is on the way to this server or at the server.":
         "اتأكد الأول: المواقع التانية بتفتح؟ لو بتفتح، يبقى المشكلة في الطريق للسيرفر ده أو عند السيرفر نفسه.",
-    "This happened to {n} of the {total} connections here. No other step was slow.":
-        "ده حصل في {n} من {total} اتصالات هنا. ومفيش خطوة تانية كانت بطيئة.",
+    "It happened {n} times on port {port}, from {first} to {last} UTC.":
+        "ده حصل {n} مرة على port رقم {port}، من {first} لحد {last} بتوقيت UTC.",
+    "Other connections that never opened, to another server or port, or in another way: {n}.":
+        "اتصالات تانية مافتحتش، لسيرفر أو port تاني أو بطريقة تانية: {n}.",
+    "The most repeated:": "أكتر واحد اتكرر:",
+    "Connections that never opened: {n} of {total}. No other step was slow.":
+        "اتصالات مافتحتش خالص: {n} من {total}. ومفيش خطوة تانية كانت بطيئة.",
+    # repeated failures, one line for each server
+    "Refused {n} times": "رفض الاتصال {n} مرة",
+    "Never answered, {n} times": "ماردش خالص، {n} مرة",
+    "{where}: {what}, from {first} to {last} UTC.": "{where}: {what}، من {first} لحد {last} بتوقيت UTC.",
+    "Connections to this server that did open in between: {n}. So it failed only some of the time.":
+        "اتصالات فتحت عادي مع نفس السيرفر في الوقت ده: {n}. يعني المشكلة كانت بتيجي وتروح.",
+    "A server that failed again and again has one line, marked with how many times. Its bar is the longest of them.":
+        "السيرفر اللي فشل كذا مرة ليه سطر واحد مكتوب عليه عدد المرات، والشريط بتاعه هو أطول مرة فيهم.",
+    "first time (UTC)": "أول مرة (UTC)",
+    "last time (UTC)": "آخر مرة (UTC)",
+    "time (UTC)": "الوقت (UTC)",
+    "When each one happened": "كل مرة حصلت إمتى",
+    "{n} here": "هنا {n}",
+    "Show every one of them": "ورّيني كل مرة لوحدها",
+    "Showing the first {shown} of {total}. \"More details\" lists all of them.":
+        "دول أول {shown} من {total}. صفحة \"تفاصيل أكتر\" فيها الكل.",
+    "Below is the longest of them, step by step.": "تحت هتلاقي أطول مرة فيهم، خطوة خطوة.",
     "Connections that never opened: {n}. For example {host}: {failure}.":
         "اتصالات مافتحتش خالص: {n}. مثلاً {host}: {failure}.",
     "Not reached": "ماوصلناش لها",

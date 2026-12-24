@@ -193,4 +193,5 @@ Where others are better:
 | Browser developer tools | Nothing to install, and they see inside HTTPS at once | We read their HAR files instead |
 
 Still open: split the server wait into network trip and server time (N1), warn when a capture starts in
-the middle of a connection (N5), group many identical refusals into one line.
+the middle of a connection (N5). Grouping many identical refusals into one line was open here too, and is
+now done (`nir/failures.py`).

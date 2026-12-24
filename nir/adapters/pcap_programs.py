@@ -1,4 +1,4 @@
-"""Which program on the recording computer had each connection open (schema 1.7, finding P1).
+"""Which program on the recording computer had each connection open (schema 1.8, finding P1).
 
 Wireshark 5 (its window by default, dumpcap and tshark with --process-info) writes the process ID and
 name into a pcapng file next to each TCP or UDP packet, by asking the operating system who has the

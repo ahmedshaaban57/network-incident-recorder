@@ -7,11 +7,12 @@ from __future__ import annotations
 import html
 import os
 
-from . import gui, programs
+from . import failures, gui, programs
 from .compare import CHANGED_MS, CHANGED_REL, FEW
 from .i18n import tr
-from .schema import COMPOSITES, PHASES
+from .schema import COMPOSITES, PHASES, format_us
 
+MAX_LISTED = 500   # connections listed inside one repeated failure; the details view has all
 MAX_CHART = 60   # requests drawn in the simple view (the slowest ones); the details view has all
 
 _ICON = {   # 24x24 line icons, drawn for this project
@@ -160,21 +161,33 @@ def legend(a) -> str:
 def explorer(a, answer_request: str | None) -> str:
     """The request chart (one bar per request, slowest first) and the journey of the chosen one."""
     rows = []
+    group_of = {id(t): g for g in failures.groups(a) for t in g.requests}
+    longest: dict = {}   # id(group) -> its row, drawn from the longest of its connections
     for order, t in enumerate(a.requests):
         obs = [(p, ph) for p, ph in steps(t) if ph.status == "observed"]
         t0 = min((ph.start.ts_us for _, ph in obs), default=0)
         span = (max(ph.end.ts_us for _, ph in obs) - t0) / 1000 if obs else 0.0
-        rows.append((sum(ph.duration_ms for _, ph in obs), order, t, obs, t0, span))
+        g = group_of.get(id(t))
+        row = (sum(ph.duration_ms for _, ph in obs), order, t, obs, t0, span, g)
+        if g is None:
+            rows.append(row)
+        elif id(g) not in longest or row[0] > longest[id(g)][0]:
+            first = longest[id(g)][1] if id(g) in longest else order   # in time order it stands at its first connection
+            longest[id(g)] = (row[0], first, *row[2:])
+    rows += longest.values()
     rows.sort(key=lambda r: (-r[0], r[1]))
-    total_rows, rows = len(rows), rows[:MAX_CHART]
+    rows = rows[:MAX_CHART] + [r for r in rows[MAX_CHART:] if r[6]]   # a repeated failure is never left out
+    drawn = sum(r[6].count if r[6] else 1 for r in rows)
     top = max((r[5] for r in rows), default=0) or 1.0
     ticks = _nice_ticks(top)
-    chosen = next((i for i, r in enumerate(rows) if r[2].request_id == answer_request), 0)
+    chosen = next((i for i, r in enumerate(rows) if answer_request in
+                   ([t.request_id for t in r[6].requests] if r[6] else [r[2].request_id])), 0)
     h = [f"<section class='explore'><h2>{tr('Slowest connections')}</h2><p class='muted'>"
          + tr("Each bar is one request, from its first measured moment to its last. Click a request to see its journey.")
-         + "</p>"]
-    slow_in = [p for p in list(PHASES) + list(COMPOSITES) if any(dict(steps(r[2])).get(p) and
-               dict(steps(r[2]))[p].slow for r in rows)]
+         + (" " + tr("A server that failed again and again has one line, marked with how many times. Its bar is the longest "
+                     "of them.") if group_of else "") + "</p>"]
+    slows_of = [{p for t in (r[6].requests if r[6] else [r[2]]) for p, ph in steps(t) if ph.slow} for r in rows]
+    slow_in = [p for p in list(PHASES) + list(COMPOSITES) if any(p in s for s in slows_of)]
     if len(rows) > 1:
         search = esc(tr("Search request, server or program"))
         h.append(f"<div class='filters'><input type='search' id='q' placeholder='{search}' aria-label='{search}'>"
@@ -188,26 +201,33 @@ def explorer(a, answer_request: str | None) -> str:
     h.append("<div class='chart'><div class='axis' aria-hidden='true'><span></span><div class='plot'>" + "".join(
         f"<span class='tick' style='left:{x / top * 100:.2f}%'>{x:,.0f}{' ms' if x == 0 else ''}</span>" for x in ticks)
         + "</div><span></span></div><div id='rows'>")
-    for i, (total, order, t, obs, t0, span) in enumerate(rows):
+    for i, (total, order, t, obs, t0, span, g) in enumerate(rows):
         host = gui._host(t, max(obs, key=lambda o: o[1].duration_ms)[0] if obs else "app") or "-"
         bars = "".join(
             f"<i class='bar b-{css(p)}' style='left:{(ph.start.ts_us - t0) / 1000 / top * 100:.3f}%;"
             f"width:{ph.duration_ms / top * 100:.3f}%' data-tip='{esc(gui._ms(ph.duration_ms))}' "
             f"data-tip2='{esc(_plain(p)[0])}{esc(' ' + tr('(slow)')) if ph.slow else ''}'></i>" for p, ph in obs)
-        prog = programs.short(t.program) if t.program else ""
+        named = [x.program for x in (g.requests if g else [t]) if x.program]
+        prog = programs.short(", ".join(named)) if named else ""
         text = tr("nothing could be timed") if not obs else gui._ms(total)
-        slows = " ".join(p for p, ph in steps(t) if ph.slow)
+        slows = " ".join(p for p, _ in steps(t) if p in slows_of[i]) if g is None else " ".join(sorted(slows_of[i]))
+        name, small, find, summed = t.request_id, host, t.request_id + " " + host, esc(text)
+        if g:
+            name, small = failures.where(g), failures.what(g)
+            find = " ".join([g.host, g.server] + [x.request_id for x in g.requests])
+            summed = f"<span class='times'>&times;{g.count:,}</span>"
         h.append(f"<button type='button' class='row{' on' if i == chosen else ''}' data-i='{i}' data-order='{order}' "
-                 f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc(' '.join((t.request_id, host, prog)).lower())}' "
+                 f"data-total='{total:.3f}' data-slow='{esc(slows)}' data-find='{esc((find + ' ' + prog).lower())}' "
                  f"aria-pressed='{'true' if i == chosen else 'false'}'>"
-                 f"<span class='who'><b>{esc(t.request_id)}</b><small>{esc(host)}</small>{f'<small>{esc(prog)}</small>' if prog else ''}</span>"
-                 f"<span class='plot'>{bars}</span><span class='sum'>{esc(text)}</span></button>")
+                 f"<span class='who'><b>{esc(name)}</b><small>{esc(small)}</small>"
+                 f"{f'<small>{esc(prog)}</small>' if prog else ''}</span>"
+                 f"<span class='plot'>{bars}</span><span class='sum'>{summed}</span></button>")
     h.append(f"</div><p id='nomatch' class='muted' hidden>{tr('No request matches this filter.')}</p></div>")
-    if total_rows > len(rows):
+    if len(a.requests) > drawn:
         h.append("<p class='muted'>" + tr("Showing the {shown} slowest of {total} requests. \"More details\" lists all "
-                                          "of them.", shown=len(rows), total=f"{total_rows:,}") + "</p>")
+                                          "of them.", shown=f"{drawn:,}", total=f"{len(a.requests):,}") + "</p>")
     for i, r in enumerate(rows):
-        h.append(journey(r[2], i, i == chosen))
+        h.append(journey(r[2], i, i == chosen, r[6]))
     h.append("</section>")
     return "".join(h)
 
@@ -221,13 +241,43 @@ def program(t) -> str:
             f"<p class='tip'><b>{tr('To know the program next time:')}</b> {esc(hint)}</p></details>")
 
 
-def journey(t, i: int, shown: bool) -> str:
+def repeated(g) -> str:
+    """A failure that happened again and again: when, how often, and every single connection."""
+    first, last = failures.times(g)
+    span = g.last_us - g.first_us
+    h = [f"<h3><bdi>{esc(failures.where(g))}</bdi></h3><p class='verdict bad'>{icon('fail')}<b>{esc(failures.what(g))}</b></p>"
+         f"<div class='facts'><div><b>{esc(first)}</b><span>{tr('first time (UTC)')}</span></div>"
+         f"<div><b>{esc(last)}</b><span>{tr('last time (UTC)')}</span></div></div>"]
+    if span:
+        marks: dict = {}   # one mark per half percent of the width, so thousands stay readable
+        for t in g.requests:
+            marks.setdefault(round((failures.started(t) - g.first_us) / span * 200), []).append(t)
+        h.append(f"<div class='when' role='img' aria-label='{esc(tr('When each one happened'))}'>" + "".join(
+            f"<i style='left:{at / 2:.1f}%' data-tip='{esc(format_us(failures.started(ts[0]))[11:-1])}' "
+            f"data-tip2='{esc(tr('{n} here', n=len(ts)))}'></i>" for at, ts in marks.items()) + "</div>")
+    if g.opened:
+        h.append(f"<p>{esc(failures.some_opened(g))}</p>")
+    h.append(f"<details class='all'><summary>{tr('Show every one of them')}</summary><div class='tablewrap'><table><tr>"
+             + "".join(f"<th>{x}</th>" for x in (tr("time (UTC)"), tr("request"), tr("result"), tr("where the number came from")))
+             + "</tr>")
+    for t in g.requests[:MAX_LISTED]:
+        ph = t.phases["tcp"]
+        h.append(f"<tr><td><bdi>{esc(format_us(ph.start.ts_us).replace('T', ' ')[:-1])}</bdi></td><td>{esc(t.request_id)}</td>"
+                 f"<td>{esc(ph.failure)}</td><td>{_src(ph.start)}{'<br>' + _src(ph.end) if ph.end else ''}</td></tr>")
+    h.append("</table></div>")
+    if g.count > MAX_LISTED:
+        h.append("<p class='muted'>" + tr("Showing the first {shown} of {total}. \"More details\" lists all of them.",
+                                          shown=MAX_LISTED, total=f"{g.count:,}") + "</p>")
+    return "".join(h) + f"</details><p class='muted'>{tr('Below is the longest of them, step by step.')}</p>"
+
+
+def journey(t, i: int, shown: bool, group=None) -> str:
     """The steps of one request in order; clicking a step explains it and cites its evidence."""
     items = steps(t)
     pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or p == "tcp" and ph.failure), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
-    h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}><h3>{tr('The journey of')} "
+    h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}>{repeated(group) if group else ''}<h3>{tr('The journey of')} "
          f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{program(t)}<div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
         st = state(ph)

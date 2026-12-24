@@ -1,4 +1,4 @@
-"""Which program made each request (schema 1.7, finding P1): packets named by Wireshark 5's own dumpcap
+"""Which program made each request (schema 1.8, finding P1): packets named by Wireshark 5's own dumpcap
 format, built here, plus the words shown when the program is unknown.
 
 The rows are what TShark 5 gives for such a file; EndToEnd reads a built file with the real TShark and
@@ -176,6 +176,17 @@ class EndToEnd(unittest.TestCase):
         a = analysed(pcap.convert(path, "lab", "web")[0], self.tmp)
         self.assertEqual([programs.short(t.program) if t.program else t.program_note for t in a.requests],
                          ["curl", "curl", "one end", "python3"])   # never the server that answered; wget was too quick
+
+    def test_a_repeated_failure_lists_every_program_behind_it(self):
+        events = []
+        for i, name in enumerate(("chrome.exe (PID 1)", "Teams.exe (PID 2)")):
+            common = dict(branch="lab", service="web", phase="tcp", request_id=f"r{i}", host="h.test", observer="pcap:x")
+            events += [dict(common, ts=f"2026-12-24T09:00:0{i}Z", edge="start", server="10.0.0.2:443", program=name),
+                       dict(common, ts=f"2026-12-24T09:00:0{i}.1Z", edge="end", failure="connection refused")]
+        a = analysed(events, self.tmp)
+        self.assertIn("chrome.exe, teams.exe", ui.explorer(a, "r0"))   # in the search text
+        self.assertIn("<small>chrome.exe, Teams.exe</small>", ui.explorer(a, "r0"))
+        self.assertFalse([x for x in gui.simple_answer(a)["lines"] if "program that made" in x])   # two programs, not one
 
     def test_dividing_the_capture_keeps_the_names(self):
         if not self.new_enough():
