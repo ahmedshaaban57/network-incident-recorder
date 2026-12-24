@@ -17,7 +17,7 @@ import sqlite3
 import sys
 from dataclasses import dataclass, field
 
-from . import network
+from . import network, waiting
 from .hints import hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
@@ -60,6 +60,7 @@ class Evidence:
     gap: str | None = None        # optional schema 1.3 field: the capture is missing data inside this phase
     failure: str | None = None    # optional schema 1.4 field: the source says this phase ended in an error (DNS rcode)
     server: str | None = None     # optional schema 1.7 field: "address:port" the connection was opened to
+    trip: dict | None = None      # optional schema 1.9 field on app start: the connection's round trip
 
     @property
     def ref(self) -> str:
@@ -84,6 +85,7 @@ class PhaseResult:
     missing: str = ""              # which edge is missing ("start", "end", "start or end")
     hint: str = ""                 # how to get this number next time (unknown/ambiguous/not recorded)
     failure: str = ""              # e.g. "lookup failed: SERVFAIL after 12 ms"; the duration is still a real measurement
+    split: object = None           # waiting.Split of a measured app phase: network travel and the server's work
 
     def display(self) -> str:
         if self.status == "observed":
@@ -175,7 +177,7 @@ def _evidence(row) -> Evidence:
                     out_of_order=bool(row["out_of_order"]),
                     observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
-                    failure=ext.get("failure"), server=_shared(ext.get("server")))
+                    failure=ext.get("failure"), server=_shared(ext.get("server")), trip=ext.get("trip"))
 
 
 def _failure_text(rcode: str, ms: float | None) -> str:
@@ -416,6 +418,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
         for ph in list(tl.phases.values()) + list(tl.composites.values()):
             if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys and not ph.failure:
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
+        tl.phases["app"].split = waiting.split(tl.phases["app"])
         _finding(tl)
         requests.append(tl)
     requests.sort(key=lambda t: t.first_us)

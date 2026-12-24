@@ -88,8 +88,8 @@ ARABIC = {
     "{name} found {n} requests, but none of their steps could be timed from this evidence. Open \"More details\" to see "
     "what is missing.":
         "{name} لقى طلبات عددها {n}، بس مفيش ولا خطوة فيها ينفع تتقاس من الملفات دي. افتح \"تفاصيل أكتر\" عشان تشوف إيه الناقص.",
-    "Measured times only, from your evidence; {name} does not guess a cause.":
-        "دي أوقات متقاسة من ملفاتك بس. {name} مابيخمنش السبب.",
+    "Measured times from your evidence; anything estimated says so. {name} does not guess a cause.":
+        "دي أوقات متقاسة من ملفاتك، وأي رقم تقديري مكتوب جنبه إنه تقدير. {name} مابيخمنش السبب.",
     "Requests checked": "طلبات اتفحصت",
     "Requests with a slow step": "طلبات فيها خطوة بطيئة",
     "Failed steps": "خطوات فشلت",
@@ -614,4 +614,111 @@ ARABIC = {
         "اتقاس الساعة {when}. ده بيوصف النت في اللحظة دي، مش يوم ما التسجيل اتعمل. وأوقات السيرفرات اللي برّه محسوب فيها "
         "الطريق للراوتر.",
     "A check is already running. Wait until it finishes.": "في فحص شغال دلوقتي. استنى لما يخلص.",
+    # network travel or the server's own work (nir/waiting.py)
+    "How we know, and what could be wrong": "عرفنا إزاي، وإيه اللي ممكن يكون غلط",
+    "Network travel":
+        "سفر على الشبكة",
+    "Outside the server's program":
+        "برّه برنامج السيرفر",
+    "The server's own work":
+        "شغل السيرفر نفسه",
+    "less than {ms}":
+        "أقل من {ms}",
+    "about {ms}":
+        "حوالي {ms}",
+    "about {low} to {high}":
+        "حوالي من {low} لـ {high}",
+    "one or the other":
+        "يا ده يا ده",
+    "Was it the network or the server?":
+        "المشكلة من الشبكة ولا من السيرفر؟",
+    "This wait was too short to divide.":
+        "الانتظار ده قصير جدًا، مفيش داعي نقسمه.",
+    "The server timed this itself, so there is no network travel in it.":
+        "السيرفر هو اللي قاس الوقت ده بنفسه، فمفيش فيه سفر على الشبكة.",
+    "Network travel and the server's own work cannot be separated here: {reason}.":
+        "هنا مينفعش نفصل سفر الشبكة عن شغل السيرفر: {reason}.",
+    "The server timed itself: {server} of these {total} was its own work. The other {travel} passed outside it, "
+    "on the network or in a queue.":
+        "السيرفر قاس نفسه: من الـ {total} دول، {server} كانت شغله هو. والباقي {travel} عدّى برّه السيرفر، على الشبكة "
+        "أو في طابور.",
+    "This points to the server: of these {total}, {travel} was network travel and {server} was left for the "
+    "server's own work (estimate).":
+        "ده بيشاور على السيرفر: من الـ {total} دول، {travel} سفر على الشبكة، والباقي {server} لشغل السيرفر نفسه "
+        "(تقدير).",
+    "This points to the network or the distance: of these {total}, {travel} was network travel and {server} was "
+    "left for the server's own work (estimate).":
+        "ده بيشاور على الشبكة أو المسافة: من الـ {total} دول، {travel} سفر على الشبكة، والباقي {server} لشغل السيرفر "
+        "نفسه (تقدير).",
+    "This does not clearly point to one side: of these {total}, {travel} was network travel and {server} was left for"
+    " the server's own work (estimate).":
+        "ده مش بيشاور بوضوح على طرف واحد: من الـ {total} دول، {travel} سفر على الشبكة، والباقي {server} لشغل السيرفر"
+        " نفسه (تقدير).",
+    "How we know: the first round trip on this connection took {ms} ({source}). The request and its answer need "
+    "about one more, and the rest is given to the server.":
+        "عرفنا إزاي: أول مشوار رايح جاي على الاتصال ده أخد {ms} ({source}). الطلب والرد محتاجين مشوار زيه تقريبًا، "
+        "والباقي بنحسبه على السيرفر.",
+    "The server's receipt for this request arrived after {ms}, so the travel took no longer than that. Servers "
+    "sometimes send the receipt a little late.":
+        "إشعار السيرفر إنه استلم الطلب وصل بعد {ms}، يبقى السفر مأخدش أكتر من كده. وساعات السيرفر بيبعت الإشعار متأخر"
+        " شوية.",
+    "That trip was measured {n} seconds before this request, so it may be out of date.":
+        "المشوار ده اتقاس قبل الطلب بـ {n} ثانية، فممكن يكون قديم.",
+    "This was not recorded on the computer that asked. The trip between that computer and the recorder, about "
+    "{ms}, is not in these numbers.":
+        "التسجيل ده متعملش على الكمبيوتر اللي بعت الطلب. المشوار بين الكمبيوتر ده ومكان التسجيل، حوالي {ms}، مش محسوب"
+        " في الأرقام دي.",
+    "The trip was very short, so whatever answered is this computer or a machine near it. If that is a proxy, the"
+    " way from it to the real server is inside the server's part.":
+        "المشوار قصير جدًا، يبقى اللي رد هو الكمبيوتر ده أو جهاز قريب منه. لو ده proxy، فالطريق منه للسيرفر الحقيقي "
+        "محسوب جوه جزء السيرفر.",
+    "Why it is only an estimate: if the network became slower after that, or an answer was lost and sent again "
+    "without a trace in the recording, the server's part looks bigger than it was. If a CDN or proxy answers for "
+    "the site, the way behind it counts as the server.":
+        "ليه ده تقدير بس: لو الشبكة بقت أبطأ بعد كده، أو رد ضاع واتبعت تاني من غير أثر في التسجيل، جزء السيرفر هيبان "
+        "أكبر من الحقيقة. ولو اللي بيرد عن الموقع CDN أو proxy، فالطريق اللي وراه بيتحسب على السيرفر.",
+    "the recording does not show this connection being opened, so the length of a trip to the server is not known":
+        "التسجيل مش باين فيه فتح الاتصال ده، فمش معروف المشوار للسيرفر بياخد قد إيه",
+    "Start the recording before you open the page or the program.":
+        "ابدأ التسجيل قبل ما تفتح الصفحة أو البرنامج.",
+    "a packet was lost while this connection was being opened, so its first round trip holds a waiting time and "
+    "is not the length of a trip":
+        "في packet ضاعت والاتصال ده بيتفتح، فأول مشوار فيه وقت انتظار ومينفعش نعتبره طول المشوار",
+    "Record the same request again.":
+        "سجّل نفس الطلب تاني.",
+    "a packet was sent again during this wait, so part of the wait is neither travel nor the server's work":
+        "في packet اتبعتت تاني أثناء الانتظار ده، فجزء من الانتظار لا هو سفر ولا شغل السيرفر",
+    "Look at the lost packets first, then record the same request again.":
+        "شوف الـ packets اللي ضاعت الأول، وبعدين سجّل نفس الطلب تاني.",
+    "connecting took a second or longer, so it may hide a lost packet and cannot stand for the length of a trip":
+        "فتح الاتصال أخد ثانية أو أكتر، فممكن يكون مستخبي فيه packet ضاعت ومينفعش نعتبره طول المشوار",
+    "Record the same request with Wireshark: the packets show whether one was lost.":
+        "سجّل نفس الطلب بـ Wireshark: الـ packets هتبيّن لو في واحدة ضاعت.",
+    "this request went through a proxy, so the connection's round trip is the trip to the proxy and not to the "
+    "server":
+        "الطلب ده عدّى على proxy، فمشوار الاتصال هو المشوار للـ proxy مش للسيرفر",
+    "Record at the proxy, or repeat the request without it.":
+        "سجّل عند الـ proxy، أو كرّر الطلب من غيره.",
+    "an earlier request opened this connection, and this file does not say how long a trip on it takes":
+        "طلب قبله هو اللي فتح الاتصال ده، والملف مش بيقول المشوار عليه بياخد قد إيه",
+    "Record with Wireshark and start before the connection opens.":
+        "سجّل بـ Wireshark وابدأ قبل ما الاتصال يتفتح.",
+    "this file times the trip to the server together with other work, so the trip alone is not known":
+        "الملف ده بيقيس المشوار للسيرفر مع شغل تاني، فالمشوار لوحده مش معروف",
+    "Record the same request with Wireshark.":
+        "سجّل نفس الطلب بـ Wireshark.",
+    "the evidence for this request does not say how long a trip to the server takes":
+        "الأدلة بتاعة الطلب ده مش بتقول المشوار للسيرفر بياخد قد إيه",
+    "Add a packet capture, a browser HAR or curl output of this request. If this recording was added with an "
+    "older version, add the same file again.":
+        "ضيف packet capture أو browser HAR أو ملف curl للطلب ده. لو التسجيل ده اتضاف بنسخة أقدم، ضيف نفس الملف تاني.",
+    "the answer came back faster than this connection's first round trip, so that trip cannot stand for this "
+    "request":
+        "الرد رجع أسرع من أول مشوار على الاتصال ده، فالمشوار ده مينفعش نقيس بيه الطلب ده",
+    "Record the same request again, a few times.":
+        "سجّل نفس الطلب تاني كذا مرة.",
+    "the server says it worked longer than the whole wait lasted, so the two recordings do not fit together":
+        "السيرفر بيقول إنه اشتغل وقت أطول من الانتظار كله، فالتسجيلين مش راكبين على بعض",
+    "Check that both files describe the same request.":
+        "اتأكد إن الملفين عن نفس الطلب.",
 }

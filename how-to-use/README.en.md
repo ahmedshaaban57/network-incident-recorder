@@ -35,7 +35,7 @@ Stallmark does four things:
 3. Subtracts: end time minus start time is how long the step took.
 4. Compares each step with its limit and writes one sentence.
 
-If the recording lacks one of the two moments, the step is **unknown**. Stallmark never guesses.
+If the recording lacks one of the two moments, the step is **unknown**. Stallmark never guesses. One number is an estimate, and the page says so: how much of the wait was [the network or the server](#was-it-the-network-or-the-server).
 
 ## What you need
 
@@ -123,6 +123,21 @@ There are two separate answers, because they are about two different times.
 It sends small ping messages to your router and to three well-known public servers (1.1.1.1, 8.8.8.8 and 9.9.9.9), and compares. You type no commands and need no administrator rights. If you use a VPN, the page says so.
 
 **On the day of the recording:** if the recording is a capture, the answer page has a part called **Is the internet itself weak?** If every server was far away or lost data, the shared line was weak. If only one was, that server is the problem. It cannot separate the Wi-Fi from the provider, because a recording made on your computer sees both as one line.
+
+### Was it the network or the server?
+
+Click a request, then click **Waiting for the server**. Under its time you see the wait divided in two:
+
+- **Network travel:** the way to the server and back.
+- **The server's own work:** what is left.
+
+One sentence says which side it points to. **How we know, and what could be wrong** shows the proof.
+
+**It is an estimate.** Nobody timed the trip of this exact request. We use the first trip on the same connection, and, in a recording with packets, the moment the server confirmed it received the request. If the network became slower on the way back, the server's part looks bigger than it was.
+
+**A range**, such as `about 60 to 260 ms`, means the evidence allows anything in between. **No numbers?** The page says why, for example that a packet was lost, or that the recording started after the connection opened.
+
+**Added the file before this feature existed?** Add the same file again.
 
 ### Marks
 

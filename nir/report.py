@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 
-from . import failures
+from . import failures, waiting
 from .timeline import PHASE_LABEL, SHORT_LABEL, Analysis, summarize
 from .schema import PHASES, format_us, lookup_failed
 
@@ -82,6 +82,9 @@ def render_text(a: Analysis) -> str:
                 out.append(f"  {p}: {ph.failure}")
             if ph.disagreement:
                 out.append(f"  {p}: {ph.disagreement}")
+        if t.phases["app"].split:
+            out.append(f"  network or server: {waiting.headline(t.phases['app'].split)}")
+            out += [f"    {n}" for n in waiting.notes(t.phases["app"].split)]
         for name, c in t.composites.items():
             out.append(f"  {name}: {c.display()} from {c.observer}" + (f" - {c.reason}" if c.reason else ""))
             if c.status in ("unknown", "ambiguous") and c.hint:
@@ -150,10 +153,16 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
     md += ["", "Thresholds: " + ", ".join(f"{PHASE_LABEL[p]} > {a.thresholds[p]:.0f} ms"
                                           for p in PHASES) + ". "
            "`unknown` means the evidence needed to measure the phase is missing; "
-           "no value is estimated or filled in. `skipped` means a source showed the phase did "
+           "no phase duration is estimated or filled in. `skipped` means a source showed the phase did "
            "not happen (for example a reused connection). `-` means no source records that "
            "optional phase. `~` marks evidence joined by inference, `!` sources that disagree, "
            "`+` a combined span from a source that cannot separate phases (`dns+tcp`, `dns+wait`).", ""]
+    splits = [(t.request_id, t.phases["app"].split) for t in a.requests if t.phases["app"].split]
+    if splits:
+        md += ["## Network or server?", "",
+               "How the wait for the first byte divides. An estimate uses the connection's first round trip as the network "
+               "travel of the request; if the network became slower later, the server's part looks bigger than it was.", ""]
+        md += [f"- **{rid}**: {waiting.headline(s)}" for rid, s in splits] + [""]
     md += ["## Observed delay vs. claimed root cause", "",
            "The durations above are **observations**: they say where time was spent, not why. "
            "No root cause is established by this report.", ""]
@@ -235,6 +244,7 @@ def render_json(a: Analysis) -> str:
                            "inferred": ph.inferred, "disagreement": ph.disagreement,
                            **({"failure": ph.failure} if ph.failure else {}),
                            **({"hint": ph.hint} if ph.hint else {}),
+                           **({"split": waiting.as_json(ph.split)} if ph.split else {}),
                            "others": [{"observer": o.observer, "status": o.status,
                                        "duration_ms": o.duration_ms} for o in ph.others],
                            "start": ph.start.source if ph.start else None,

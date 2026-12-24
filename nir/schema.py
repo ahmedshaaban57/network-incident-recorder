@@ -26,7 +26,9 @@ REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 # Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
 # content hash when absent, so events that do not use them hash exactly as before.
-EXTENDED = ("caveat", "gap", "failure", "server")
+EXTENDED = ("caveat", "gap", "failure", "server", "trip")
+# Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.9)
+TRIP_UNKNOWN = ("no_setup", "setup_resent", "resent", "slow_setup", "proxy", "reused", "mixed")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
 CLAIM_OPTIONAL = ("request_id", "asserted_phase")
 
@@ -85,6 +87,24 @@ def _check_str(rec: dict, key: str, required: bool) -> None:
         raise SchemaError(f"field {key!r} must be a non-empty string")
 
 
+def _check_trip(rec: dict) -> None:
+    """`trip` (schema 1.9): the round trip to stand for this request's network travel, or why there is none."""
+    trip = rec.get("trip")
+    if trip is None:
+        return
+    if not isinstance(trip, dict) or rec.get("phase") != "app" or rec.get("edge") != "start":
+        raise SchemaError("'trip' must be an object on an app start edge")
+    if "unknown" in trip:
+        if set(trip) != {"unknown"} or trip["unknown"] not in TRIP_UNKNOWN:
+            raise SchemaError(f"trip: 'unknown' must stand alone and be one of {TRIP_UNKNOWN}")
+        return
+    if set(trip) - {"ms", "from", "age_s", "client_leg_ms", "ack_ms"}:
+        raise SchemaError("trip: only 'ms', 'from', 'age_s', 'client_leg_ms' and 'ack_ms' are allowed")
+    _check_str(trip, "from", True)
+    for key in ("ms",) + tuple(k for k in ("age_s", "client_leg_ms", "ack_ms") if k in trip):
+        _number(trip, key, "trip: ")
+
+
 def normalise_event(rec: dict) -> dict:
     if not isinstance(rec, dict):
         raise SchemaError("record is not a JSON object")
@@ -94,8 +114,9 @@ def normalise_event(rec: dict) -> dict:
     for key in REQUIRED:
         if key != "ts":
             _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + EXTENDED:
+    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k != "trip"):
         _check_str(rec, key, False)
+    _check_trip(rec)
     if rec["phase"] not in ALL_PHASES:
         raise SchemaError(f"phase must be one of {ALL_PHASES}, got {rec['phase']!r}")
     if rec["edge"] not in EDGES:

@@ -105,6 +105,9 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 .step[aria-selected=true]{background:var(--soft)}
 .why{background:var(--soft);border-radius:14px;padding:12px 18px;margin-top:8px;border-top:4px solid var(--p)}.tip{background:var(--warn-soft);color:var(--ink);padding:8px 12px;border-radius:9px}.src{font-size:13px;color:var(--ink2)}
 .finding{margin-top:12px}.step b small,.what b small,.learn h3 small{display:block;font-weight:400;font-size:12.5px;color:var(--ink2)}.who-does{color:var(--ink2)}
+.split{border-top:1px solid var(--line);margin-top:12px;padding-top:4px}.split h4{margin:8px 0}
+.parts{display:flex;gap:2px;height:18px}.parts i{border-radius:4px;min-width:3px}.parts i:last-child{flex:1}.either{background:repeating-linear-gradient(135deg,var(--tcp) 0 4px,var(--app) 4px 8px)}
+.part-names{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 24px;margin:8px 0}.part-names b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.part-names small{color:var(--ink2);margin-inline-start:6px}
 /* the connection itself */
 .network{border-inline-start:6px solid var(--line)}.network.good{border-inline-start-color:var(--good)}.network.bad{border-inline-start-color:var(--bad)}
 .verdict{display:flex;gap:10px;align-items:center;font-size:19px;line-height:1.4}.verdict .i{flex:none;width:28px;height:28px}.good .verdict .i{color:var(--good)}.bad .verdict .i{color:var(--bad)}

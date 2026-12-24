@@ -1,4 +1,4 @@
-# Event schema v1.7
+# Event schema v1.9
 
 Input files are **JSON Lines** (`.jsonl`): one JSON object per line. Blank lines and lines
 starting with `#` are ignored. Every other line is either imported or recorded as a reject
@@ -24,6 +24,7 @@ with its reason; nothing is dropped silently.
 | `gap` | no | string | (since 1.3) set on the `start`/`end` events of a phase when the source knows its capture missed data inside that phase (the pcap converter sets it from TShark's `lost_segment` / `ack_lost_segment` flags). The text names the evidence, e.g. `segment(s) missing before frame 5 (TShark lost_segment)`. Stored in the raw line only; absent => no change in any measurement. |
 | `failure` | no | string | (since 1.4) set on the `end` edge of a phase when the source reports that the step ended in an error. Today: a DNS answer whose response code is not NOERROR, with the code's name (`SERVFAIL`, `NXDOMAIN`, `REFUSED`, ...; pcap and Zeek converters, same wording). The measured duration is kept, because it is a real elapsed time, but the phase is shown as `<n> ms FAIL`, the finding starts with `DNS resolution: lookup failed: SERVFAIL after <n> ms`, and the summary counts it under `failed`. Stored in the raw line only. Since 1.6 also on a `tcp` edge of a pcap connection that never opened: on the `end` edge when the server refused it (`connection refused`), on the `start` edge when nothing came back (`no reply to <n> attempts in <x> ms`, only after at least one resent SYN). The later phases of that connection are then `skipped`. |
 | `server` | no | string | (since 1.7) on the `start` edge of a `tcp` phase from a pcap: the address and port the connection was opened to, e.g. `10.0.0.2:443` or `[2001:db8::1]:443`. Used only to show repeated failures to one server as one line; without it they stay separate lines. It never changes a measurement. Stored in the raw line only. |
+| `trip` | no | object | (since 1.9) only on an `app` `start` edge: the round trip that stands for this request's network travel, used for the estimate below. `ms` and `from` (where it was measured) are required; optional: `age_s` (measured this long before the request), `ack_ms` (request sent to the server's TCP acknowledgement of it) and `client_leg_ms` (the capture was taken this far away from the client). When there is no usable trip the object is `{"unknown": <key>}`; the keys are in `nir/schema.py`. Stored in the raw line only. |
 
 Unknown fields are rejected so that typos (`requestid`) are caught instead of ignored.
 
@@ -62,6 +63,8 @@ its start and end evidence.
   matches an earlier line is a duplicate. `09:00:00Z` and `11:00:00+02:00` are the same time.
 * Duplicates are kept in a `duplicates` table pointing at the kept row; they never contribute
   to durations.
+* One exception: a line that is exactly the stored event plus optional fields (1.2 and later) the stored one lacks
+  takes its place. So a recording added with an older version is completed when it is added again.
 * Re-importing a file with the same SHA-256 is skipped.
 
 ## Correlation (join) rules
@@ -93,6 +96,21 @@ For each request, phase and observer:
   `unknown` and the reason also names the gap.
 * no events for an optional phase (`tls`, `transfer`): **not recorded** (shown `-`); for a core
   phase (`dns`, `tcp`, `app`): **unknown**
+
+### Network travel and the server's own work (1.9, `nir/waiting.py`)
+
+An observed `app` time is also divided in two. It never changes the phase or its limit.
+
+* **measured**: the server timed itself (an OpenTelemetry SERVER span); the rest passed outside it.
+* **estimate**: travel = `trip.ms`, server = the rest. With `ack_ms`, travel is the range from the shorter to the
+  longer of the two: an acknowledgement cannot arrive before one trip has passed, but a server may send it late. One side
+  is named only when it has at least two thirds of the wait at both ends of the range.
+* **unknown**, with a reason: the opening of the connection is not in the evidence, a packet was sent again while it opened
+  or during the wait, the source times the connect together with other work, or the trip is longer than the wait.
+
+The estimate cannot see an answer that was slower on its way back, or one that was lost and sent again: at the client both
+look like server time. Behind a CDN or proxy the trip is the trip to that machine. `python3 lab/network_lab.py split`
+shows all of these cases with known delays.
 
 Across observers: observed beats not performed, which beats ambiguous, which beats unknown. A
 packet capture is preferred over other observed sources. Observed by one source but skipped

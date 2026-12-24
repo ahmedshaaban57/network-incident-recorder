@@ -8,6 +8,7 @@ line beyond it. Nothing leaves the machine. Needs root, tcpdump, curl.
 
   python3 lab/network_lab.py live                 the "check my internet now" button (nir/livecheck.py)
   python3 lab/network_lab.py captures [OUT_DIR]   the answer drawn from a capture (nir/network.py)
+  python3 lab/network_lab.py split                the wait divided into travel and server time (nir/waiting.py)
   python3 lab/network_lab.py firefox OUT_DIR      a real Firefox HAR and capture of the same page load
 """
 import json
@@ -122,6 +123,52 @@ def captures(out_dir=None) -> int:
     return bad
 
 
+# (name, rules, server's own delay in ms, capture side, wanted status or reason, wanted travel in ms)
+DATA = {"proto": "tcp", "min_payload": 1}
+SPLIT = [
+    ("far-fast", [delay(120)], 0, "client", "estimate", 120),
+    ("near-slow", [delay(10)], 400, "client", "estimate", 10),
+    ("far-slow", [delay(120)], 400, "client", "estimate", 120),
+    ("at-the-server", [delay(120)], 400, "server", "estimate", 0),
+    ("lost-syn", [delay(60), {"name": "syn", "dir": "c2s", "match": {"proto": "tcp", "flags": "syn"}, "drop_nth": [1]}], 400, "client",
+     "setup_resent", None),
+    ("lost-request", [delay(60), {"name": "request", "dir": "c2s", "match": DATA, "drop_nth": [1]}], 400, "client", "resent", None),
+    # The way became slower after the connection opened: the receipt shows it, as a range.
+    ("slower-request", [delay(60), dict(delay(200), dir="c2s", match=DATA)], 0, "client", "estimate", 60),
+    # What no recording at the client can show: the split is wrong here, and the page says it can be.
+    ("lost-answer", [delay(60), {"name": "answer", "dir": "s2c", "match": DATA, "drop_nth": [1]}], 400, "client", "estimate", 60),
+    ("slower-answer", [delay(60), dict(delay(200), match=DATA)], 400, "client", "estimate", 60),
+]
+
+
+def split(only=None) -> int:
+    from nir import store, timeline, waiting
+    from nir.adapters import pcap
+    from nir.adapters.common import write_jsonl
+    from nir.importer import import_file
+    if only is None:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(3) as pool:
+            return sum(pool.map(lambda s: subprocess.run([sys.executable, __file__, "split", s[0]]).returncode, SPLIT))
+    bad = 0
+    for name, rules, work, side, want, travel in [s for s in SPLIT if s[0] == only]:
+        lab = lab_engine.Lab("tun", {"seed": 5, "rules": rules}, https=False)
+        with lab:
+            lab.run_client(["curl", "-s", "-m", "10", "-o", "/dev/null", f"http://split.lab.test:8080/delay/{work}"])
+        events, _ = pcap.convert(lab.caps[side], "lab", "split")
+        with open(lab.path("e.jsonl"), "w", encoding="utf-8") as fh:
+            write_jsonl(events, fh, [])
+        conn = store.connect(lab.path("e.db"))
+        import_file(conn, lab.path("e.jsonl"))
+        s = timeline.analyse(conn, "lab", "split").requests[0].phases["app"].split
+        conn.close()
+        lab.cleanup()
+        ok = want in (s.status, s.reason_key) and (travel is None or abs(s.travel_ms - travel) < 8)
+        bad += not ok
+        print("PASS" if ok else "FAIL", name, f"server really worked {work} ms;", waiting.headline(s), s.trip, flush=True)
+    return bad
+
+
 def firefox(out_dir) -> int:
     """Real Firefox over a line with a 60 ms round trip and a slow DNS answer: do the HAR's timings
     match the packets? (FIREFOX, GECKODRIVER as in lab/browser_h2_h3.sh)"""
@@ -144,6 +191,6 @@ def firefox(out_dir) -> int:
 
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    if what not in ("live", "captures", "firefox"):
+    if what not in ("live", "captures", "split", "firefox"):
         sys.exit(__doc__)
-    sys.exit(1 if {"live": live, "captures": captures, "firefox": firefox}[what](*sys.argv[2:3]) else 0)
+    sys.exit(1 if {"live": live, "captures": captures, "split": split, "firefox": firefox}[what](*sys.argv[2:3]) else 0)

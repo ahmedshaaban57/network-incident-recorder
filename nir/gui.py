@@ -3,7 +3,7 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from . import failures, i18n
+from . import failures, i18n, waiting
 from .brand import NAME
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -145,6 +145,8 @@ def simple_answer(a) -> dict:
         head = tr("Most of the delay was {where}: {ms}.", where=where, ms=_ms(ms))
         lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower() if i18n.current() == "en" else label, ms=_ms(ms),
                         request=t.request_id) + " " + meaning)
+        if p == "app" and t.phases["app"].split and t.phases["app"].split.status != "short":
+            lines.append(waiting.headline(t.phases["app"].split))
         others = sorted({PHASE_LABEL[c[3]].split(" (")[0] if i18n.current() == "en" else plain(c[3])[0]
                          for c in slow if c[3] != p and c[3] in PHASE_LABEL})
         if others:

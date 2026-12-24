@@ -7,7 +7,7 @@ from __future__ import annotations
 import html
 import os
 
-from . import failures, gui
+from . import failures, gui, waiting
 from .compare import CHANGED_MS, CHANGED_REL, FEW
 from .i18n import tr
 from .schema import COMPOSITES, PHASES, format_us
@@ -288,6 +288,7 @@ def journey(t, i: int, shown: bool, group=None) -> str:
                                 limit=esc(gui._ms(ph.threshold_ms)))
                      + (f" <b>{esc(ph.failure[:1].upper() + ph.failure[1:])}.</b>" if ph.failure else "") + "</p><p class='src'>"
                      + tr("Where the number came from: {start} to {end}", start=_src(ph.start), end=_src(ph.end)) + "</p>")
+            h.append(network_or_server(ph.split))
             if ph.inferred:
                 h.append("<p class='muted'>" + tr("Joined to this request by name and order, not by an ID (marked ~).")
                          + "</p>")
@@ -301,6 +302,32 @@ def journey(t, i: int, shown: bool, group=None) -> str:
     h.append(f"<details class='finding'><summary>{tr('Where the delay started, in full')}</summary>"
              f"<p>{esc(t.finding)}</p></details></div>")
     return "".join(h)
+
+
+def network_or_server(s) -> str:
+    """The wait divided into network travel and the server's own work (waiting.Split), or why it is not."""
+    if s is None:
+        return ""
+    h = [f"<div class='split'><h4>{tr('Was it the network or the server?')}</h4>"]
+    if s.status in ("measured", "estimate"):
+        first = "travel" if s.status == "estimate" else "outside"
+        low, either = (x / (s.total_ms or 1) * 100 for x in (s.travel_ms, s.travel_max_ms - s.travel_ms))
+        h.append(f"<div class='parts' aria-hidden='true'><i class='b-tcp' style='width:{low:.1f}%'></i>"
+                 + (f"<i class='either' style='width:{either:.1f}%'></i>" if either else "")
+                 + "<i class='b-app'></i></div><div class='part-names'>")
+        for name, color, value in ((first, "tcp", waiting.travel_text(s)), ("server", "app", waiting.server_text(s))):
+            english = waiting.PARTS[name]
+            local = "" if tr(english) == english else f"<small>{esc(tr(english))}</small>"
+            h.append(f"<div><i class='sw b-{color}'></i><bdi>{esc(english)}</bdi>{local}<b>{esc(value)}</b></div>")
+        if either:
+            h.append(f"<div><i class='sw either'></i><small>{tr('one or the other')}</small></div>")
+        h.append("</div>")
+    h.append(f"<p>{esc(waiting.headline(s))}</p>")
+    notes = "".join(f"<p class='{'tip' if s.status == 'unknown' else 'src'}'>{esc(n)}</p>" for n in waiting.notes(s))
+    if notes and s.status == "estimate":
+        notes = f"<details><summary>{tr('How we know, and what could be wrong')}</summary>{notes}</details>"
+    h.append(notes)
+    return "".join(h) + "</div>"
 
 
 def comparison(c) -> str:
