@@ -172,6 +172,26 @@ Ahmed ran version 12 on his Windows laptop: the sync fix worked, and the page op
 
 **"Refused" and "never answered" are different:** when your computer knocks on the server's door (SYN), three things can happen. It opens: the connection works. It says "no" at once (a message called **RST**): the server is there, but no program is waiting at that door, or something is rejecting you. Silence: the machine is off, the address is wrong, or a firewall throws the messages away without replying.
 
+## Stage 15: three ideas, and an answer that pointed to the wrong place (24 to 28 December)
+
+After the first pre-release, Ahmed picked three ideas, and each became its own pull request:
+
+1. **Repeated failures became one line** (PR 32). If a program knocks on the same closed door 16 times, the page says "refused 16 times" and not 16 separate lines. "Refused" and "never answered" are never mixed.
+2. **The program behind each request** (PR 33). Wireshark 5 can write down which program sent each packet, so the page can say that a request came from the browser, for example. We read only the name and the process number. An older recording has no names, so it says "unknown".
+3. **Is the wait the network or the server?** (PR 34). Part of "Waiting for the server" is only travel: the request goes there and the answer comes back. We take the first round trip of the same connection as the travel time, and the rest is the server's work. It is an **estimate**, and the page always says so.
+
+**Then Ahmed's laptop tested all three.** They worked, but the test found a fault in the main answer. It said "Most of the delay was TLS handshake to example.com: 584 ms". That time was measured correctly, but on a **spare connection**: the browser had opened it and never sent a request on it. The page itself came over another connection and was not slow. The number was right and the conclusion was wrong.
+
+**The easy fix would have been wrong too.** "Never choose a connection without a request" hides a real problem: if a site does not open at all, the connection that hangs before any request **is** the problem. So we asked: when can we prove that nobody waited for it? Only when all of this is true:
+
+- Every packet was read and none held a request. Without a key file we cannot know, so nothing changes.
+- During the same visit, a request to **the same server** was sent over another connection before the slow step was over.
+- That request got its answer.
+
+Then the page says "Not the cause" and gives the reason. If we cannot prove it, the connection can still be the answer, but the page says that no request was sent on it, and that you should start there if a page did not open. A slow request always comes first. The spare connection stays in the list, with its explanation.
+
+**374 tests**, all in the cloud on Linux.
+
 ---
 
 [Previous](03-rea.en.md) · [Index](README.md) · [Next](05-how-the-code-works.en.md) · [العربي](04-story.ar.md)

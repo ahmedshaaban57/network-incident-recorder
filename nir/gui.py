@@ -115,33 +115,79 @@ def _step_name(p: str) -> str:
     return name[0].lower() + name[1:] if name[1:2].islower() else name
 
 
+# A page sends its requests close together: a request sent this long before a connection began belongs to
+# the same visit, an older one says nothing about it.
+SAME_VISIT_US = 10_000_000
+
+
+def _not_waited_for(a, cands: list) -> list:
+    """Those of `cands` on a connection without a request that provably delayed nobody: before the step was
+    over, a request to the same server had been sent over another connection, and it got its answer."""
+    if not any(c[2].idle for c in cands):
+        return []
+    answered: dict = {}
+    for t in a.requests:
+        ph = t.phases["app"]
+        if ph.status == "observed" and not t.idle:
+            answered.setdefault(_host(t, "app"), []).append(ph.start.ts_us)
+    return [c for c in cands if c[2].idle and any(
+        c[2].first_us - SAME_VISIT_US <= sent < dict(steps(c[2]))[c[3]].end.ts_us for sent in answered.get(_host(c[2], "tls"), ()))]
+
+
+def _set_aside(cands: list) -> list:
+    """One sentence on the slow connections that are not the answer because nothing waited for them."""
+    if not cands:
+        return []
+    ms, _, t, p = max(cands, key=lambda c: c[0])
+    n = len({id(c[2]) for c in cands})
+    return [tr("Not the cause: a connection to {host} was slow ({step}, {ms}), but no request was sent on it, and a request to "
+               "the same server got its answer without waiting for it.", host=_host(t, p), step=_step_name(p), ms=_ms(ms))
+            + (" " + tr("Connections like this one: {n}.", n=n) if n > 1 else "")]
+
+
 def simple_answer(a) -> dict:
-    """{"headline": one sentence, "lines": supporting sentences, "phase", "host", "ms", "request"}."""
-    cands = _candidates(a)
-    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
+    """{"headline": one sentence, "lines": supporting sentences, "phase", "host", "ms", "request", "slow"}.
+
+    A connection without a request can only be the answer when no request was slow and every connection
+    opened, and never when nothing waited for it."""
+    every = _candidates(a)
+    aside = _not_waited_for(a, every)
+    cands = [c for c in every if not c[2].idle]
+    unused = [c for c in every if c[2].idle and c not in aside]
+    aside_lines = _set_aside([c for c in aside if c[1]])
+    unknown = sum(1 for t in a.requests if not t.idle for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
     failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure and p != "tcp"]
     unopened = [t for t in a.requests if t.phases["tcp"].failure]
     lines = []
     if not a.requests:
         return {"headline": tr("No requests found for this branch and service yet. Add a file above."),
-                "lines": [], "phase": None, "host": None, "ms": None, "request": None}
+                "lines": [], "phase": None, "host": None, "ms": None, "request": None, "slow": False}
     if unopened and not any(c[1] for c in cands):   # nothing was slow, so the closed door is the answer
         t = max(unopened, key=lambda t: (t.phases["tcp"].status != "observed", t.phases["tcp"].duration_ms or 0))
-        return _unopened_answer(t, a, unopened)
+        return _unopened_answer(t, a, unopened, [c for c in every if c[1]], aside_lines)
+    carried = bool(cands)
+    if not any(c[1] for c in cands) and any(c[1] for c in unused) or not cands:
+        cands = [c for c in unused if c[1]] or unused
     if not cands:
         n = len(a.requests)
         head = tr("{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More "
                   "details\" to see what is missing.", name=NAME) if n == 1 else \
             tr("{name} found {n} requests, but none of their steps could be timed from this evidence. Open \"More "
                "details\" to see what is missing.", name=NAME, n=n)
-        return {"headline": head, "lines": [], "phase": None, "host": None, "ms": None, "request": None}
+        return {"headline": head, "lines": [], "phase": None, "host": None, "ms": None, "request": None, "slow": False}
     slow = [c for c in cands if c[1]]
     ms, is_slow, t, p = max(slow or cands, key=lambda c: c[0])
     host = _host(t, p)
     label, meaning = plain(p)
     step = _step_name(p) if is_slow or i18n.current() != "en" else PHASE_LABEL.get(p, p).split(" (")[0]
     where = tr("{step} to {host}", step=step, host=host) if host else step
-    if is_slow:
+    if is_slow and t.idle:
+        head = tr("The slowest step was {where}: {ms}, on a connection that carried no request.", where=where, ms=_ms(ms))
+        lines.append(tr("The recording cannot show whether you waited for it. If a page did not open, start here. If every page "
+                        "opened, the browser probably kept this connection in reserve."))
+        if carried:
+            lines.append(tr("In the requests themselves, no measured step was slower than its limit."))
+    elif is_slow:
         head = tr("Most of the delay was {where}: {ms}.", where=where, ms=_ms(ms))
         lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower() if i18n.current() == "en" else label, ms=_ms(ms),
                         request=t.request_id) + " " + meaning)
@@ -153,7 +199,7 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
-    lines += _program(t)
+    lines += aside_lines + _program(t)
     if unopened:
         lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
                         host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
@@ -165,14 +211,14 @@ def simple_answer(a) -> dict:
         tail = tr("a delay there cannot be ruled out. \"More details\" says what to record next time.")
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
-    return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id}
+    return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id, "slow": is_slow}
 
 
 def _program(t) -> list:
     return [tr("The program that made this request: {program}.", program=programs.short(t.program))] if t.program else []
 
 
-def _unopened_answer(t, a, unopened: list) -> dict:
+def _unopened_answer(t, a, unopened: list, slow: list, aside_lines: list) -> dict:
     """The answer when a connection never opened: what happened, what it proves, and what to check."""
     ph, host = t.phases["tcp"], _host(t, "tcp")
     if ph.status == "observed":
@@ -200,8 +246,14 @@ def _unopened_answer(t, a, unopened: list) -> dict:
         lines.append(tr("Other connections that never opened, to another server or port, or in another way: {n}.", n=len(unopened) - n)
                      + (" " + tr("The most repeated:") + " " + failures.sentence(most) if most else ""))
     if total > 1:
-        lines.append(tr("Connections that never opened: {n} of {total}. No other step was slow.", n=len(unopened), total=total))
-    return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id}
+        lines.append(tr("Connections that never opened: {n} of {total}. No other step was slow.", n=len(unopened), total=total)
+                     if not slow else tr("Connections that never opened: {n} of {total}.", n=len(unopened), total=total))
+    if slow and not aside_lines:   # only connections without a request were slow
+        ms, _, other, p = max(slow, key=lambda c: c[0])
+        aside_lines = [tr("Also slow: {step} to {host}, {ms}, on a connection that carried no request.", step=_step_name(p),
+                          host=_host(other, p), ms=_ms(ms))]
+    lines += aside_lines
+    return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id, "slow": False}
 
 
 def slowest_connections(a, n: int = 5) -> list[dict]:
