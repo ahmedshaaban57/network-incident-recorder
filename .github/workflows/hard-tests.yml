@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - name: Install test tools (TShark, tcpdump, iproute2, Suricata, curl)
         run: |
           echo "wireshark-common wireshark-common/install-setuid boolean false" | sudo debconf-set-selections
@@ -34,7 +34,7 @@ jobs:
         run: python3 -m tests.hard.data_main --out-dir hard-results || true
       - name: Fail only on failures that are not documented in HARD_TESTS_REPORT.md
         run: python3 -m tests.hard.check_known hard-results
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: hard-results
