@@ -53,6 +53,13 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 |---|---|
 | TShark's `tcp.reassemble_out_of_order` is used only for connections that need it, and only when it shows at least as much | Without it, one swapped packet stops the decryption of a connection. With it everywhere, a packet that is really missing hides everything after it: `zeek-http_bro.org.pcap` would lose 5 numbers. A capture in good order is still read once. |
 
+## Decision of 24 December 2026 (program names)
+
+| Decision | Reason |
+|---|---|
+| Program names come from the recording itself, not from a tool of ours that watches the computer | Wireshark 5 already writes them down on Windows, Linux and macOS. Nothing new to install or run. |
+| Wireshark 5.0.0 built in the cloud machine from the official source on GitHub (GPL-2.0-or-later) | Ubuntu has 4.2.2, which cannot read the names. Lab only. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

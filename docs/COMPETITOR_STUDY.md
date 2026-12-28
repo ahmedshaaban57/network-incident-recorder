@@ -188,7 +188,7 @@ Where others are better:
 
 | Tool | What it does better | For Stallmark |
 |---|---|---|
-| Wireshark 5.0 | Can record which program sent each packet (`--process-info`) | Worth adding: "which program was slow". Needs captures made with that option |
+| Wireshark 5.0 | Can record which program sent each packet (`--process-info`) | Done on 24 December: we read those names (`docs/UPSTREAM_FINDINGS.md`, P1). Wireshark's own window records them by default |
 | PingPlotter | Watches all the time and shows each hop on the way | Our check takes seconds and tells only "router" from "beyond it". Continuous watching is a product decision |
 | Browser developer tools | Nothing to install, and they see inside HTTPS at once | We read their HAR files instead |
 

@@ -540,3 +540,17 @@ the wire within max(5 ms, 10%), including the 1001 ms DNS lookup where the first
 * The OpenTelemetry Collector binary itself was not run; only its pdata JSON encoder.
 * Several HTTP client requests in one trace are named `<trace id>-<span id>`; a pcap cannot tell
   them apart by `traceparent` alone and repeats get `~2` (rule B3).
+
+## Wireshark 5.0.0: which program sent each packet (P1, not REA)
+
+* **Observed** (`evidence/lab-programs/loopback.pcapng`, real `dumpcap --process-info`, and the v5.0.0
+  source): a packet carries the IDs of the processes that had its socket open. Between two programs on
+  one computer it carries both, the sender first. A short-lived client can be missed; then only the
+  server is listed, on every packet of the connection.
+* **Decision:** the program that asked is the one listed first in the client's packets and last in the
+  server's. If only one program was seen on a connection inside one computer, none is named. In a
+  recording made on the server, the server's program is not presented as the one that asked.
+* **Privacy:** NIR asks TShark for `frame.process.pid` and `frame.process.name` only. A recording made
+  with the "full" setting still holds paths, command lines and users in the file itself.
+* **Limits:** not yet run on a Windows recording. A connection opened by a VPN or an antivirus on behalf
+  of another program carries the name of the VPN or antivirus.

@@ -50,6 +50,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
+from . import pcap_programs
+
 SYSMON_PROVIDER = "Microsoft-Windows-Sysmon"
 EVTX_MAGIC = b"ElfFile\x00"
 WANTED = (3, 22)
@@ -367,6 +369,10 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                       "Sysmon has been seen to log a wrong UtcTime, so check this time")
         return s
 
+    def program(d) -> dict:
+        img = (_blank(d.get("Image")) or "").replace(chr(92), "/").rsplit("/", 1)[-1]   # never the path: it can hold a user name
+        return {"program": pcap_programs.label((d.get("ProcessId") or "?", img))} if img and not img.startswith("<") else {}
+
     def proc(d) -> str:
         img = d.get("Image") or "?"
         return f"{img.replace(chr(92), '/').rsplit('/', 1)[-1]} (pid {d.get('ProcessId') or '?'})"
@@ -391,7 +397,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                            detail=(f"Sysmon Event 3 connection: {proc(d)} tcp {d.get('SourceIp')}:{d.get('SourcePort')} -> "
                                    f"{dst_ip}:{d.get('DestinationPort')}" + (f" ({dst_name})" if dst_name else "")
                                    + "; Sysmon logs established connections only and has no SYN time, so the "
-                                   "TCP connect time is unknown; " + when(c))))
+                                   "TCP connect time is unknown; " + when(c)), **program(d)))
         # DNS: same process, same name (or an answer IP), latest unused lookup at or before the connect.
         pg = d.get("ProcessGuid")
         best = None
