@@ -141,6 +141,10 @@ def _main(argv=None) -> int:
         return _convert(args)
     if args.cmd in ("serve", "dashboard"):
         from .web import serve
+        folder = os.path.dirname(os.path.abspath(args.db))
+        if not os.path.isdir(folder):
+            print(f"nir: the folder {folder} does not exist, so {os.path.basename(args.db)} cannot be kept there", file=sys.stderr)
+            return 2
         try:
             serve(args.db, args.host, args.port, args.max_upload_mb, open_browser=args.open)
         except OSError as exc:

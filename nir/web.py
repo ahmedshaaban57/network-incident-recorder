@@ -20,6 +20,7 @@ import os
 import secrets
 import shutil
 import socket
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -301,7 +302,7 @@ def page_index(db: str, q: dict, token: str = "") -> str:
     details = q.get("view") == "details"
     body.append(f"<nav class='tabs' aria-label='{esc(tr('View'))}'><a href='/?{esc(qs)}' class='{'' if details else 'on'}'>"
                 f"{tr('Simple')}</a><a href='/?{esc(qs)}&amp;view=details' class='{'on' if details else ''}'>{tr('More details')}</a>"
-                f"<span class='right'><button type='button' class='link' id='print'>{tr('Print or save as PDF')}</button> · <a href='/report.md?{esc(qs)}'>{tr('Report')}</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
+                f"<span class='right'><button type='button' id='print'>{tr('Print or save as PDF')}</button> · <a href='/report.md?{esc(qs)}'>{tr('Report')}</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
                 "</span></nav>")
     if details:
         body.append(_explained_html(a) if a.requests else "")
@@ -555,6 +556,11 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
             self.end_headers()
             self.wfile.write(data)
 
+        def _no_database(self, exc):
+            return self._refuse(500, tr("The saved data could not be read"), tr(
+                "The file {file} is damaged, locked by another program, or not a {name} database: {error}. Close other copies of "
+                "{name} and try again, or start with another file.", file=os.path.abspath(db), name=brand.NAME, error=exc))
+
         def _refuse(self, code, title, text):
             return self._send(code, "text/html; charset=utf-8", page_message(title, text))
 
@@ -619,6 +625,8 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                 return self._send(404, "text/plain", "not found\n")
             except ValueError as exc:
                 return self._send(400, "text/plain", f"bad request: {exc}\n")
+            except sqlite3.Error as exc:
+                return self._no_database(exc)
 
         def do_POST(self):
             if self._elsewhere():
@@ -659,7 +667,10 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                     finally:
                         checking.release()
                     return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_result(result, token)))
-                return self._delete(form) if u.path == "/delete" else self._example()
+                try:
+                    return self._delete(form) if u.path == "/delete" else self._example()
+                except sqlite3.Error as exc:
+                    return self._no_database(exc)
             tmp = tempfile.mkdtemp(prefix="nir-upload-")
             try:
                 return self._add(tmp, length)
@@ -683,6 +694,8 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                     items = ingest.add_files(conn, db, files, branch, service, fields.get("started_at") or None, move=True)
             except (ValueError, OSError) as exc:
                 return self._refuse(400, tr("The file could not be added"), str(exc))
+            except sqlite3.Error as exc:
+                return self._no_database(exc)
             return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service, db))
 
         def _delete(self, form: dict):

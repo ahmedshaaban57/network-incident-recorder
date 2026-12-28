@@ -119,7 +119,7 @@ def who(p: str) -> str:
 def hero(a, ans: dict) -> str:
     slow = ans["slow"]
     failed = any(ph.failure for t in a.requests for ph in t.phases.values())
-    kind = "none" if ans["phase"] is None else ("slow" if slow else ("failed" if failed else "ok"))
+    kind = "none" if ans["phase"] is None else "slow" if slow else "failed" if failed or ans.get("failed") else "clue" if ans.get("clue") else "ok"
     big = ""
     if ans["ms"] is not None:
         label = tr("slowest step") if slow else tr("waited, without a result") if ans.get("failed") else \

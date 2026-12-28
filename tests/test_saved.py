@@ -97,6 +97,11 @@ class Saved(unittest.TestCase):
         self.assertEqual(saved.delete_leftovers(self.conn, self.db), (1, []))
         self.assertEqual(len(self.folders()), 1)
 
+    def test_viewer_does_not_start_without_a_place_for_its_file(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(cli.main(["--db", os.path.join(self.tmp.name, "nowhere", "x.db"), "serve"]), 2)
+        self.assertIn("does not exist", err.getvalue())
+
     def test_sizes_in_words(self):
         self.assertEqual([saved.human(n) for n in (0, 1, 2048, 5 << 20, 3 << 30)], ["0 KB", "1 KB", "2 KB", "5.0 MB", "3.00 GB"])
 
@@ -176,6 +181,18 @@ class SavedPage(Page):
                 self.assertEqual((code, "token" in body), (421, False), (host, path))
         for host in (f"127.0.0.1:{port}", f"localhost:{port}", "LOCALHOST", "[::1]:8765", "192.168.1.5:8765"):
             self.assertEqual(self.open("/data", Host=host)[0], 200, host)
+
+    def test_a_damaged_database_gets_a_page_and_not_a_dead_connection(self):
+        self.conn.close()
+        token = self.token()
+        with open(self.db, "wb") as fh:
+            fh.write(b"this is not a database" * 500)
+        for path, form in (("/", None), ("/data", None), ("/compare", None), ("/example", {"token": token}),
+                           ("/delete", {"token": token, "branch": "b", "service": "s"})):
+            code, body = self.open(path, form)
+            self.assertEqual(code, 500, path)
+            self.assertIn("The saved data could not be read", body)
+        self.assertEqual(self.open("/learn")[0], 200)
 
     def test_a_name_given_with_host_is_accepted(self):
         self.assertTrue(web._addressed_here("nir.lan:8765", "nir.lan"))

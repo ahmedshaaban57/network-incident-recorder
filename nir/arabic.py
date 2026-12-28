@@ -806,6 +806,9 @@ ARABIC = {
     "The proxy looks the name up, not this computer, so this recording cannot show that time.":
         "الـ proxy هو اللي بيدوّر على الاسم مش الكمبيوتر ده، فالتسجيل ده مايقدرش يوريك الوقت ده.",
     "the server": "السيرفر",
+    "The saved data could not be read": "ماعرفناش نقرا البيانات المحفوظة",
+    "The file {file} is damaged, locked by another program, or not a {name} database: {error}. Close other copies of {name} and try again, or start with another file.":
+        "الملف {file} تالف، أو برنامج تاني قافل عليه، أو مش قاعدة بيانات بتاعة {name}: {error}. اقفل أي نسخة تانية من {name} وجرب تاني، أو ابدأ بملف تاني.",
     # requests that did not work (nir/trouble.py)
     "The proxy answered with the error {code}, so the way to the server was not opened.":
         "الـ proxy رد بالخطأ {code}، فالطريق للسيرفر مااتفتحش.",
