@@ -1181,7 +1181,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 continue
         elif not st["exchanges"]:
             host = st["sni"]
-            if st["h2"]:
+            if st["h2"] and not st["gaps"]:   # with packets missing, a request may have been among them
                 note = (f"HTTPS on TCP stream {sid} {SPARE}: a spare HTTP/2 "
                         "connection; the stream is named by position")
             else:

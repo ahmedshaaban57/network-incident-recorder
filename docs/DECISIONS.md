@@ -69,6 +69,14 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Program names come from the recording itself, not from a tool of ours that watches the computer | Wireshark 5 already writes them down on Windows, Linux and macOS. Nothing new to install or run. |
 | Wireshark 5.0.0 built in the cloud machine from the official source on GitHub (GPL-2.0-or-later) | Ubuntu has 4.2.2, which cannot read the names. Lab only. |
 
+## Decisions of 28 December 2026 (connections without a request)
+
+| Decision | Reason |
+|---|---|
+| A connection that provably carried no request is not the main answer if, before its slow step was over, a request to the same server had been sent over another connection and got its answer | On a Windows laptop, a spare HTTP/3 connection (584 ms) was named as the cause while the page loaded over another connection. |
+| Otherwise it can still be the answer, after slow requests and after connections that never opened, and the page says that no request was sent on it | When a site does not open at all, a connection that hangs before any request may be the real problem. |
+| Without decrypted packets, or with packets missing, nothing changes | Then nobody knows whether a request was sent. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

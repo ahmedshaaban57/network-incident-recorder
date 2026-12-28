@@ -9,6 +9,7 @@ import os
 
 from . import failures, gui, programs, waiting
 from .compare import CHANGED_MS, CHANGED_REL, FEW
+from .hints import _SPARE
 from .i18n import tr
 from .schema import COMPOSITES, PHASES, format_us
 
@@ -112,7 +113,7 @@ def who(p: str) -> str:
 
 
 def hero(a, ans: dict) -> str:
-    slow = any(ph.slow for t in a.requests for _, ph in steps(t))
+    slow = ans["slow"]
     failed = any(ph.failure for t in a.requests for ph in t.phases.values())
     kind = "none" if ans["phase"] is None else ("slow" if slow else ("failed" if failed else "ok"))
     big = ""
@@ -127,8 +128,8 @@ def hero(a, ans: dict) -> str:
 
 
 def tiles(a) -> str:
-    slow = sum(1 for t in a.requests if any(ph.slow for _, ph in steps(t)))
-    unknown = sum(1 for t in a.requests for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
+    slow = sum(1 for t in a.requests if not t.idle and any(ph.slow for _, ph in steps(t)))
+    unknown = sum(1 for t in a.requests if not t.idle for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
     failed = sum(1 for t in a.requests for ph in t.phases.values() if ph.failure)
     cells = [(tr("Requests checked"), len(a.requests), "", "file"),
              (tr("Requests with a slow step"), slow, "slow" if slow else "ok", "slow" if slow else "check"),
@@ -277,8 +278,9 @@ def journey(t, i: int, shown: bool, group=None) -> str:
     pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or p == "tcp" and ph.failure), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
+    unused = f"<p class='tip'>{esc(tr(_SPARE))}</p>" if t.idle else ""
     h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}>{repeated(group) if group else ''}<h3>{tr('The journey of')} "
-         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{program(t)}<div class='steps' role='tablist'>"]
+         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{unused}{program(t)}<div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
         st = state(ph)
         ic, words = STATE[st]

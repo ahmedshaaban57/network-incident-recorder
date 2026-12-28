@@ -18,7 +18,7 @@ import sys
 from dataclasses import dataclass, field
 
 from . import network, programs, waiting
-from .hints import hint_for, reason as why
+from .hints import SPARE, hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
@@ -111,6 +111,11 @@ class RequestTimeline:
     composites: dict = field(default_factory=dict)   # e.g. {"dns+tcp": PhaseResult}
     program: str | None = None     # e.g. "chrome.exe (PID 4242)"; None = unknown, and program_note says why
     program_note: str = ""
+
+    @property
+    def idle(self) -> bool:
+        """True if the evidence proves that no request was sent on this connection (hints.SPARE)."""
+        return any(e.correlation and SPARE in e.correlation for e in self.events)
 
     @property
     def first_us(self) -> int:
@@ -342,6 +347,8 @@ def _finding(tl: RequestTimeline) -> None:
                         limit=f"{first.threshold_ms:.0f} ms", t0=first.start.ts, ref0=first.start.ref,
                         t1=first.end.ts, ref1=first.end.ref)
         tl.finding += (tr(", source {source}", source=first.observer) if first.observer != "default" else "") + "."
+        if tl.idle:
+            tl.finding += " " + tr("No request was sent on this connection.")
         if first.inferred:
             tl.finding += (" " + tr("Part of this evidence was joined by inference, not by an identifier:") + " "
                            + "; ".join(sorted({e.correlation for e in (first.start, first.end) if e.correlation})) + ".")

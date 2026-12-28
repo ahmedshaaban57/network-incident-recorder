@@ -247,6 +247,10 @@ This is **different** from a release:
 | 29 | Reading connections whose packets were captured out of order | 24 |
 | 30 | A clear message for spare browser connections | 24 |
 | 31 | This page after going public and the first pre-release | 24 |
+| 32 | Repeated connection failures as one line | 24 |
+| 33 | Which program made each request | 24 |
+| 34 | Network travel or server work | 24 |
+| 35 | An unused connection is no longer named as the cause | 28 |
 
 ## Questions you may get
 

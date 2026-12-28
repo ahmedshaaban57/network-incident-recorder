@@ -390,6 +390,25 @@ ARABIC = {
     "The most repeated:": "أكتر واحد اتكرر:",
     "Connections that never opened: {n} of {total}. No other step was slow.":
         "اتصالات مافتحتش خالص: {n} من {total}. ومفيش خطوة تانية كانت بطيئة.",
+    "Connections that never opened: {n} of {total}.":
+        "اتصالات مافتحتش خالص: {n} من {total}.",
+    # connections that carried no request
+    "Not the cause: a connection to {host} was slow ({step}, {ms}), but no request was sent on it, and a request to "
+    "the same server got its answer without waiting for it.":
+        "مش هو السبب: اتصال بـ {host} كان بطيء ({step}، {ms})، بس مفيش طلب اتبعت عليه، وطلب تاني لنفس السيرفر وصله الرد من "
+        "غير ما يستناه.",
+    "No request was sent on this connection.": "مفيش طلب اتبعت على الاتصال ده.",
+    "Connections like this one: {n}.": "اتصالات زي ده: {n}.",
+    "The slowest step was {where}: {ms}, on a connection that carried no request.":
+        "أبطأ خطوة كانت {where}: {ms}، على اتصال مفيش طلب اتبعت عليه.",
+    "The recording cannot show whether you waited for it. If a page did not open, start here. If every page opened, the "
+    "browser probably kept this connection in reserve.":
+        "التسجيل مايقدرش يبيّن إذا كنت استنيته ولا لأ. لو في صفحة مافتحتش، ابدأ من هنا. لو كل الصفحات فتحت، يبقى غالبًا المتصفح "
+        "كان سايب الاتصال ده احتياطي.",
+    "In the requests themselves, no measured step was slower than its limit.":
+        "في الطلبات نفسها، مفيش خطوة اتقاست كانت أبطأ من الحد بتاعها.",
+    "Also slow: {step} to {host}, {ms}, on a connection that carried no request.":
+        "كان بطيء كمان: {step} لـ {host}، {ms}، على اتصال مفيش طلب اتبعت عليه.",
     # repeated failures, one line for each server
     "Refused {n} times": "رفض الاتصال {n} مرة",
     "Never answered, {n} times": "ماردش خالص، {n} مرة",
