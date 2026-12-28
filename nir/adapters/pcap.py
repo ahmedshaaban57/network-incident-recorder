@@ -131,6 +131,30 @@ class _Row:
         return default if i is None else self.values[i]
 
 
+class _Stream:
+    """What is known about one TCP connection, used like a dict. The names are fixed and a list is made only
+    when something is put in it: as plain dicts, the connections of a big capture took half a gigabyte."""
+    _LISTS = ("requests", "server_data", "server_rst", "randoms", "tls_recs", "retr", "syn_retr", "synack_retr", "late",
+              "acks", "gaps", "h2", "exchanges", "closed", "alerts")
+    _START = {"tls": False, "tls13": False, "dns": False, "went_on": False, "last": 0, "client_data": 0}
+    __slots__ = _LISTS + tuple(_START) + (
+        "responses", "syn", "synack", "client_port", "server_port", "server_ip", "tls_ch", "tls_sh", "sni", "first_rtt",
+        "asked", "longest")
+
+    def __getitem__(self, key):
+        try:
+            return getattr(self, key)
+        except AttributeError:
+            if key in self._LISTS or key == "responses":
+                value = {} if key == "responses" else []
+                setattr(self, key, value)
+                return value
+            return self._START.get(key)
+
+    def __setitem__(self, key, value):
+        setattr(self, key, value)
+
+
 class _ByFrame:
     """Frame number -> row, by binary search in the rows themselves (no second table)."""
 
@@ -963,7 +987,9 @@ def _unread(randoms: list, keylog: str | None, keys: set) -> str:
 
 
 def convert(path: str, branch: str, service: str, tshark: str | None = None,
-            keylog: str | None = None) -> tuple[list, dict]:
+            keylog: str | None = None, full: bool = True) -> tuple[list, dict]:
+    """(events, meta). With full=False the events come without meta["base"], the fields they all share:
+    write_jsonl() adds those, and a big capture needs about a sixth less memory."""
     sha = file_sha256(path)
     cap = os.path.basename(path)
     tag = sha[:12]
@@ -986,9 +1012,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         caveat = "; ".join([caveat] + notes) if caveat else notes[0]
 
     def ev(ts_epoch, phase, edge, event_id, detail, **kw):
-        e = dict(base, ts=iso_from_epoch(ts_epoch), phase=phase, edge=edge,
+        e = dict(ts=iso_from_epoch(ts_epoch), phase=phase, edge=edge,
                  event_id=f"pcap:{tag}:{event_id}", detail=detail)
-        e.update(kw)
+        e.update((k, v) for k, v in kw.items() if v is not None)
         if caveat:
             e["caveat"] = caveat
         return e
@@ -1032,12 +1058,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         s = r.get("tcp.stream")
         if s is None:
             continue
-        st = streams.setdefault(s, {"syn": None, "synack": None, "client_port": None,
-                                    "server_port": None, "requests": [], "responses": {},
-                                    "server_data": [], "server_rst": [], "server_ip": None, "tls": False, "tls_ch": None,
-                                    "tls_sh": None, "randoms": [], "tls13": False, "tls_recs": [], "sni": None,
-                                    "retr": [], "syn_retr": [], "synack_retr": [], "late": [], "first_rtt": None, "acks": [], "gaps": [], "last": 0, "h2": [], "exchanges": [],
-                                    "closed": [], "alerts": [], "client_data": 0, "asked": None, "longest": None, "dns": False})
+        st = streams.get(s)
+        if st is None:
+            st = streams[s] = _Stream()
         n = int(r["frame.number"])
         st["last"] = n
         st["dns"] = st["dns"] or "dns.id" in r
@@ -1065,13 +1088,16 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         if _true(r.get("tcp.flags.reset")) and st["synack"] is None and st["syn"] is not None \
                 and r.get("tcp.srcport") == st["server_port"]:
             st["server_rst"].append(n)
+        elif st["syn"] is not None and not syn:   # only a connection that opened goes on, also when its SYN-ACK is missing
+            st["went_on"] = st["went_on"] or not _true(r.get("tcp.flags.reset"))
         side = "s" if st["server_port"] is not None and r.get("tcp.srcport") == st["server_port"] else "c"
         if st["synack"] is not None:
             if _true(r.get("tcp.flags.reset")):
                 st["closed"].append((n, side, "reset"))
             elif "tcp.flags.fin" in r:
                 st["closed"].append((n, side, "closed"))
-            st["alerts"] += [(n, side, d) for d in _vals(r, "tls.alert_message.desc") if d in pcap_broken.ALERTS]
+            if "tls.alert_message.desc" in r:
+                st["alerts"] += [(n, side, d) for d in _vals(r, "tls.alert_message.desc") if d in pcap_broken.ALERTS]
         if not st["tls"] and int(r.get("tcp.len") or 0) > 0:   # the longest wait after something the client sent
             now = float(r["frame.time_epoch"])
             if side == "c":
@@ -1121,7 +1147,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     def never_opened(sid, st, conn):
         """Events of a connection that did not open; returns its host, or None when nothing is proven."""
         syn, tries = st["syn"], 1 + len(st["syn_retr"])
-        if syn is None or st["synack"] is not None or st["server_data"]:
+        if syn is None or st["synack"] is not None or st["server_data"] or st["went_on"]:
             return None
         told = dead.of(by_frame[syn])
         if not (st["server_rst"] or st["syn_retr"] or told):
@@ -1218,12 +1244,13 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             if host is None:
                 if st["syn"] is None and not st["dns"] and (st["server_data"] or st["client_data"] or st["tls"]):
                     already_open += 1
-                if st["syn"] is None or st["synack"] is None or st["dns"]:   # DNS over TCP is read as DNS
+                if st["syn"] is None or st["synack"] is None and not st["went_on"] or st["dns"]:   # DNS over TCP is read as DNS
                     continue
                 address = st["server_ip"] or "unknown address"
                 name = next((n for f, n in reversed(names_of.get(address, [])) if f < st["syn"]), None)
                 host = name or address
-                happened, note = pcap_broken.opened(st, by_frame)
+                happened, note = pcap_broken.opened(st, by_frame) if st["synack"] is not None and not st["gaps"] else (
+                    None, "packets of it are missing from the recording, so it cannot be told whether it carried a request")
                 tcp_events(dict(request_id=f"{conn}#1", conn_id=conn, host=host, correlation=(
                     f"TCP stream {sid} to port {st['server_port']}: {note}; it is named by its position"
                     + (f"; {name} is the name the last DNS answer before it gave for {address}" if name else ""))), opened=happened)
@@ -1445,5 +1472,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings, "notes": notes,
             "network": network, "remarks": [] if not already_open else [
                 f"{already_open} connection(s) were already open when the recording began, so their start is not in it; "
-                "to time them, start recording first and open the page or program after that"]}
+                "to time them, start recording first and open the page or program after that"], "base": base}
+    if full:
+        events = [{**base, **e} for e in events]
     return events, meta

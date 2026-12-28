@@ -17,11 +17,13 @@ def iso_from_epoch(epoch: str | float | Decimal) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{micros:06d}Z"
 
 
-def write_jsonl(events: list, out, header: list[str] | None = None) -> None:
+def write_jsonl(events: list, out, header: list[str] | None = None, base: dict | None = None) -> None:
+    """One JSON object per line. `base` holds the fields that every event has in common."""
+    base = base or {}
     for line in header or []:
         out.write("# " + line + "\n")
     for ev in events:
-        out.write(json.dumps({k: v for k, v in ev.items() if v is not None}) + "\n")
+        out.write(json.dumps({k: v for k, v in {**base, **ev}.items() if v is not None}) + "\n")
 
 
 def connect_trip(ms: float, source: str) -> dict:

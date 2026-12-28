@@ -127,6 +127,17 @@ class Lookups(Built):
             self.assertEqual(a.requests, [])
             self.assertIn("no connection after them", answer["headline"])
 
+    def test_how_long_a_moment_is(self):
+        """The time limits that decide what belongs together, each a little below and a little above."""
+        lan = b"\1h\4test\3lan\0"
+        for frames, failed in (
+                (ask(10, 2) + ask(19, 0, number=9, port=5001), 0), (ask(10, 2) + ask(22, 0, number=9, port=5001), 1),   # worked later
+                (ask(10) + ask(24, number=9, port=5001), 1), (ask(10) + ask(26, number=9, port=5001), 0),   # one try of two, or two single ones
+                (ask(10, 3) + ask(10.05, 3, number=9, port=5001), 1), (ask(10, 3) + ask(10.3, 3, number=9, port=5001), 2),   # one failure or two
+                (ask(10, 3, name=lan) + ask(14, 0), 0), (ask(10, 3, name=lan) + ask(16, 0), 1)):   # the company's domain
+            with self.subTest([t for t, _ in frames]):
+                self.assertEqual(len(self.read(frames)[1].requests), failed)
+
     def test_dns_over_tcp_is_a_lookup_and_not_an_unused_connection(self):
         def framed(answer):
             m = g.dns_message(7, answer, 0)
@@ -182,6 +193,15 @@ class CutOff(Built):
             self.says(SECURING + [(10.1, s(443, 501, 101 + len(HELLO), ACK | PSH, record(21, bytes([2, number]))))],
                       "The encrypted connection to h.test was stopped before any request.", word, meaning)
 
+    def test_who_stopped_it_is_not_mixed_up(self):
+        a1 = 101 + len(HELLO)
+        self.says(SECURING + [(10.1, c(443, a1, 501, ACK | PSH, record(21, bytes([2, 80]))))],
+                  "The encrypted connection to h.test was stopped before any request.",
+                  "the client (the side that asked) stopped the handshake after 60 ms with the message internal_error",
+                  "the encrypted connection was stopped before it was ready")
+        self.says(SENT + [(40.04, c(80, AFTER, 501, FIN | ACK))], "h.test had not answered after 30,000 ms, and the client stopped waiting.",
+                  "the program stopped waiting", "did the request arrive")
+
     def test_a_server_that_answered_the_hello_is_not_called_silent(self):
         old = SERVER_HELLO[:-8] + b"\0\6\0\x17\0\2\0\0"   # TLS 1.2, and the rest of the handshake was not recorded
         _, a, _ = self.read(SECURING + [(10.1, s(443, 501, 101 + len(HELLO), ACK | PSH, old))] + ask(17, 0))
@@ -195,6 +215,19 @@ class CutOff(Built):
         self.assertEqual(answer["error"], "503")
         self.assertEqual(a.requests[0].phases["transfer"].end.http_status, "503")
         self.assertFalse(answer["slow"])
+
+
+    def test_which_answers_are_errors(self):
+        def page(status):
+            return SENT + [(10.1, s(80, 501, AFTER, ACK | PSH, b"HTTP/1.1 %d X\r\nContent-Length: 2\r\n\r\nno" % status))]
+        for status, words in ((200, ""), (399, ""), (400, "did not accept"), (404, "did not accept"), (500, "a problem of its own"),
+                              (599, "a problem of its own")):
+            with self.subTest(status):
+                answer, a, _ = self.read(page(status))
+                text = " ".join([answer["headline"], *answer["lines"]])
+                self.assertIn(words, text)
+                self.assertEqual("with the error" in text, bool(words))
+                self.assertEqual(answer.get("error"), str(status) if status >= 500 else None)
 
 
 class NotHttp(Built):
@@ -212,6 +245,15 @@ class NotHttp(Built):
                              (opened(443) + [(10.5, s(443, 501, 101, RST | ACK))], "The server ended it after 470 ms.")):
             _, a = self.says(frames, f"No step was slower than its limit. The longest step was TCP connect to {SERVER}: 30 ms.", line)
             self.assertTrue(a.requests[0].idle)
+
+    def test_an_opened_connection_with_a_missing_packet_stays_and_claims_nothing(self):
+        frames = opened(80)
+        frames = [frames[0], *frames[2:], (10.5, c(80, 101, 501, FIN | ACK))]   # the SYN-ACK was not captured
+        answer, a, _ = self.read(frames)
+        self.assertEqual(len(a.requests), 1)
+        self.assertEqual(a.requests[0].phases["tcp"].status, "unknown")
+        self.assertFalse(a.requests[0].idle)
+        self.assertNotIn("nothing was sent", " ".join([answer["headline"], *answer["lines"]]))
 
     def test_a_recording_that_started_too_late_says_so(self):
         _, a, line = self.read([(10, c(443, 5, 6, ACK | PSH, b"x" * 50)), (11, s(443, 6, 55, ACK | PSH, b"z" * 50))])
@@ -241,7 +283,7 @@ class Proxy(Built):
 
     def test_a_slow_refusal_is_the_proxys(self):
         self.says(self.START + [(12.04, s(3128, 501, 101 + len(CONNECT), ACK | PSH, b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"))],
-                  "Most of the delay was application response to h.test: 2,000 ms.", "This was the proxy's answer, not the server's.",
+                  "Most of the delay was application response to h.test: 2,000 ms.", "it finds h.test and connects to it",
                   "The proxy answered with the error 502")
 
 

@@ -20,6 +20,7 @@ A .zip is unpacked first (no absolute paths or "..", size-capped).
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 import json
 import os
 import re
@@ -271,15 +272,15 @@ def _convert_and_import(conn, path, name, kind, branch, service, started_at, key
     return item
 
 
-def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[list, str]:
+def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[Iterable, str]:
     if kind == "pcap":
         from .adapters import pcap
         keylog = keylogs[0] if keylogs else None
         if len(keylogs) > 1:
             keylog = _merge_keylogs(keylogs, path)
-        events, meta = pcap.convert(path, branch, service, keylog=keylog)
+        events, meta = pcap.convert(path, branch, service, keylog=keylog, full=False)
         events += [meta["network"]] if meta["network"] else []
-        return events, (f"{meta['tshark']}" + (", decrypted with the TLS key log" if keylog else "")
+        return ({**meta["base"], **e} for e in events), (f"{meta['tshark']}" + (", decrypted with the TLS key log" if keylog else "")
                         + "".join(f"; WARNING: the capture {w}, packets after the cut are missing"
                                   for w in meta["warnings"])
                         + "".join(f"; NOTE: {n}" for n in meta.get("notes", []) + meta["remarks"]))

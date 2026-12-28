@@ -241,9 +241,11 @@ def _saved(args, conn) -> int:
 
 def _convert(args) -> int:
     from .adapters.common import write_jsonl
+    base = {}
     if args.kind == "pcap":
         from .adapters import pcap
-        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog)
+        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog, full=False)
+        base = meta["base"]
         events += [meta["network"]] if meta["network"] else []
         header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}"
                   + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
@@ -304,8 +306,8 @@ def _convert(args) -> int:
                   f"{meta['transfers']} transfer(s), run started at epoch {meta['started_at']}"]
     if args.out:
         with open(args.out, "w", encoding="utf-8", errors="surrogateescape") as fh:
-            write_jsonl(events, fh, header)
+            write_jsonl(events, fh, header, base)
         print(f"wrote {len(events)} events to {args.out}")
     else:
-        write_jsonl(events, sys.stdout, header)
+        write_jsonl(events, sys.stdout, header, base)
     return 0

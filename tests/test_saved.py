@@ -11,8 +11,9 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from unittest import mock
 
-from nir import cli, ingest, saved, store, web
+from nir import cli, importer, ingest, saved, store, web
 
 
 def event(branch="b", rid="r1", **more):
@@ -79,17 +80,56 @@ class Saved(unittest.TestCase):
             os.symlink(outside, os.path.join(saved.root(self.db), name))
         except OSError:
             self.skipTest("no permission to create links here")
-        self.conn.execute("INSERT INTO sources(path, sha256, imported_at) VALUES (?, 'x', 'y')", (f"x.db.evidence/{name}/f",))
-        saved.delete(self.conn, self.db, "b", "s")
+        with open(os.path.join(outside, "f"), "w") as fh:
+            fh.write("mine")
+        old = time.time() - 1.5 * saved.STILL_WRITING_S
+        os.utime(outside, (old, old))
+        with self.conn:
+            self.conn.execute("INSERT INTO sources(path, sha256, imported_at) VALUES (?, 'x', 'y')", (f"x.db.evidence/{name}/f",))
         self.assertEqual(saved.leftovers(self.conn, self.db), ([], 0))
-        self.assertTrue(os.path.isdir(outside))
+        self.add("one.jsonl", event())
+        with self.conn:   # an incident whose file claims to be behind the link
+            self.conn.execute("UPDATE sources SET path = ?", (f"x.db.evidence/{name}/f",))
+        self.assertEqual(saved.delete(self.conn, self.db, "b", "s"), (1, 0, []))
+        self.assertEqual(os.listdir(outside), ["f"])
+
+    def test_other_folders_beside_the_copies_are_left_alone(self):
+        for name in ("my-notes", "20261228T100000Z-abcdef.old"):
+            path = os.path.join(saved.root(self.db), name)
+            os.makedirs(path)
+            os.utime(path, (1, 1))
+        self.assertEqual(saved.leftovers(self.conn, self.db), ([], 0))
+        self.assertEqual(saved.delete_leftovers(self.conn, self.db), (0, []))
+        self.assertEqual(len(self.folders()), 2)
+
+    def test_a_copy_that_cannot_be_deleted_is_named_and_not_counted(self):
+        self.add("one.jsonl", event())
+        self.add("one.jsonl", event())   # a leftover
+        self.add("two.jsonl", event("c"))
+        with mock.patch.object(saved.shutil, "rmtree"):   # as when another program holds the file open on Windows
+            events, folders, left = saved.delete(self.conn, self.db, "c", "s")
+            self.assertEqual((events, folders, len(left)), (1, 0, 1))
+            self.assertTrue(os.path.isdir(left[0]))
+            for f in self.folders():
+                os.utime(os.path.join(saved.root(self.db), f), (1, 1))
+            deleted, left = saved.delete_leftovers(self.conn, self.db)
+            self.assertEqual((deleted, len(left)), (0, 2))
+
+    def test_an_incident_without_copies(self):
+        path = os.path.join(self.tmp.name, "e.jsonl")
+        with open(path, "w") as fh:
+            fh.write(json.dumps(event()) + "\n")
+        importer.import_file(self.conn, path)   # `nir import` reads the file where it is
+        self.assertEqual([(i.folders, i.bytes) for i in saved.incidents(self.conn, self.db)], [([], 0)])
+        self.assertEqual(saved.delete(self.conn, self.db, "b", "s"), (1, 0, []))
+        self.assertTrue(os.path.exists(path))
 
     def test_copies_without_an_incident_are_offered_only_when_nobody_can_be_writing_them(self):
         self.add("one.jsonl", event())
         self.add("one.jsonl", event())   # the same content: the second copy is used by nothing
         self.assertEqual(saved.leftovers(self.conn, self.db)[0], [])
         for f in self.folders():
-            old = time.time() - 2 * saved.STILL_WRITING_S
+            old = time.time() - 1.5 * saved.STILL_WRITING_S
             os.utime(os.path.join(saved.root(self.db), f), (old, old))
         folders, size = saved.leftovers(self.conn, self.db)
         self.assertEqual(len(folders), 1)
@@ -103,7 +143,8 @@ class Saved(unittest.TestCase):
         self.assertIn("does not exist", err.getvalue())
 
     def test_sizes_in_words(self):
-        self.assertEqual([saved.human(n) for n in (0, 1, 2048, 5 << 20, 3 << 30)], ["0 KB", "1 KB", "2 KB", "5.0 MB", "3.00 GB"])
+        self.assertEqual([saved.human(n) for n in (0, 1, 2048, 1 << 20, 5 << 20, 1 << 30, 3 << 30)],
+                         ["0 KB", "1 KB", "2 KB", "1.0 MB", "5.0 MB", "1.00 GB", "3.00 GB"])
 
     def test_command_line_asks_before_it_deletes(self):
         self.add("one.jsonl", event())

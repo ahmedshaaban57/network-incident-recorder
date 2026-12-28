@@ -25,11 +25,12 @@ class CheckKnown(unittest.TestCase):
         known = [{"scenario": "synloss", "client": "chrome", "rep": "1", "status": "FAIL", "checks": []}]
         new = [{"scenario": "dns300", "client": "curl", "rep": "1", "status": "FAIL",
                 "checks": [{"name": "blame", "ok": False, "detail": "nir blames tcp"}]}]
-        trunc = [{"group": "public-truncated", "id": "x", "status": "FAIL", "detail": "d"}]
-        self.assertEqual(check_known.unexpected(self._dir(known, trunc)), [])
-        bad = check_known.unexpected(self._dir(known + new, trunc))
-        self.assertEqual(len(bad), 1)
+        data = [{"group": "public-truncated", "id": "x", "status": "FAIL", "detail": "d"}]
+        self.assertEqual(check_known.unexpected(self._dir(known, [])), [])
+        bad = check_known.unexpected(self._dir(known + new, data))
+        self.assertEqual(len(bad), 2)
         self.assertIn("blame: nir blames tcp", bad[0])
+        self.assertIn("public-truncated x", bad[1])   # bug T1 is fixed: it is not an accepted failure any more
 
     def test_missing_results_is_a_failure(self):
         self.assertTrue(check_known.unexpected(tempfile.mkdtemp()))
