@@ -62,6 +62,13 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | A resent packet in the wait or in the handshake gives unknown | That time is neither travel nor work. |
 | The server's bare TCP acknowledgements are read too, and only as a time on the packet they answer | They are the one sign of a trip that became slower after the connection opened. |
 
+## Decision of 24 December 2026 (program names)
+
+| Decision | Reason |
+|---|---|
+| Program names come from the recording itself, not from a tool of ours that watches the computer | Wireshark 5 already writes them down on Windows, Linux and macOS. Nothing new to install or run. |
+| Wireshark 5.0.0 built in the cloud machine from the official source on GitHub (GPL-2.0-or-later) | Ubuntu has 4.2.2, which cannot read the names. Lab only. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

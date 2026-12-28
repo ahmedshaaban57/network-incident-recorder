@@ -26,7 +26,7 @@ REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 # Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
 # content hash when absent, so events that do not use them hash exactly as before.
-EXTENDED = ("caveat", "gap", "failure", "server", "trip")
+EXTENDED = ("caveat", "gap", "failure", "server", "program", "program_note", "trip")
 # Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.9)
 TRIP_UNKNOWN = ("no_setup", "setup_resent", "resent", "slow_setup", "proxy", "reused", "mixed")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")

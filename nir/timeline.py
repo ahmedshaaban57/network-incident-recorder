@@ -17,7 +17,7 @@ import sqlite3
 import sys
 from dataclasses import dataclass, field
 
-from . import network, waiting
+from . import network, programs, waiting
 from .hints import hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
@@ -60,6 +60,8 @@ class Evidence:
     gap: str | None = None        # optional schema 1.3 field: the capture is missing data inside this phase
     failure: str | None = None    # optional schema 1.4 field: the source says this phase ended in an error (DNS rcode)
     server: str | None = None     # optional schema 1.7 field: "address:port" the connection was opened to
+    program: str | None = None        # optional schema 1.8 field: the program that made the request
+    program_note: str | None = None   # optional schema 1.8 field: why the program is unknown
     trip: dict | None = None      # optional schema 1.9 field on app start: the connection's round trip
 
     @property
@@ -107,6 +109,8 @@ class RequestTimeline:
     finding: str = ""
     delay_phase: str | None = None
     composites: dict = field(default_factory=dict)   # e.g. {"dns+tcp": PhaseResult}
+    program: str | None = None     # e.g. "chrome.exe (PID 4242)"; None = unknown, and program_note says why
+    program_note: str = ""
 
     @property
     def first_us(self) -> int:
@@ -177,7 +181,9 @@ def _evidence(row) -> Evidence:
                     out_of_order=bool(row["out_of_order"]),
                     observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
-                    failure=ext.get("failure"), server=_shared(ext.get("server")), trip=ext.get("trip"))
+                    failure=ext.get("failure"), server=_shared(ext.get("server")),
+                    program=_shared(ext.get("program")), program_note=_shared(ext.get("program_note")),
+                    trip=ext.get("trip"))
 
 
 def _failure_text(rcode: str, ms: float | None) -> str:
@@ -420,6 +426,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
         tl.phases["app"].split = waiting.split(tl.phases["app"])
         _finding(tl)
+        tl.program, tl.program_note = programs.of(items)
         requests.append(tl)
     requests.sort(key=lambda t: t.first_us)
 
