@@ -12,13 +12,12 @@ Time proximity is never used to join; it is only offered as a hint.
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 import sys
 from dataclasses import dataclass, field
 
-from . import network, programs, waiting
-from .hints import SPARE, hint_for, reason as why
+from . import network, programs, trouble, waiting
+from .hints import SPARE, UNUSED, hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
@@ -63,6 +62,9 @@ class Evidence:
     program: str | None = None        # optional schema 1.8 field: the program that made the request
     program_note: str | None = None   # optional schema 1.8 field: why the program is unknown
     trip: dict | None = None      # optional schema 1.9 field on app start: the connection's round trip
+    http_status: str | None = None    # optional schema 1.10 field on transfer end: the answer's status code
+    pending_ms: float | None = None   # optional schema 1.10 field: no answer yet this long after the start edge
+    opened: dict | None = None        # optional schema 1.10 field on tcp end: a connection without a readable request
 
     @property
     def ref(self) -> str:
@@ -87,6 +89,7 @@ class PhaseResult:
     missing: str = ""              # which edge is missing ("start", "end", "start or end")
     hint: str = ""                 # how to get this number next time (unknown/ambiguous/not recorded)
     failure: str = ""              # e.g. "lookup failed: SERVFAIL after 12 ms"; the duration is still a real measurement
+    pending_ms: float | None = None   # still waiting when the recording ended: at least this long
     split: object = None           # waiting.Split of a measured app phase: network travel and the server's work
 
     def display(self) -> str:
@@ -114,8 +117,8 @@ class RequestTimeline:
 
     @property
     def idle(self) -> bool:
-        """True if the evidence proves that no request was sent on this connection (hints.SPARE)."""
-        return any(e.correlation and SPARE in e.correlation for e in self.events)
+        """True if the evidence proves that no request was sent on this connection (hints.SPARE, hints.UNUSED)."""
+        return any(e.correlation and (SPARE in e.correlation or UNUSED in e.correlation) for e in self.events)
 
     @property
     def first_us(self) -> int:
@@ -188,38 +191,17 @@ def _evidence(row) -> Evidence:
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
                     failure=ext.get("failure"), server=_shared(ext.get("server")),
                     program=_shared(ext.get("program")), program_note=_shared(ext.get("program_note")),
-                    trip=ext.get("trip"))
-
-
-def _failure_text(rcode: str, ms: float | None) -> str:
-    """schema.lookup_failed in the reader's language (that one is also stored in the evidence)."""
-    if ms is None:
-        return tr("lookup failed: {rcode}", rcode=rcode)
-    return tr("lookup failed: {rcode} after {ms}", rcode=rcode, ms=f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms")
-
-
-_NO_REPLY = re.compile(r"no reply to (\d+) attempts in (\d+) ms")
-
-
-def _tcp_failure(res: PhaseResult) -> PhaseResult:
-    """A connection that never opened (schema 1.6): refused on the end edge, or no reply on the start edge."""
-    if res.end is not None and res.end.failure and res.status == "observed":
-        res.failure = tr("the server refused the connection after {ms}",
-                         ms=f"{res.duration_ms:.1f} ms" if res.duration_ms < 10 else f"{res.duration_ms:.0f} ms")
-    elif res.end is None and res.start is not None and res.start.failure:
-        m = _NO_REPLY.fullmatch(res.start.failure)
-        res.failure = tr("no reply: the computer tried {n} times over {ms} and nothing answered", n=m[1],
-                         ms=f"{int(m[2]):,} ms") if m else res.start.failure
-    return res
+                    trip=ext.get("trip"), http_status=_shared(ext.get("http_status")),
+                    pending_ms=ext.get("pending_ms"), opened=ext.get("opened"))
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     """Measure one phase from the events of a single observer; note a failure the source reported."""
     res = _measure_edges(phase, events, threshold_ms)
-    if phase == "tcp":
-        return _tcp_failure(res)
-    if res.end is not None and res.end.failure and res.status in ("observed", "unknown"):
-        res.failure = _failure_text(res.end.failure, res.duration_ms if res.status == "observed" else None)
+    if res.status in ("observed", "unknown") and (res.end is None or res.end.failure):
+        res.failure = trouble.text(phase, res)
+        if res.end is None and res.start is not None and not res.failure:
+            res.pending_ms = res.start.pending_ms
     return res
 
 

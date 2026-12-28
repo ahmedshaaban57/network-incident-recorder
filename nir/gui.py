@@ -3,7 +3,7 @@ words for every phase and mark. Pure functions over a timeline.Analysis, no I/O,
 dependency; nir/web.py renders them."""
 from __future__ import annotations
 
-from . import failures, i18n, programs, waiting
+from . import failures, i18n, programs, trouble, waiting
 from .brand import NAME
 from .i18n import tr
 from .schema import COMPOSITES, PHASES
@@ -158,16 +158,39 @@ def simple_answer(a) -> dict:
     unknown = sum(1 for t in a.requests if not t.idle for _, ph in steps(t) if ph.status in ("unknown", "ambiguous") and not ph.failure)
     failed = [(t, p) for t in a.requests for p, ph in t.phases.items() if ph.failure and p != "tcp"]
     unopened = [t for t in a.requests if t.phases["tcp"].failure]
+    nameless = [t for t in a.requests if failures.alone(t)]
     lines = []
     if not a.requests:
+        seen = sorted({u.evidence.host for u in a.unjoined if u.evidence.phase == "dns" and u.evidence.host})
+        if seen:
+            return {"headline": tr("The recording holds DNS lookups but no connection after them, so there is no request to time."),
+                    "lines": [tr("Names that were looked up: {names}.", names=", ".join(seen[:5]) + (" ..." if len(seen) > 5 else "")),
+                              tr("Start recording first, then open the page or program, and record all traffic, not only DNS.")],
+                    "phase": None, "host": None, "ms": None, "request": None, "slow": False}
         return {"headline": tr("No requests found for this branch and service yet. Add a file above."),
                 "lines": [], "phase": None, "host": None, "ms": None, "request": None, "slow": False}
+    bad = _went_wrong(a)
+    worst = max(bad, key=lambda b: b[0], default=None)
+    slowest = max((c[0] for c in cands if c[1]), default=None)
+    if worst and (worst[0] >= slowest if slowest is not None else not unopened):
+        return _trouble_answer(a, *worst, bad, unopened, slowest, aside_lines)
     if unopened and not any(c[1] for c in cands):   # nothing was slow, so the closed door is the answer
         t = max(unopened, key=lambda t: (t.phases["tcp"].status != "observed", t.phases["tcp"].duration_ms or 0))
         return _unopened_answer(t, a, unopened, [c for c in every if c[1]], aside_lines)
     carried = bool(cands)
     if not any(c[1] for c in cands) and any(c[1] for c in unused) or not cands:
         cands = [c for c in unused if c[1]] or unused
+    if nameless and not any(ph.status == "observed" and not ph.failure for t in a.requests for ph in t.phases.values()):
+        return _trouble_answer(a, 0, _most_repeated(a, nameless), "dns", bad, unopened, None, aside_lines)
+    quiet = max((t for t in a.requests if (trouble.opened(t) or {}).get("wait_ms")), key=lambda t: trouble.opened(t)["wait_ms"],
+                default=None)
+    if quiet and trouble.opened(quiet)["wait_ms"] > a.thresholds["app"] and not any(c[1] for c in every) \
+            and not any(t.phases["app"].status == "observed" for t in a.requests):
+        ms = trouble.opened(quiet)["wait_ms"]
+        return {"headline": tr("{host} was silent for {ms} at one point, but this is not HTTP, so it may not be a delay.",
+                               host=_host(quiet, "tcp"), ms=_ms(ms)),
+                "lines": trouble.opened_lines(quiet) + _program(quiet) + _more_trouble(a, []),
+                "phase": "app", "host": _host(quiet, "tcp"), "ms": ms, "request": quiet.request_id, "slow": False, "clue": True}
     if not cands:
         n = len(a.requests)
         head = tr("{name} found 1 request, but none of its steps could be timed from this evidence. Open \"More "
@@ -199,10 +222,11 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
-    lines += aside_lines + _program(t)
+    lines += trouble.opened_lines(t) + aside_lines + _program(t) + _more_trouble(a, [t])
     if unopened:
         lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
                         host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
+    failed = [(x, p2) for x, p2 in failed if not failures.alone(x) and x.phases[p2].status == "observed"]
     if failed:
         t2, p2 = failed[0]
         lines.append(tr("Error: {step} of request {request} {failure}.", step=tr(PHASE_LABEL[p2]), request=t2.request_id,
@@ -212,6 +236,85 @@ def simple_answer(a) -> dict:
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
     return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id, "slow": is_slow}
+
+
+def _went_wrong(a) -> list:
+    """(ms, request, step) of every step that ended without its result after the reader had waited for it:
+    a request cut off or still waiting past its limit, a stopped handshake, a DNS server that never answered."""
+    out = []
+    for t in a.requests:
+        for p in ("dns", "tls", "app"):
+            ph = t.phases[p]
+            if ph.status == "unknown" and (ph.failure or (ph.pending_ms or 0) > ph.threshold_ms):
+                out.append((trouble.lasted_ms(ph), t, p))
+    return out
+
+
+def _most_repeated(a, unfound: list):
+    """The failed lookup to show first: the name asked for most often, and a full name before a bare word."""
+    names: dict = {}
+    for t in unfound:
+        names.setdefault(_host(t, "dns"), []).append(t)
+    return max(names.items(), key=lambda kv: ("." in (kv[0] or ""), len(kv[1])))[1][0]
+
+
+def _more_trouble(a, told: list) -> list:
+    """One line each for the other things that went wrong. `told` are the requests the headline already covers."""
+    told = {id(t) for t in told}
+    lines = []
+    bad = [(t, p) for _, t, p in _went_wrong(a) if id(t) not in told]
+    if bad:
+        t, p = bad[0]
+        ph = t.phases[p]
+        lines.append(tr("Requests that never got an answer: {n}. For example {host}: {failure}.", n=len(bad), host=_host(t, p) or t.request_id,
+                        failure=ph.failure or trouble.pending_text(ph.pending_ms)))
+    unfound = [t for t in a.requests if id(t) not in told and failures.alone(t) and trouble.kind(t.phases["dns"]) == "lookup"]
+    if unfound:
+        t = _most_repeated(a, unfound)
+        lines.append(tr("Names that DNS could not find: {n}. For example {host} ({rcode}). This is often harmless: programs try names "
+                        "that do not exist.", n=len({_host(x, "dns") for x in unfound}), host=_host(t, "dns"), rcode=t.phases["dns"].end.failure))
+    errors: dict = {}
+    for t in a.requests:
+        code = trouble.http_error(t)
+        if code:
+            errors.setdefault(code, []).append(t)
+    for code, ts in sorted(errors.items(), key=lambda kv: (kv[0] < "500", kv[0])):
+        lines.append(trouble.http_error_text(code) + " " + tr("Requests: {n}, for example {request}.", n=len(ts), request=ts[0].request_id))
+    return lines
+
+
+def _trouble_answer(a, ms: float, t, p: str, bad: list, unopened: list, slowest, aside_lines: list) -> dict:
+    """The answer when the worst thing in the recording is a step that never gave its result."""
+    ph, host = t.phases[p], _host(t, p)
+    what, at_least = trouble.kind(ph), _ms(ms)
+    if p == "dns":
+        head = tr("The DNS server found no address for {host}: {rcode}.", host=host, rcode=ph.end.failure) if what == "lookup" else \
+            tr("The DNS server could not be reached, so there is no address for {host}.", host=host) if what == "unreachable" else \
+            tr("The DNS server never answered the question for {host}.", host=host)
+    elif ph.pending_ms is not None:
+        head = tr("{host} had not answered yet when the recording ended: at least {ms}.", host=host, ms=at_least)
+    elif what == "alert":
+        head = tr("The encrypted connection to {host} was stopped before any request.", host=host)
+    elif p == "tls":
+        head = tr("The connection to {host} ended while it was being secured.", host=host)
+    elif " by the client " in (ph.start.failure or ""):
+        head = tr("{host} had not answered after {ms}, and the client stopped waiting.", host=host, ms=at_least)
+    else:
+        head = tr("{host} cut the connection after {ms} without answering.", host=host, ms=at_least)
+    lines = [tr("What the recording shows: {failure}.", failure=ph.failure)] if ph.failure else []
+    lines += trouble.meaning(p, ph)
+    if slowest is not None:
+        lines.append(tr("The slowest step that did finish took {ms}.", ms=_ms(slowest)))
+    same = next((g for g in failures.groups(a) if any(x is t for x in g.requests)), None)
+    if same:
+        first, last = failures.times(same)
+        lines.append(tr("It happened {n} times, from {first} to {last} UTC.", n=f"{same.count:,}", first=first, last=last))
+    lines += _program(t) + aside_lines + _more_trouble(a, same.requests if same else [t])
+    if unopened:
+        lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
+                        host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
+    return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms or None, "request": t.request_id, "slow": False,
+            "failed": True}
 
 
 def _program(t) -> list:
@@ -226,6 +329,9 @@ def _unopened_answer(t, a, unopened: list, slow: list, aside_lines: list) -> dic
         lines = [tr("In plain words: the computer at that address is on and it answered, but it said no. Usually the service "
                     "is not running, the port number is wrong, or a firewall rejects you."),
                  tr("Check first: is the service running on the server, and is the port right?")]
+    elif trouble.kind(ph) == "unreachable":
+        head = tr("{host} could not be reached.", host=host)
+        lines = [tr("What the recording shows: {failure}.", failure=ph.failure)] + trouble.meaning("tcp", ph)
     else:
         head = tr("{host} never answered.", host=host)
         lines = [tr("In plain words: {failure}. Usually the server is off, the address is wrong, or a firewall drops the "
@@ -252,7 +358,7 @@ def _unopened_answer(t, a, unopened: list, slow: list, aside_lines: list) -> dic
         ms, _, other, p = max(slow, key=lambda c: c[0])
         aside_lines = [tr("Also slow: {step} to {host}, {ms}, on a connection that carried no request.", step=_step_name(p),
                           host=_host(other, p), ms=_ms(ms))]
-    lines += aside_lines
+    lines += aside_lines + _more_trouble(a, unopened)
     return {"headline": head, "lines": lines, "phase": "tcp", "host": host, "ms": None, "request": t.request_id, "slow": False}
 
 

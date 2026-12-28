@@ -12,7 +12,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 from helpers import ROOT
-from nir import brand, gui, hints, i18n, importer, netui, programs, store, timeline, ui, waiting, web
+from nir import brand, gui, hints, i18n, importer, netui, programs, store, timeline, trouble, ui, waiting, web
 from nir.arabic import ARABIC
 
 FIX = os.path.join(ROOT, "fixtures", "incident-2026-12-10")
@@ -27,12 +27,16 @@ def _literals() -> set:
         for n in ast.walk(tree):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("tr", "_head"):
                 out |= {a.value for a in n.args if isinstance(a, ast.Constant)}
+                # tr("one" if x else "two") and tr({...}[key]): every sentence inside counts too
+                out |= {c.value for a in n.args for c in ast.walk(a) if isinstance(c, ast.Constant)
+                        and isinstance(c.value, str) and " " in c.value}
     return out
 
 
 def _tables() -> set:
     """Texts that reach tr() through a variable."""
-    out = {brand.TAGLINE, web.UPLOAD_KINDS, hints._HTTPS, hints._QUIC, *hints.REASONS.values(),
+    out = {brand.TAGLINE, web.UPLOAD_KINDS, hints._HTTPS, hints._QUIC, hints._ELSEWHERE, hints._UNREAD, hints._SPARE, hints._OTHER, hints._UNUSED,
+           *trouble.NO_REPLY.values(), *trouble.NO_WAY.values(), *hints.REASONS.values(),
            *timeline.PHASE_LABEL.values(), *(w for _, w in ui.STATE.values())}
     for h in hints.HINTS.values():
         out |= set(h.values()) if isinstance(h, dict) else {h}

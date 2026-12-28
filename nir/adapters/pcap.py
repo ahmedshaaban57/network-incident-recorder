@@ -66,10 +66,10 @@ from array import array
 
 from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, QUIC_MARK, SPARE
 from ..importer import file_sha256
-from ..schema import connection_refused, lookup_failed, no_reply
+from ..schema import connection_refused, lookup_failed, no_reply, unreachable
 from .common import iso_from_epoch
 from .pcap_network import NETWORK_FIELDS, network_record
-from . import pcap_programs, pcap_split
+from . import pcap_broken, pcap_programs, pcap_split
 from .pcap_streams import H2_FIELDS, H3_FIELDS, h2_exchanges, h3_exchanges, pack
 
 FIELDS = [
@@ -89,7 +89,7 @@ FIELDS = [
     "tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment",
     "dns.flags.rcode", "dns.a", "dns.aaaa", "tcp.flags.reset", "tls.handshake.random", "quic.packet_number",
     "tcp.analysis.initial_rtt", "tcp.analysis.acks_frame", "tcp.analysis.flags",
-] + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS + pcap_programs.FIELDS
+] + pcap_broken.FIELDS + NETWORK_FIELDS + H2_FIELDS + H3_FIELDS + pcap_programs.FIELDS
 # Fields that an older TShark does not know: left out when it says so, remembered for each TShark.
 _NEWER = H3_FIELDS + pcap_programs.FIELDS
 _UNKNOWN: dict[str, set] = {}
@@ -176,7 +176,7 @@ def _request_ids(lines) -> set:
 # Pure TCP ACKs carry nothing NIR measures (no payload, no SYN/FIN/RST, no TShark analysis flag);
 # leaving them out halves the rows of a big capture (hard-test bug B1, memory).
 DISPLAY_FILTER = ("dns || quic || (tcp && (tcp.len > 0 || tcp.flags.syn == 1 || tcp.flags.fin == 1 "
-                  "|| tcp.flags.reset == 1 || tcp.analysis.flags || http || tls))")
+                  "|| tcp.flags.reset == 1 || tcp.analysis.flags || http || tls)) || " + pcap_broken.FILTER)
 # Except a server's bare "received" for something it was sent: it shows how long the way was at that
 # moment (`trip.ack_ms`). It gets no row of its own; its time is noted on the packet it answers. The
 # server has the lower port number in practice; where not, that evidence is just missing.
@@ -356,7 +356,7 @@ _FRAME_FIELDS = ("frame.number", "dns.retransmit_request_in", "dns.response_to",
 
 
 # Read only in the second look at a connection whose packets were captured out of order.
-_ORDER_FIELDS = ("tcp.seq", "tcp.ack", "tcp.flags.fin")
+_ORDER_FIELDS = ("tcp.seq", "tcp.ack")
 # Flags that a later packet can explain: the bytes were not missing, they came late.
 _DISORDER = ("tcp.analysis.lost_segment", "tcp.analysis.ack_lost_segment", "tcp.analysis.out_of_order")
 
@@ -487,10 +487,15 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
                         del layers["tcp.analysis.initial_rtt"]
                     else:
                         timed.add(layers["tcp.stream"][-1])
+                if not reorder and not _true((layers.get("tcp.flags.fin") or ["1"])[-1]):
+                    del layers["tcp.flags.fin"]   # kept only where it says something (memory)
                 if reorder:
                     if "tcp.stream" not in layers or layers["tcp.stream"][-1] not in reorder:
                         continue
-                    seq, ack, fin = (layers.pop(k, ["0"])[-1] for k in _ORDER_FIELDS)
+                    seq, ack = (layers.pop(k, ["0"])[-1] for k in _ORDER_FIELDS)
+                    fin = layers.get("tcp.flags.fin", ["0"])[-1]
+                    if not _true(fin):
+                        layers.pop("tcp.flags.fin", None)
                     size = int((layers.get("tcp.len") or ["0"])[-1])
                     size += _true(fin) + _true((layers.get("tcp.flags.syn") or [None])[-1])
                     found.append((len(rows), layers["tcp.stream"][-1], layers["tcp.srcport"][-1], int(seq), int(seq) + size,
@@ -664,7 +669,7 @@ def _handshake_note(st: dict, kind: str) -> str:
             f"measured from the first {label}")
 
 
-def _tls_events(ev, by_frame, st: dict, sid, common: dict) -> list:
+def _tls_events(ev, by_frame, st: dict, sid, common: dict, last_epoch: float) -> list:
     out = []
     ch = st["tls_ch"]
     if ch is None:
@@ -673,7 +678,8 @@ def _tls_events(ev, by_frame, st: dict, sid, common: dict) -> list:
     end = _tls_handshake(st)
     gap = _gap(st, ch, end)
     out.append(ev(by_frame[ch]["frame.time_epoch"], "tls", "start", f"tcp{sid}:tls-ch",
-                  f"frame {ch} ClientHello" + (f" (SNI {st['sni']})" if st["sni"] else ""), **gap, **common))
+                  f"frame {ch} ClientHello" + (f" (SNI {st['sni']})" if st["sni"] else ""), **gap,
+                  **(pcap_broken.unanswered(st, by_frame, ch, last_epoch, tls=True) if end is None else {}), **common))
     if end is not None:
         who = "client" if any(n == end and side == "c" for n, side, _ in st["tls_recs"]) else "server"
         out.append(ev(by_frame[end]["frame.time_epoch"], "tls", "end", f"tcp{sid}:tls-done",
@@ -833,7 +839,7 @@ def _trip(by_frame, setup: dict, start: int, first: int, resent: list, acks=()) 
     return out
 
 
-def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limit, resent, late, others, trip=None) -> list:
+def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limit, resent, late, others, trip=None, unanswered=None) -> list:
     """app and transfer events of one request. `gap`, `resent` and `late` describe missing and
     resent packets in the way of the connection (TCP segments or QUIC stream frames)."""
     start, first, end = x["start"], x["first"], x["end"]
@@ -843,7 +849,8 @@ def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limi
     sent = f"; the request began in frame {x['n']}, its last part is timed" if start != x["n"] else ""
     lost = {"gap": x["gap"]} if x["gap"] else {}
     out = [ev(ts(start), "app", "start", f"{key}:req", f"frame {start} {what}".strip() + where + sent,
-              **gap(start, first or limit), **({"trip": trip(start, first)} if trip and first is not None else {}), **common)]
+              **gap(start, first or limit), **({"trip": trip(start, first)} if trip and first is not None else {}),
+              **(unanswered(start) if unanswered and first is None and end is None else {}), **common)]
     if first is not None:
         out.append(ev(ts(first), "app", "end", f"{key}:first-byte",
                       f"frame {first} first response payload byte" + where + resent(start, first),
@@ -860,7 +867,7 @@ def _exchange_events(ev, by_frame, x: dict, key: str, common: dict, *, gap, limi
                       f"frame {end} completes HTTP {x['status'] or ''} response" + where
                       + (f"; {shared} other response(s) shared the connection meanwhile" if shared else "")
                       + (resent(first, end) if first is not None else "") + late(end),
-                      **{**gap(first, end or limit), **lost}, **common))
+                      **({"http_status": str(x["status"])} if x["status"] else {}), **{**gap(first, end or limit), **lost}, **common))
     return out
 
 
@@ -900,7 +907,9 @@ def _quic_events(ev, by_frame, q: dict, cap: str, named, unread: str = HTTPS_NO_
         extra.append("handshake end not visible: no client 1-RTT packet in the capture")
     out.append(ev(t0, "tls", "start", f"quic{num}:initial",
                   f"frame {q['start']} client Initial, QUIC {q['version']}"
-                  + (f" (SNI {host})" if host else "") + "".join("; " + x for x in extra), **common))
+                  + (f" (SNI {host})" if host else "") + "".join("; " + x for x in extra),
+                  **({"failure": no_reply(len(q["ch_sends"]), ms(q["ch_sends"][-1]))}
+                     if len(q["ch_sends"]) > 1 and not q["received"] else {}), **common))
     if q["end"] is not None:
         if q["end_how"] == "decrypted":
             how = "decrypted with the TLS key log"
@@ -962,6 +971,9 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     notes: list[str] = []
     frame_map: dict = {}
     rows = run_tshark(path, tshark, keylog, warnings, notes, frame_map)
+    rows, quoted = pcap_broken.Unreachable.split(rows)
+    dead = pcap_broken.Unreachable(quoted)
+    last_epoch = max((float(r["frame.time_epoch"]) for r in rows), default=0.0)
     obs = f"pcap:{cap}"
     base = {"branch": branch, "service": service, "observer": obs}
     events: list[dict] = []
@@ -1024,9 +1036,11 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                     "server_port": None, "requests": [], "responses": {},
                                     "server_data": [], "server_rst": [], "server_ip": None, "tls": False, "tls_ch": None,
                                     "tls_sh": None, "randoms": [], "tls13": False, "tls_recs": [], "sni": None,
-                                    "retr": [], "syn_retr": [], "synack_retr": [], "late": [], "first_rtt": None, "acks": [], "gaps": [], "last": 0, "h2": [], "exchanges": []})
+                                    "retr": [], "syn_retr": [], "synack_retr": [], "late": [], "first_rtt": None, "acks": [], "gaps": [], "last": 0, "h2": [], "exchanges": [],
+                                    "closed": [], "alerts": [], "client_data": 0, "asked": None, "longest": None, "dns": False})
         n = int(r["frame.number"])
         st["last"] = n
+        st["dns"] = st["dns"] or "dns.id" in r
         syn, ack = _true(r.get("tcp.flags.syn")), _true(r.get("tcp.flags.ack"))
         if any(_true(r.get(k)) for k in RETRANSMISSION):
             st["retr"].append(n)
@@ -1047,14 +1061,30 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             st["server_ip"] = (_vals(r, "ip.dst") + _vals(r, "ipv6.dst") + [None])[0]
         elif syn and ack and st["synack"] is None:
             st["synack"] = n
+            st["asked"] = (float(r["frame.time_epoch"]), n)   # some servers speak first (SSH, mail, MySQL)
         if _true(r.get("tcp.flags.reset")) and st["synack"] is None and st["syn"] is not None \
                 and r.get("tcp.srcport") == st["server_port"]:
             st["server_rst"].append(n)
+        side = "s" if st["server_port"] is not None and r.get("tcp.srcport") == st["server_port"] else "c"
+        if st["synack"] is not None:
+            if _true(r.get("tcp.flags.reset")):
+                st["closed"].append((n, side, "reset"))
+            elif "tcp.flags.fin" in r:
+                st["closed"].append((n, side, "closed"))
+            st["alerts"] += [(n, side, d) for d in _vals(r, "tls.alert_message.desc") if d in pcap_broken.ALERTS]
+        if not st["tls"] and int(r.get("tcp.len") or 0) > 0:   # the longest wait after something the client sent
+            now = float(r["frame.time_epoch"])
+            if side == "c":
+                st["client_data"], st["asked"] = 1, (now, n)
+            elif st["asked"]:
+                ms = (now - st["asked"][0]) * 1000
+                if st["longest"] is None or ms > st["longest"][0]:
+                    st["longest"] = (ms, st["asked"][1], n)
+                st["asked"] = None
         hs = _vals(r, "tls.handshake.type")
         cts = _vals(r, "tls.record.content_type") + _vals(r, "tls.record.opaque_type")
         if hs or cts:
             st["tls"] = True
-            side = "s" if st["server_port"] is not None and r.get("tcp.srcport") == st["server_port"] else "c"
             st["tls_recs"].append((n, side, cts))
             if "1" in hs and st["tls_ch"] is None:
                 st["tls_ch"] = n
@@ -1091,7 +1121,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
     def never_opened(sid, st, conn):
         """Events of a connection that did not open; returns its host, or None when nothing is proven."""
         syn, tries = st["syn"], 1 + len(st["syn_retr"])
-        if syn is None or st["synack"] is not None or st["server_data"] or not (st["server_rst"] or st["syn_retr"]):
+        if syn is None or st["synack"] is not None or st["server_data"]:
+            return None
+        told = dead.of(by_frame[syn])
+        if not (st["server_rst"] or st["syn_retr"] or told):
             return None
         address = st["server_ip"] or "unknown address"
         name = next((n for f, n in reversed(names_of.get(address, [])) if f < syn), None)
@@ -1108,6 +1141,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             events.append(ev(ts, "tcp", "end", f"tcp{sid}:refused", f"frame {last} RST: the server refused the connection"
                              + (f" ({len(st['server_rst'])} times)" if len(st["server_rst"]) > 1 else ""),
                              failure=connection_refused(), **common))
+        elif told:
+            again = f"; sent again in frames {', '.join(map(str, st['syn_retr']))}" if st["syn_retr"] else ""
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", f"{text}{again}; frame {told[0]} ICMP from {told[2]}: "
+                             f"destination unreachable ({told[1]})", failure=unreachable(told[1], told[2]), **_server(st), **common))
         else:
             last = st["syn_retr"][-1]
             ms = (float(by_frame[last]["frame.time_epoch"]) - float(t0)) * 1000
@@ -1119,6 +1156,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         return host
 
     used_tx = set()
+    already_open = 0   # connections the recording joined in the middle
     dns_jobs: list = []
     block_end: dict[str, int] = {}
     last_conn_to_host: dict[str, float] = {}
@@ -1166,19 +1204,29 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         conn = f"{cap}:tcp{sid}"
         program_of[conn] = programs.of("tcp", sid, st["client_port"], st["synack"] is not None or bool(st["server_data"]))
 
-        def tcp_events(common):
+        def tcp_events(common, **end):
             gap = _gap(st, st["syn"], st["synack"])
             if st["syn"] is not None:
                 events.append(ev(by_frame[st["syn"]]["frame.time_epoch"], "tcp", "start", f"tcp{sid}:syn",
                                  f"frame {st['syn']} SYN" + _handshake_note(st, "syn"), **gap, **_server(st), **common))
             if st["synack"] is not None:
                 events.append(ev(by_frame[st["synack"]]["frame.time_epoch"], "tcp", "end", f"tcp{sid}:synack",
-                                 f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **gap, **common))
+                                 f"frame {st['synack']} SYN-ACK" + _handshake_note(st, "synack"), **end, **gap, **common))
 
         if not st["exchanges"] and st["tls_ch"] is None:
             host = never_opened(sid, st, conn)
             if host is None:
-                continue
+                if st["syn"] is None and not st["dns"] and (st["server_data"] or st["client_data"] or st["tls"]):
+                    already_open += 1
+                if st["syn"] is None or st["synack"] is None or st["dns"]:   # DNS over TCP is read as DNS
+                    continue
+                address = st["server_ip"] or "unknown address"
+                name = next((n for f, n in reversed(names_of.get(address, [])) if f < st["syn"]), None)
+                host = name or address
+                happened, note = pcap_broken.opened(st, by_frame)
+                tcp_events(dict(request_id=f"{conn}#1", conn_id=conn, host=host, correlation=(
+                    f"TCP stream {sid} to port {st['server_port']}: {note}; it is named by its position"
+                    + (f"; {name} is the name the last DNS answer before it gave for {address}" if name else ""))), opened=happened)
         elif not st["exchanges"]:
             host = st["sni"]
             if st["h2"] and not st["gaps"]:   # with packets missing, a request may have been among them
@@ -1192,7 +1240,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             note += f"; server name {host} from the ClientHello SNI" if host else ""
             common = dict(request_id=f"{cap}:tcp{sid}#1", conn_id=conn, host=host, correlation=note)
             tcp_events(common)
-            events.extend(_tls_events(ev, by_frame, st, sid, common))
+            events.extend(_tls_events(ev, by_frame, st, sid, common, last_epoch))
         else:
             host = st["exchanges"][0]["host"] or st["sni"] or None
             for i, x in enumerate(st["exchanges"]):
@@ -1212,13 +1260,14 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     events.append(ev(t_req, "tls", "skipped", f"{key}:tls-skip",
                                      f"cleartext HTTP on TCP stream {sid}", **common))
                 elif i == 0:
-                    events.extend(_tls_events(ev, by_frame, st, sid, common))
+                    events.extend(_tls_events(ev, by_frame, st, sid, common, last_epoch))
                 else:
                     events.append(ev(t_req, "tls", "skipped", f"{key}:tls-skip",
                                      f"connection reused: the TLS session on TCP stream {sid} was "
                                      "set up for an earlier request", **common))
                 # App / transfer
                 others = [o for o in st["exchanges"] if o is not x]
+                last_one = x["proto"] != "HTTP/1" or i == len(st["exchanges"]) - 1
                 if x["proto"] == "HTTP/1":   # one request at a time: this exchange ends where the next begins
                     limit = next((o["n"] - 1 for o in others if o["n"] > x["n"]), st["last"])
                 else:
@@ -1230,7 +1279,8 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     gap=lambda lo, hi: _gap(st, lo, hi), limit=limit,
                     resent=lambda lo, hi: _retrans_note(st, lo, hi),
                     late=lambda end: _late_retrans_note(st, end, limit), others=others,
-                    trip=lambda lo, hi: _trip(by_frame, _tcp_setup(st, by_frame), lo, hi, st["retr"] + st["late"], st["acks"])))
+                    trip=lambda lo, hi: _trip(by_frame, _tcp_setup(st, by_frame), lo, hi, st["retr"] + st["late"], st["acks"]),
+                    unanswered=(lambda n: pcap_broken.unanswered(st, by_frame, n, last_epoch)) if last_one and not x["reset"] else None))
         block_end[conn] = len(events)
         if host and host != st["server_ip"] and st["syn"] is not None:
             syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])
@@ -1288,10 +1338,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         # A lookup may span several transactions: glibc retries with the same id (TShark marks
         # a retransmission), Go resolvers (k6, blackbox_exporter) retry with a NEW id, which
         # TShark treats as an unrelated query and times on its own. Accept several
-        # transactions of one type only when every one but the last went unanswered.
+        # transactions of one type only when every one but the last went unanswered or got an error.
         def chain_ok(v):
             v = sorted(v, key=lambda t: float(t["qts"]))
-            return all(t["ats"] is None for t in v[:-1])
+            return all(t["ats"] is None or t["rcode"] for t in v[:-1])
         if cands and all(chain_ok(v) for v in per_type.values()):
             first_ev = first_app.get(conn) or first_any[conn]
             rid0 = first_ev["request_id"]
@@ -1352,6 +1402,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         prev = block_end[conn]
     merged.extend(events[prev:])
     events[:] = merged
+    # Lookups that found nothing, so no connection followed: each is an entry of its own
+    for group, where, failure in pcap_broken.lookups(txs, used_tx, dead, by_frame):
+        events.extend(pcap_broken.lookup_events(ev, by_frame, cap, group, where, failure))
+        used_tx.update(t["qframe"] for t in group)
     # DNS lookups that could not be attributed to one request
     for t in txs:
         if t["qframe"] in used_tx:
@@ -1373,5 +1427,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                 e["trip"] = dict(e["trip"], **{"from": _map_frames(e["trip"]["from"], frame_map)})
     meta = {"pcap": cap, "sha256": sha, "tshark": tshark_version(tshark), "packets": len(rows),
             "keylog": os.path.basename(keylog) if keylog else None, "warnings": warnings, "notes": notes,
-            "network": network}
+            "network": network, "remarks": [] if not already_open else [
+                f"{already_open} connection(s) were already open when the recording began, so their start is not in it; "
+                "to time them, start recording first and open the page or program after that"]}
     return events, meta

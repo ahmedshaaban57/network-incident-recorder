@@ -255,7 +255,7 @@ def page_upload_result(items, branch: str, service: str, db: str = "") -> str:
         except ValueError as exc:
             answer = f"<section class='amb'>{tr('Could not analyse:')} {esc(exc)}</section>"
     ok = sum(1 for it in items if not it.error)
-    return _wrap(answer + f"<section><details {'open' if not answer else ''}><summary>"
+    return _wrap(answer + f"<section><details {'open' if not answer or any(it.error or it.kind == 'pcap' and not it.events for it in items) else ''}><summary>"
                  + tr("Files read: {ok} of {n}", ok=ok, n=len(items))
                  + f"</summary><div class='tablewrap'><table>{_head('file', 'detected as', 'result')}"
                  f"{''.join(rows)}</table></div></details><p><a href='/?{esc(qs)}'>"

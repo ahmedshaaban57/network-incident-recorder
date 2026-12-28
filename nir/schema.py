@@ -26,7 +26,8 @@ REQUIRED = ("ts", "branch", "service", "phase", "edge")
 OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "correlation")
 # Added in schema 1.2 and later: stored in the raw line only (no database column), left out of the
 # content hash when absent, so events that do not use them hash exactly as before.
-EXTENDED = ("caveat", "gap", "failure", "server", "program", "program_note", "trip")
+EXTENDED = ("caveat", "gap", "failure", "server", "program", "program_note", "trip", "http_status", "pending_ms", "opened")
+_NOT_TEXT = ("trip", "pending_ms", "opened")   # the extended fields that are not plain strings
 # Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.9)
 TRIP_UNKNOWN = ("no_setup", "setup_resent", "resent", "slow_setup", "proxy", "reused", "mixed")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
@@ -42,6 +43,26 @@ def no_reply(tries: int, ms: float) -> str:
     """`failure` of a tcp start edge: nothing answered (schema 1.6). `ms` is first try to last try, so
     the program waited at least that long."""
     return f"no reply to {tries} attempts in {ms:.0f} ms"
+
+
+def unreachable(what: str, told_by: str) -> str:
+    """`failure` of a tcp or dns start edge: a device on the way answered "cannot be reached" (ICMP, schema 1.10).
+    `what` is one of UNREACHABLE."""
+    return f"unreachable ({what}), told by {told_by}"
+
+
+UNREACHABLE = ("network", "host", "port", "filtered")
+
+
+def cut_off(by: str, how: str, ms: float) -> str:
+    """`failure` of an app or tls start edge: the connection ended before any answer (schema 1.10).
+    `by` is "server" or "client", `how` is "reset" or "closed"."""
+    return f"{how} by the {by} after {ms:.0f} ms with no answer"
+
+
+def tls_alert(by: str, name: str, ms: float) -> str:
+    """`failure` of a tls start edge: one side stopped the handshake and said why (schema 1.10)."""
+    return f"TLS alert {name} from the {by} after {ms:.0f} ms"
 
 
 def lookup_failed(rcode: str, ms: float | None = None) -> str:
@@ -105,6 +126,26 @@ def _check_trip(rec: dict) -> None:
         _number(trip, key, "trip: ")
 
 
+def _check_opened(rec: dict) -> None:
+    """`opened` (schema 1.10): what happened on a connection that opened but shows no readable request."""
+    o = rec.get("opened")
+    if o is None:
+        return
+    if not isinstance(o, dict) or rec.get("phase") != "tcp" or rec.get("edge") != "end":
+        raise SchemaError("'opened' must be an object on a tcp end edge")
+    if set(o) - {"traffic", "ended_by", "ended_ms", "wait_ms", "wait_from"} or o.get("traffic") not in ("none", "other"):
+        raise SchemaError("opened: 'traffic' must be 'none' or 'other', with 'ended_by', 'ended_ms', 'wait_ms', 'wait_from'")
+    if ("ended_by" in o) != ("ended_ms" in o) or o.get("ended_by", "server") not in ("server", "client"):
+        raise SchemaError("opened: 'ended_by' (server or client) and 'ended_ms' belong together")
+    if ("wait_ms" in o) != ("wait_from" in o):
+        raise SchemaError("opened: 'wait_ms' and 'wait_from' belong together")
+    if "wait_from" in o:
+        _check_str(o, "wait_from", True)
+    for key in ("ended_ms", "wait_ms"):
+        if key in o:
+            _number(o, key, "opened: ")
+
+
 def normalise_event(rec: dict) -> dict:
     if not isinstance(rec, dict):
         raise SchemaError("record is not a JSON object")
@@ -114,9 +155,14 @@ def normalise_event(rec: dict) -> dict:
     for key in REQUIRED:
         if key != "ts":
             _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k != "trip"):
+    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k not in _NOT_TEXT):
         _check_str(rec, key, False)
     _check_trip(rec)
+    _check_opened(rec)
+    if rec.get("pending_ms") is not None:
+        _number(rec, "pending_ms")
+        if rec.get("edge") != "start" or rec.get("phase") not in ("app", "tls"):
+            raise SchemaError("'pending_ms' belongs on an app or tls start edge")
     if rec["phase"] not in ALL_PHASES:
         raise SchemaError(f"phase must be one of {ALL_PHASES}, got {rec['phase']!r}")
     if rec["edge"] not in EDGES:

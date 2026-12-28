@@ -206,7 +206,7 @@ def _convert(args) -> int:
         for w in meta["warnings"]:
             header.append(f"WARNING: the capture {w}; packets after the cut are missing")
             print(f"warning: {meta['pcap']} {w}; packets after the cut are missing", file=sys.stderr)
-        for n in meta.get("notes", []):
+        for n in meta.get("notes", []) + meta["remarks"]:
             header.append(f"NOTE: {n}")
             print(f"note: {meta['pcap']}: {n}", file=sys.stderr)
     elif args.kind == "k6":
