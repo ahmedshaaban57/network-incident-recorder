@@ -113,6 +113,13 @@ def _main(argv=None) -> int:
         srv.add_argument("--open", action="store_true", default=(name == "dashboard"),
                          help="open the dashboard in the default browser")
 
+    sub.add_parser("data", help="list the saved incidents and how much space they take")
+    dele = sub.add_parser("delete", help="delete one saved incident and the copies of its files, for good")
+    dele.add_argument("--branch")
+    dele.add_argument("--service")
+    dele.add_argument("--leftovers", action="store_true", help="delete the copies that no incident uses instead")
+    dele.add_argument("--yes", action="store_true", help="really delete; without it, only say what would go")
+
     for name in ("timeline", "report", "summary"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
         p.add_argument("--branch", required=True, help="network branch (site/location)")
@@ -166,6 +173,8 @@ def _run(args, conn) -> int:
                 print("  rejected " + m)
         print(f"copies and converted files kept in {os.path.dirname(items[0].jsonl) if items and items[0].jsonl else os.path.abspath(args.db) + '.evidence'}")
         return int(any(it.error or it.rejects for it in items))
+    if args.cmd in ("data", "delete"):
+        return _saved(args, conn)
     if args.cmd == "import":
         rc = 0
         for f in args.files:
@@ -191,6 +200,39 @@ def _run(args, conn) -> int:
         else:
             sys.stdout.write(md)
     return 0
+
+
+def _saved(args, conn) -> int:
+    from . import saved
+    rows = saved.incidents(conn, args.db)
+    folders, extra = saved.leftovers(conn, args.db)
+    if args.cmd == "data":
+        for r in rows:
+            print(f"{r.branch} / {r.service}: {r.events:,} events from {r.first} to {r.last}, {saved.human(r.bytes)} of copied files")
+        print(f"database {os.path.abspath(args.db)}: {saved.human(saved.database_bytes(args.db))}")
+        if folders:
+            print(f"copies that no incident uses: {len(folders)} folder(s), {saved.human(extra)} (nir delete --leftovers)")
+        return 0
+    left = []
+    if args.leftovers:
+        print(f"copies that no incident uses: {len(folders)} folder(s), {saved.human(extra)}")
+        if args.yes:
+            left = saved.delete_leftovers(conn, args.db)[1]
+    else:
+        r = next((r for r in rows if (r.branch, r.service) == (args.branch, args.service)), None)
+        if r is None:
+            print("no such incident; `nir data` lists the saved ones (give both --branch and --service)", file=sys.stderr)
+            return 2
+        print(f"{r.branch} / {r.service}: {r.events:,} events and {saved.human(r.bytes)} of copied files")
+        if args.yes:
+            left = saved.delete(conn, args.db, r.branch, r.service)[2]
+    if not args.yes:
+        print("nothing was deleted; add --yes to delete this for good")
+        return 0
+    for path in left:
+        print(f"could not delete {path}: another program may have it open", file=sys.stderr)
+    print("deleted" if not left else "deleted, except the folders above")
+    return int(bool(left))
 
 
 def _convert(args) -> int:

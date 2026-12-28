@@ -213,8 +213,10 @@ def simple_answer(a) -> dict:
     elif is_slow:
         head = tr("Most of the delay was {where}: {ms}.", where=where, ms=_ms(ms))
         lines.append(tr("In plain words: {step} took {ms} (request {request}).", step=label.lower() if i18n.current() == "en" else label, ms=_ms(ms),
-                        request=t.request_id) + " " + meaning)
-        if p == "app" and t.phases["app"].split and t.phases["app"].split.status != "short":
+                        request=t.request_id) + ("" if p == "app" and t.proxied else " " + meaning))
+        if p == "app" and t.proxied:
+            lines.append(trouble.proxy_text(t))
+        elif p == "app" and t.phases["app"].split and t.phases["app"].split.status != "short":
             lines.append(waiting.headline(t.phases["app"].split))
         others = sorted({PHASE_LABEL[c[3]].split(" (")[0] if i18n.current() == "en" else plain(c[3])[0]
                          for c in slow if c[3] != p and c[3] in PHASE_LABEL})
@@ -277,9 +279,9 @@ def _more_trouble(a, told: list) -> list:
     for t in a.requests:
         code = trouble.http_error(t)
         if code:
-            errors.setdefault(code, []).append(t)
-    for code, ts in sorted(errors.items(), key=lambda kv: (kv[0] < "500", kv[0])):
-        lines.append(trouble.http_error_text(code) + " " + tr("Requests: {n}, for example {request}.", n=len(ts), request=ts[0].request_id))
+            errors.setdefault((code, t.proxied), []).append(t)
+    for (code, proxied), ts in sorted(errors.items(), key=lambda kv: (kv[0][0] < "500", kv[0])):
+        lines.append(trouble.http_error_text(code, proxied) + " " + tr("Requests: {n}, for example {request}.", n=len(ts), request=ts[0].request_id))
     return lines
 
 

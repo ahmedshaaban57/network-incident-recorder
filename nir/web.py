@@ -1,10 +1,11 @@
 """Local, offline web viewer: `python3 -m nir --db FILE serve` then open http://127.0.0.1:8765/
 
 Binds to 127.0.0.1 by default and loads no external assets (its own CSS and JavaScript are in
-nir/static/). Two things write: the "Add evidence" form (POST /upload), which hands the files to
-nir.ingest (same as `nir add`), and the example button (POST /example). POST /check measures the connection (nir.livecheck) and is the
-only thing that sends anything to the network. All need a per-run token
-embedded in the page and refuse other origins; uploads over --max-upload-mb are refused.
+nir/static/). Three things write: the "Add evidence" form (POST /upload), which hands the files to nir.ingest
+(same as `nir add`), the example button (POST /example), and POST /delete (nir.saved). POST /check measures the
+connection (nir.livecheck) and is the only thing that sends anything to the network. All need a per-run token
+embedded in the page and refuse other origins; uploads over --max-upload-mb are refused. Every request must be
+addressed to this computer (see _addressed_here), so a web page cannot read incidents through a DNS trick.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import email.parser
 import email.policy
 import hashlib
 import http.client
+import ipaddress
 import json
 import os
 import secrets
@@ -27,7 +29,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, failures, gui, i18n, importer, livecheck, netui, report, store, ui, version, waiting
+from . import brand, compare, failures, gui, i18n, importer, livecheck, netui, report, saved, savedui, store, ui, version, waiting
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
@@ -299,7 +301,7 @@ def page_index(db: str, q: dict, token: str = "") -> str:
     details = q.get("view") == "details"
     body.append(f"<nav class='tabs' aria-label='{esc(tr('View'))}'><a href='/?{esc(qs)}' class='{'' if details else 'on'}'>"
                 f"{tr('Simple')}</a><a href='/?{esc(qs)}&amp;view=details' class='{'on' if details else ''}'>{tr('More details')}</a>"
-                f"<span class='right'><a href='/report.md?{esc(qs)}'>{tr('Report')}</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
+                f"<span class='right'><button type='button' class='link' id='print'>{tr('Print or save as PDF')}</button> · <a href='/report.md?{esc(qs)}'>{tr('Report')}</a> · <a href='/api/timeline?{esc(qs)}'>JSON</a>"
                 "</span></nav>")
     if details:
         body.append(_explained_html(a) if a.requests else "")
@@ -447,7 +449,7 @@ def _wrap(body: str) -> str:
             "<link rel='icon' type='image/svg+xml' href='/static/icon.svg'><link rel='stylesheet' href='/static/app.css'><script src='/static/app.js'></script></head><body>"
             f"<header class='top'><div class='in'><a class='home' href='/'>{ui.LOGO}<div><h1>{name}</h1><small>{tag}</small>"
             f"</div></a><nav><a href='/'>{tr('Incidents')}</a><a href='/compare'>{tr('Compare')}</a>"
-            f"<a href='/check'>{tr('Check internet')}</a><a href='/learn'>{tr('Learn')}</a>"
+            f"<a href='/check'>{tr('Check internet')}</a><a href='/data'>{tr('Saved data')}</a><a href='/learn'>{tr('Learn')}</a>"
             f"<a id='lang' lang='{other}' href='{esc(i18n.switch_url(other))}'>{i18n.LANGUAGES[other]}</a>"
             f"<button type='button' id='theme' aria-label='{theme}' title='{theme}'>{ui.icon('theme')}"
             f"</button></nav></div></header><div class='stripe' aria-hidden='true'>{stripe}</div><main>{body}</main>"
@@ -519,10 +521,25 @@ def read_multipart(ctype: str, stream, length: int, folder: str) -> tuple[dict, 
 
 
 # Pages with a language switch; ?lang= only redirects inside this list.
-PAGES = ("/", "/learn", "/compare", "/check")
+PAGES = ("/", "/learn", "/compare", "/check", "/data")
 
 
-def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
+def _addressed_here(host: str | None, bound: str = "") -> bool:
+    """True if the Host header names this computer: an IP address, localhost, or the name given with --host.
+
+    A web site can point its own name at 127.0.0.1 (DNS rebinding); the browser then treats this viewer as part
+    of that site and lets it read every page. Such a request still carries the site's name, so it is refused."""
+    if not host:   # not a browser: they always send it
+        return True
+    name = (urlparse("//" + host).hostname or "").rstrip(".")
+    try:
+        ipaddress.ip_address(name.partition("%")[0])
+        return True
+    except ValueError:
+        return name in {"localhost", bound.lower(), *([] if bound in ("", "127.0.0.1", "::1", "localhost") else [socket.gethostname().lower()])}
+
+
+def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str = ""):
     checking = threading.Lock()   # two checks at once would disturb each other's times
 
     class Handler(BaseHTTPRequestHandler):
@@ -552,7 +569,21 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
         def _read_language(self, path="/", q=None):
             i18n.use(i18n.choose(self.headers.get("Cookie"), self.headers.get("Accept-Language")), path, q)
 
+        def _elsewhere(self) -> bool:
+            """Refuse a request that was sent to another name than this computer's."""
+            try:
+                if _addressed_here(self.headers.get("Host"), host):
+                    return False
+            except ValueError:   # not a readable host at all
+                pass
+            self.close_connection = True
+            self._send(421, "text/plain; charset=utf-8", "This viewer answers only on its own address, for example "
+                       "http://127.0.0.1:8765/\n")
+            return True
+
         def do_GET(self):
+            if self._elsewhere():
+                return None
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             if q.get("lang") in i18n.LANGUAGES and u.path in PAGES:
@@ -567,6 +598,9 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
                     return self._send(200, "text/html; charset=utf-8", page_compare(db, q))
                 if u.path == "/check":
                     return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_page(token)))
+                if u.path == "/data":
+                    with closing(store.connect(db)) as conn:
+                        return self._send(200, "text/html; charset=utf-8", _wrap(savedui.page(conn, db, token)))
                 if u.path in ASSETS:
                     with open(os.path.join(STATIC, os.path.basename(u.path)), encoding="utf-8") as fh:
                         return self._send(200, ASSETS[u.path], fh.read())
@@ -587,10 +621,12 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
                 return self._send(400, "text/plain", f"bad request: {exc}\n")
 
         def do_POST(self):
+            if self._elsewhere():
+                return None
             u = urlparse(self.path)
-            if u.path not in ("/upload", "/example", "/check") or not token:
+            if u.path not in ("/upload", "/example", "/check", "/delete") or not token:
                 return self._send(404, "text/plain", "not found\n")
-            self._read_language("/check" if u.path == "/check" else "/")
+            self._read_language({"/check": "/check", "/delete": "/data"}.get(u.path, "/"))
             origin = self.headers.get("Origin")
             if origin and urlparse(origin).netloc != self.headers.get("Host"):
                 return self._refuse(403, tr("Refused"), tr("The request came from another site."))
@@ -610,8 +646,9 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
                 return self._refuse(413, tr("The file is too large"), tr(
                     "It is {size} and the limit is {limit}. Record a shorter capture, or start the viewer with a higher "
                     "--max-upload-mb.", size=f"{length / (1 << 20):,.0f} MB", limit=f"{max_upload >> 20} MB"))
-            if u.path in ("/example", "/check"):
-                sent = parse_qs(self.rfile.read(min(length, 4096)).decode("latin-1")).get("token", [""])[0]
+            if u.path in ("/example", "/check", "/delete"):
+                form = {k: v[0] for k, v in parse_qs(self.rfile.read(max(0, min(length, 1 << 16))).decode("latin-1")).items()}
+                sent = form.get("token", "")
                 if not secrets.compare_digest(sent.encode(), token.encode()):
                     return self._refuse(403, tr("Please try again"), tr("Reload the page and press the button again."))
                 if u.path == "/check":
@@ -622,7 +659,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
                     finally:
                         checking.release()
                     return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_result(result, token)))
-                return self._example()
+                return self._delete(form) if u.path == "/delete" else self._example()
             tmp = tempfile.mkdtemp(prefix="nir-upload-")
             try:
                 return self._add(tmp, length)
@@ -647,6 +684,20 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30):
             except (ValueError, OSError) as exc:
                 return self._refuse(400, tr("The file could not be added"), str(exc))
             return self._send(200, "text/html; charset=utf-8", page_upload_result(items, branch, service, db))
+
+        def _delete(self, form: dict):
+            """Without `sure` this only asks; the page with the question holds the button that deletes."""
+            with closing(store.connect(db)) as conn:
+                if form.get("leftovers"):
+                    left = saved.delete_leftovers(conn, db)[1]
+                else:
+                    question = savedui.confirm(conn, db, token, form.get("branch", ""), form.get("service", ""))
+                    if not question:
+                        return self._refuse(404, tr("Nothing to delete"), tr("This incident is not saved here any more."))
+                    if not form.get("sure"):
+                        return self._send(200, "text/html; charset=utf-8", _wrap(question))
+                    left = saved.delete(conn, db, form["branch"], form["service"])[2]
+                return self._send(200, "text/html; charset=utf-8", _wrap(savedui.result(left) + savedui.page(conn, db, token)))
 
         def _example(self):
             """Import the synthetic incident that ships with the source tree, then show it."""
@@ -709,7 +760,7 @@ def already_open(db: str, port: int = 8765, tries: int = 20) -> tuple:
 def bind(db: str, host: str = "127.0.0.1", port: int = 8765, max_upload_mb: int = 200,
          tries: int = 20) -> ViewerServer:
     """Bind the viewer on `port`, or on the next free port up to `tries` ports above it."""
-    handler = make_handler(db, secrets.token_urlsafe(16), max_upload_mb << 20)
+    handler = make_handler(db, secrets.token_urlsafe(16), max_upload_mb << 20, host)
     last = None
     for p in range(port, port + max(1, tries)):
         try:

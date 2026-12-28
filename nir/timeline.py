@@ -17,7 +17,7 @@ import sys
 from dataclasses import dataclass, field
 
 from . import network, programs, trouble, waiting
-from .hints import SPARE, UNUSED, hint_for, reason as why
+from .hints import PROXY, SPARE, UNUSED, hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
@@ -114,6 +114,11 @@ class RequestTimeline:
     composites: dict = field(default_factory=dict)   # e.g. {"dns+tcp": PhaseResult}
     program: str | None = None     # e.g. "chrome.exe (PID 4242)"; None = unknown, and program_note says why
     program_note: str = ""
+
+    @property
+    def proxied(self) -> bool:
+        """True if this request only asked a proxy to open the way to the server (HTTP CONNECT, hints.PROXY)."""
+        return any(e.correlation and PROXY in e.correlation for e in self.events)
 
     @property
     def idle(self) -> bool:
@@ -413,7 +418,8 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
         for ph in list(tl.phases.values()) + list(tl.composites.values()):
             if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys and not ph.failure:
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
-        tl.phases["app"].split = waiting.split(tl.phases["app"])
+        # Behind a proxy the wait is not "the server's own work", so it is not split.
+        tl.phases["app"].split = None if tl.proxied else waiting.split(tl.phases["app"])
         _finding(tl)
         tl.program, tl.program_note = programs.of(items)
         requests.append(tl)

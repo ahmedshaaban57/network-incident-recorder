@@ -89,9 +89,9 @@ def render_text(a: Analysis) -> str:
         if t.phases["app"].split:
             out.append(f"  network or server: {waiting.headline(t.phases['app'].split)}")
             out += [f"    {n}" for n in waiting.notes(t.phases["app"].split)]
-        out += [f"  {x}" for x in trouble.opened_lines(t)]
+        out += [f"  {x}" for x in trouble.opened_lines(t) + list(filter(None, [trouble.proxy_text(t)]))]
         if trouble.http_error(t):
-            out.append("  " + trouble.http_error_text(trouble.http_error(t)))
+            out.append("  " + trouble.http_error_text(trouble.http_error(t), t.proxied))
         for name, c in t.composites.items():
             out.append(f"  {name}: {c.display()} from {c.observer}" + (f" - {c.reason}" if c.reason else ""))
             if c.status in ("unknown", "ambiguous") and c.hint:
@@ -204,7 +204,7 @@ def render_markdown(a: Analysis, title: str = "Incident report") -> str:
                     "the time is a real measurement; " if ph.status == "observed" else "") + "the step did not succeed).")
         md += [f"- {t.request_id}: {x}" for x in trouble.opened_lines(t)]
         if trouble.http_error(t):
-            md.append(f"- {t.request_id}: {trouble.http_error_text(trouble.http_error(t))}")
+            md.append(f"- {t.request_id}: {trouble.http_error_text(trouble.http_error(t), t.proxied)}")
         notes = sorted({e.correlation for e in t.events if e.correlation})
         for n in notes:
             md.append(f"- {t.request_id}: joined by inference: {n}.")

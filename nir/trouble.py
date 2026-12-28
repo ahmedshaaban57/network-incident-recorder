@@ -176,6 +176,15 @@ def opened_lines(t) -> list:
     return out
 
 
+def proxy_text(t) -> str:
+    """Whose time the wait of a CONNECT request is; "" for every other request."""
+    if not t.proxied:
+        return ""
+    host = next((e.host for e in t.events if e.host), "") or tr("the server")
+    return tr("This was the proxy's answer, not the server's. Before a proxy answers, it finds {host} and connects to it, so "
+              "the delay is at the proxy or on its way to {host}.", host=host)
+
+
 def http_error(t) -> str:
     """The status code of an answer that is an error (400 or higher), or ""."""
     end = t.phases["transfer"].end
@@ -183,7 +192,9 @@ def http_error(t) -> str:
     return code if code and code.isdigit() and 400 <= int(code) <= 599 else ""
 
 
-def http_error_text(code: str) -> str:
+def http_error_text(code: str, proxied: bool) -> str:
+    if proxied:
+        return tr("The proxy answered with the error {code}, so the way to the server was not opened.", code=code)
     if code.startswith("5"):
         return tr("The server answered with the error {code}: it had a problem of its own.", code=code)
     return tr("The server answered with the error {code}: it did not accept this request.", code=code)

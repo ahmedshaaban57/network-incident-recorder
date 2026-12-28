@@ -64,7 +64,7 @@ import subprocess
 import sys
 from array import array
 
-from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, QUIC_MARK, SPARE
+from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, PROXY, QUIC_MARK, SPARE
 from ..importer import file_sha256
 from ..schema import connection_refused, lookup_failed, no_reply, unreachable
 from .common import iso_from_epoch
@@ -1243,8 +1243,13 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
             events.extend(_tls_events(ev, by_frame, st, sid, common, last_epoch))
         else:
             host = st["exchanges"][0]["host"] or st["sni"] or None
+            # A browser behind a proxy first asks it to open the way (CONNECT) and only then starts TLS with the
+            # real server on the same connection: the handshake belongs to what comes after the last CONNECT.
+            tunnel = max((i for i, x in enumerate(st["exchanges"]) if x["method"] == "CONNECT"), default=-1)
             for i, x in enumerate(st["exchanges"]):
                 common = named(x, i, conn, f"TCP stream {sid}", x["host"] or host)
+                if i <= tunnel:
+                    common["correlation"] = "; ".join(filter(None, (common["correlation"], f"{PROXY} to {x['uri']}")))
                 t_req = by_frame[x["start"]]["frame.time_epoch"]
                 key = _key(f"tcp{sid}", x)
                 if i == 0:
@@ -1256,10 +1261,10 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                                      + " for an earlier request", **common))
                     events.append(ev(t_req, "dns", "skipped", f"{key}:dns-skip",
                                      "connection reused: no lookup needed for this request", **common))
-                if not st["tls"]:
+                if not st["tls"] or i <= tunnel:
                     events.append(ev(t_req, "tls", "skipped", f"{key}:tls-skip",
                                      f"cleartext HTTP on TCP stream {sid}", **common))
-                elif i == 0:
+                elif i == tunnel + 1:
                     events.extend(_tls_events(ev, by_frame, st, sid, common, last_epoch))
                 else:
                     events.append(ev(t_req, "tls", "skipped", f"{key}:tls-skip",
@@ -1279,8 +1284,19 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
                     gap=lambda lo, hi: _gap(st, lo, hi), limit=limit,
                     resent=lambda lo, hi: _retrans_note(st, lo, hi),
                     late=lambda end: _late_retrans_note(st, end, limit), others=others,
-                    trip=lambda lo, hi: _trip(by_frame, _tcp_setup(st, by_frame), lo, hi, st["retr"] + st["late"], st["acks"]),
+                    trip=lambda lo, hi: _trip(by_frame, _tcp_setup(st, by_frame), lo, hi, st["retr"] + st["late"], st["acks"])
+                    if i > tunnel else None,   # behind a proxy the wait is not "the server's own work"
                     unanswered=(lambda n: pcap_broken.unanswered(st, by_frame, n, last_epoch)) if last_one and not x["reset"] else None))
+            if st["tls_ch"] is not None and 0 <= tunnel == len(st["exchanges"]) - 1:   # nothing after CONNECT could be read
+                n = tunnel + 2
+                common = dict(request_id=f"{conn}#{n}", conn_id=conn, host=st["sni"] or host, correlation=(
+                    f"HTTPS on TCP stream {sid} inside the way a proxy opened is {_unread(st['randoms'], keylog, keys)}: its requests "
+                    "cannot be told apart and app/transfer are not measured; it is named by its position"))
+                t_ch = by_frame[st["tls_ch"]]["frame.time_epoch"]
+                for phase, why in (("dns", "the proxy looks the name up, not this computer"),
+                                   ("tcp", f"connection reused: the proxy opened the way on TCP stream {sid}")):
+                    events.append(ev(t_ch, phase, "skipped", f"tcp{sid}:tunnel-{phase}-skip", why, **common))
+                events.extend(_tls_events(ev, by_frame, st, sid, common, last_epoch))
         block_end[conn] = len(events)
         if host and host != st["server_ip"] and st["syn"] is not None:
             syn_ts = float(by_frame[st["syn"]]["frame.time_epoch"])

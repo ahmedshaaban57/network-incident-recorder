@@ -776,7 +776,41 @@ ARABIC = {
         "السيرفر بيقول إنه اشتغل وقت أطول من الانتظار كله، فالتسجيلين مش راكبين على بعض",
     "Check that both files describe the same request.":
         "اتأكد إن الملفين عن نفس الطلب.",
+    # saved data, printing
+    "Saved data": "البيانات المحفوظة",
+    "Everything you add is copied to this computer, so every number can be checked later. A recording can hold private pages and passwords: delete what you no longer need.":
+        "كل ملف بتضيفه بتتعمل منه نسخة على الكمبيوتر ده، عشان تقدر تراجع أي رقم بعدين. التسجيل ممكن يكون فيه صفحات خاصة وكلمات سر، فامسح اللي مابقتش محتاجه.",
+    "The database is {size}. The copies of your files are in {folder}": "حجم قاعدة البيانات {size}. ونسخ ملفاتك موجودة في {folder}",
+    "Nothing is saved yet.": "مفيش حاجة محفوظة لسه.",
+    "Add a file": "ضيف ملف",
+    "First event (UTC)": "أول حدث (UTC)",
+    "Events": "الأحداث",
+    "Copies of files": "نسخ الملفات",
+    "Copies that no incident uses": "نسخ مفيش مشكلة بتستخدمها",
+    "{n} folder(s), {size}. They stay when a file could not be read, or when the same file was added twice.":
+        "عدد الفولدرات {n}، وحجمها {size}. دي بتفضل لما ملف مايتقريش، أو لما نفس الملف يتضاف مرتين.",
+    "Delete these copies": "امسح النسخ دي",
+    "Delete": "امسح",
+    "Delete {scope} for good?": "تمسح {scope} نهائي؟",
+    "This deletes {n} events and {size} of copied files from this computer. It cannot be undone. The original files you added stay where they are.":
+        "ده هيمسح {n} حدث و {size} من نسخ الملفات من الكمبيوتر ده. ومفيش رجوع فيها. الملفات الأصلية بتاعتك هتفضل مكانها.",
+    "Yes, delete it": "أيوه، امسح",
+    "No, keep it": "لأ، سيبها",
+    "Some files could not be deleted": "فيه ملفات ماعرفناش نمسحها",
+    "Another program may have them open. Close it, then delete these folders yourself:": "ممكن برنامج تاني يكون فاتحها. اقفله، وبعدين امسح الفولدرات دي بنفسك:",
+    "Deleted.": "اتمسحت.",
+    "Nothing to delete": "مفيش حاجة تتمسح",
+    "This incident is not saved here any more.": "المشكلة دي مابقتش محفوظة هنا.",
+    "Print or save as PDF": "اطبع أو احفظ PDF",
+    "Done by the proxy": "الـ proxy بيعملها",
+    "The proxy looks the name up, not this computer, so this recording cannot show that time.":
+        "الـ proxy هو اللي بيدوّر على الاسم مش الكمبيوتر ده، فالتسجيل ده مايقدرش يوريك الوقت ده.",
+    "the server": "السيرفر",
     # requests that did not work (nir/trouble.py)
+    "The proxy answered with the error {code}, so the way to the server was not opened.":
+        "الـ proxy رد بالخطأ {code}، فالطريق للسيرفر مااتفتحش.",
+    "This was the proxy's answer, not the server's. Before a proxy answers, it finds {host} and connects to it, so the delay is at the proxy or on its way to {host}.":
+        "ده رد الـ proxy مش السيرفر. الـ proxy قبل ما يرد بيدوّر على {host} ويتصل بيه، يبقى التأخير عند الـ proxy أو في طريقه لـ {host}.",
     "A clue, not a measurement: after the connection opened, or after something the client sent, the longest silence before the server sent anything was {ms} ({frames}). It is the server's delay only if the server owed an answer.":
         "ده دليل بس، مش قياس: بعد ما الاتصال فتح، أو بعد حاجة بعتها الـ client، أطول سكوت قبل ما السيرفر يبعت أي حاجة كان {ms} ({frames}). ده يبقى تأخير من السيرفر بس لو كان عليه رد.",
     "Check first: did the same page open a moment later over TCP? Then only the first try was lost.":

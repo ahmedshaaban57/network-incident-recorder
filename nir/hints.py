@@ -18,6 +18,7 @@ KEYS_UNREAD = "not decrypted (although the TLS key log has its keys)"
 SPARE = "was decrypted and carried no request"
 NOT_HTTP = "this connection does not speak HTTP or TLS"
 UNUSED = "this connection opened and stayed unused"
+PROXY = "this request asked a proxy to open the way"
 QUIC_MARK = "HTTP/3 on QUIC connection"
 
 REASONS = {

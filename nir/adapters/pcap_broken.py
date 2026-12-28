@@ -86,6 +86,8 @@ def unanswered(st: dict, by_frame, start: int, last_epoch: float, tls: bool = Fa
         if alert:
             n, side, d = alert
             return {"failure": tls_alert("server" if side == "s" else "client", ALERTS[d], _between(by_frame, start, n))}
+        if st["tls_sh"] is not None:   # the server did answer; only the end of the handshake is not visible
+            return {}
     end = next(((n, side, how) for n, side, how in st["closed"] if n > start), None)
     if end:
         n, side, how = end

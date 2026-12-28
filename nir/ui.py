@@ -95,6 +95,8 @@ def skipped_because(ph) -> tuple:
     text = (ph.reason or "").lower()
     if "never opened" in text:
         return tr("Not reached"), tr("The connection never opened, so this request did not get this far.")
+    if "proxy looks" in text:
+        return tr("Done by the proxy"), tr("The proxy looks the name up, not this computer, so this recording cannot show that time.")
     if "reused" in text:
         return tr("Already open"), tr("An earlier request had already opened this connection, so the computer did not have to "
                                       "do this step again. Nothing is missing.")
@@ -281,9 +283,9 @@ def journey(t, i: int, shown: bool, group=None) -> str:
     pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or ph.failure or state(ph) == "waiting"), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
-    unused = f"<p class='tip'>{esc(tr(_SPARE))}</p>" if t.idle else ""
+    unused = f"<p class='tip'>{esc(tr(_SPARE))}</p>" if t.idle and not trouble.opened(t) else ""
     code = trouble.http_error(t)
-    told = "".join(f"<p class='tip'>{esc(x)}</p>" for x in trouble.opened_lines(t) + ([trouble.http_error_text(code)] if code else []))
+    told = "".join(f"<p class='tip'>{esc(x)}</p>" for x in trouble.opened_lines(t) + ([trouble.http_error_text(code, t.proxied)] if code else []))
     h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}>{repeated(group) if group else ''}<h3>{tr('The journey of')} "
          f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{unused}{told}{program(t)}<div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
@@ -302,7 +304,7 @@ def journey(t, i: int, shown: bool, group=None) -> str:
                  f"{'' if k == pick else 'hidden'}>")
         if state(ph) == "skipped":
             h.append(f"<p><b>{esc(skipped_because(ph)[1])}</b></p>")
-        h.append(f"<p>{esc(_plain(p)[1])}</p>" + who(p))
+        h.append(f"<p>{esc(_plain(p)[1])}</p>" + who(p) if p != "app" or not t.proxied else f"<p>{esc(trouble.proxy_text(t))}</p>")
         if ph.status == "observed":
             h.append("<p>" + tr("<b>{ms}</b>, and the limit for this step is {limit}.", ms=esc(gui._ms(ph.duration_ms)),
                                 limit=esc(gui._ms(ph.threshold_ms)))
