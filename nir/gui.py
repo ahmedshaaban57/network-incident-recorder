@@ -177,7 +177,7 @@ def simple_answer(a) -> dict:
     if unopened and not any(c[1] for c in cands):   # nothing was slow, so the closed door is the answer
         t = max(unopened, key=lambda t: (t.phases["tcp"].status != "observed", t.phases["tcp"].duration_ms or 0))
         return _unopened_answer(t, a, unopened, [c for c in every if c[1]], aside_lines)
-    carried = bool(cands)
+    carried, code = bool(cands), ""
     if not any(c[1] for c in cands) and any(c[1] for c in unused) or not cands:
         cands = [c for c in unused if c[1]] or unused
     if nameless and not any(ph.status == "observed" and not ph.failure for t in a.requests for ph in t.phases.values()):
@@ -224,7 +224,12 @@ def simple_answer(a) -> dict:
             lines.append(tr("Other slow steps: {steps}.", steps=tr(", ").join(others)))
     else:
         head = tr("No step was slower than its limit. The longest step was {where}: {ms}.", where=where, ms=_ms(ms))
-    lines += trouble.opened_lines(t) + aside_lines + _program(t) + _more_trouble(a, [t])
+        broken = next((x for x in a.requests if trouble.http_error(x).startswith("5")), None)
+        if broken:   # nothing was slow, but the reader did not get the page
+            lines.append(head)
+            head, t, p, code = trouble.http_error_text(trouble.http_error(broken), broken.proxied), broken, "app", trouble.http_error(broken)
+    # what the headline already says is not said again
+    lines += trouble.opened_lines(t) + aside_lines + _program(t) + [x.removeprefix(head).strip() for x in _more_trouble(a, [t])]
     if unopened:
         lines.append(tr("Connections that never opened: {n}. For example {host}: {failure}.", n=len(unopened),
                         host=_host(unopened[0], "tcp"), failure=unopened[0].phases["tcp"].failure))
@@ -237,7 +242,8 @@ def simple_answer(a) -> dict:
         tail = tr("a delay there cannot be ruled out. \"More details\" says what to record next time.")
         lines.append((tr("1 step could not be timed from this evidence;") if unknown == 1 else
                       tr("{n} steps could not be timed from this evidence;", n=unknown)) + " " + tail)
-    return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id, "slow": is_slow}
+    return {"headline": head, "lines": lines, "phase": p, "host": host, "ms": ms, "request": t.request_id, "slow": is_slow,
+            **({"error": code} if code else {})}
 
 
 def _went_wrong(a) -> list:

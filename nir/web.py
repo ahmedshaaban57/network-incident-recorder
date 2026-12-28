@@ -30,7 +30,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlparse
 
-from . import brand, compare, failures, gui, i18n, importer, livecheck, netui, report, saved, savedui, store, ui, version, waiting
+from . import brand, compare, examples, failures, gui, i18n, importer, livecheck, netui, report, saved, savedui, store, ui, version, waiting
 from .i18n import tr
 from .schema import PHASES, lookup_failed
 from .timeline import PHASE_LABEL, SHORT_LABEL, analyse, summarize
@@ -122,6 +122,9 @@ def _welcome(token: str) -> str:
         example = (f"<form method='post' action='/example' class='busy'><input type='hidden' name='token' value='{esc(token)}'>"
                    f"<p>{tr('No file yet?')} <button class='btn quiet'>{tr('Try the example incident')}</button> "
                    f"<span class='muted'>{tr('It is made-up data that ships with the project.')}</span></p></form>")
+    cards = examples.cards(token)
+    if cards:
+        example = f"<h3>{tr('No file yet? Press the example that sounds like your problem')}</h3>{cards}{example.replace(tr('No file yet?'), tr('Or a whole incident with several requests:'))}"
     panels = [("1. Record", "Save the traffic while the problem happens, for example with Wireshark. "
                             "<a href='/learn#record'>How to record</a>"),
               ("2. Drop", "Drop the file above and say where it was recorded and which service was slow."),
@@ -289,7 +292,8 @@ def page_index(db: str, q: dict, token: str = "") -> str:
       <label>{tr('Incident (place / service)')}<select id="scope">{opts}</select></label>
       <input type="hidden" name="branch" value="{esc(branch)}"><input type="hidden" name="service" value="{esc(service)}">{view}
       {times}</form>""",
-            f"<details class='adder'><summary>{tr('Add another file')}</summary>{_upload_form(token, branch, service, scopes)}</details>"
+            f"<details class='adder'><summary>{tr('Add another file')}</summary>{_upload_form(token, branch, service, scopes)}"
+            f"<p><a href='/examples'>{tr('Or open a ready example')}</a></p></details>"
             if token else "", "</section>"]
     try:
         with closing(store.connect(db)) as conn:
@@ -522,7 +526,7 @@ def read_multipart(ctype: str, stream, length: int, folder: str) -> tuple[dict, 
 
 
 # Pages with a language switch; ?lang= only redirects inside this list.
-PAGES = ("/", "/learn", "/compare", "/check", "/data")
+PAGES = ("/", "/learn", "/compare", "/check", "/data", "/examples")
 
 
 def _addressed_here(host: str | None, bound: str = "") -> bool:
@@ -604,6 +608,8 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                     return self._send(200, "text/html; charset=utf-8", page_compare(db, q))
                 if u.path == "/check":
                     return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_page(token)))
+                if u.path == "/examples":
+                    return self._send(200, "text/html; charset=utf-8", _wrap(examples.page(token)))
                 if u.path == "/data":
                     with closing(store.connect(db)) as conn:
                         return self._send(200, "text/html; charset=utf-8", _wrap(savedui.page(conn, db, token)))
@@ -668,7 +674,7 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                         checking.release()
                     return self._send(200, "text/html; charset=utf-8", _wrap(netui.check_result(result, token)))
                 try:
-                    return self._delete(form) if u.path == "/delete" else self._example()
+                    return self._delete(form) if u.path == "/delete" else self._example(form.get("name", ""))
                 except sqlite3.Error as exc:
                     return self._no_database(exc)
             tmp = tempfile.mkdtemp(prefix="nir-upload-")
@@ -712,15 +718,17 @@ def make_handler(db: str, token: str = "", max_upload: int = 2 << 30, host: str 
                     left = saved.delete(conn, db, form["branch"], form["service"])[2]
                 return self._send(200, "text/html; charset=utf-8", _wrap(savedui.result(left) + savedui.page(conn, db, token)))
 
-        def _example(self):
-            """Import the synthetic incident that ships with the source tree, then show it."""
-            if not os.path.isdir(EXAMPLE):
+        def _example(self, name: str):
+            """Import made-up data that ships with the source tree, then show it: one ready example, or
+            without a name the incident with several requests."""
+            one = examples.path(name)
+            if name and not one or not os.path.isdir(EXAMPLE):
                 return self._refuse(404, tr("No example here"), tr("The example files are only in the project folder."))
             with closing(store.connect(db)) as conn:
-                for name in sorted(os.listdir(EXAMPLE)):
-                    importer.import_file(conn, os.path.join(EXAMPLE, name))
+                for path in [one] if one else [os.path.join(EXAMPLE, n) for n in sorted(os.listdir(EXAMPLE))]:
+                    importer.import_file(conn, path)
             self.send_response(303)
-            self.send_header("Location", "/?" + urlencode(EXAMPLE_SCOPE))
+            self.send_header("Location", "/?" + urlencode({"branch": examples.BRANCH, "service": name} if one else EXAMPLE_SCOPE))
             self.send_header("Content-Length", "0")
             self.end_headers()
 

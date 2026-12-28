@@ -9,7 +9,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 
 from helpers import ROOT
-from nir import brand, importer, store
+from nir import brand, examples, importer, store
 from nir.web import make_handler
 
 FIX = os.path.join(ROOT, "fixtures", "incident-2026-12-10")
@@ -122,6 +122,16 @@ class FirstVisit(unittest.TestCase):
                         body = r.read().decode()
                     self.assertIn("3,200 ms", body)
                     self.assertEqual(body.count("class='journey'"), 3)
+                with urllib.request.urlopen(base + "/examples") as r:       # the page with one card per problem
+                    body = r.read().decode()
+                self.assertEqual(body.count("class='card "), len(examples.EXAMPLES))
+                with urllib.request.urlopen(base + "/example", b"token=tok&name=slow-dns") as r:
+                    self.assertIn("service=slow-dns", r.url)
+                    self.assertIn("2,400 ms", r.read().decode())
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(base + "/example", b"token=tok&name=../../etc/passwd")
+                self.assertGreaterEqual(cm.exception.code, 400)
+                cm.exception.close()
             finally:
                 srv.shutdown()
                 srv.server_close()

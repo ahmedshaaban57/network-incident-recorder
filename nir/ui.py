@@ -119,9 +119,11 @@ def who(p: str) -> str:
 def hero(a, ans: dict) -> str:
     slow = ans["slow"]
     failed = any(ph.failure for t in a.requests for ph in t.phases.values())
-    kind = "none" if ans["phase"] is None else "slow" if slow else "failed" if failed or ans.get("failed") else "clue" if ans.get("clue") else "ok"
+    kind = "none" if ans["phase"] is None else "slow" if slow else "failed" if failed or ans.get("failed") or ans.get("error") else "clue" if ans.get("clue") else "ok"
     big = ""
-    if ans["ms"] is not None:
+    if ans.get("error"):
+        big = f"<div class='big'><b>{esc(ans['error'])}</b><span>{tr('error code of the answer')}</span></div>"
+    elif ans["ms"] is not None:
         label = tr("slowest step") if slow else tr("waited, without a result") if ans.get("failed") else \
             tr("longest silence") if ans.get("clue") else tr("longest step")
         big = f"<div class='big'><b>{esc(gui._ms(ans['ms']))}</b><span>{label}</span></div>"

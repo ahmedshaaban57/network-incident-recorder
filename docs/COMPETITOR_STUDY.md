@@ -195,3 +195,53 @@ Where others are better:
 Still open: split the server wait into network trip and server time (N1), warn when a capture starts in
 the middle of a connection (N5). Grouping many identical refusals into one line was open here too, and is
 now done (`nir/failures.py`).
+
+## 8. Third look (2026-12-28)
+
+The field was searched again. "Run" means it was started here and its answers were compared with ours; "read" means only its
+public pages, code page or documentation were read that day. No code was copied from any of them.
+
+| Tool | Kind | Run or read | Source |
+|---|---|---|---|
+| Wireshark / TShark 4.2.2 and 5.0.1 | free, GPL | **run** (ours is built on it; `-z expert`, `-z http,stat` too) | [release notes](https://www.wireshark.org/docs/relnotes/wireshark-5.0.1.html) |
+| Zeek 9.0.2, Suricata 7.0.3, curl, Chrome | free | **run**, as judges in the lab | [`HARD_TESTS_REPORT.md`](HARD_TESTS_REPORT.md) |
+| k6, blackbox_exporter, mitmproxy | free | run in December 2026, section 6 of the findings | [`UPSTREAM_FINDINGS.md`](UPSTREAM_FINDINGS.md) |
+| netverdict 0.11 | free, GPL-2.0 | read | [PyPI](https://pypi.org/project/netverdict/) |
+| PcapAnalyzer (sebaandrada-cell) | free, Apache-2.0 | read | [GitHub](https://github.com/sebaandrada-cell/PcapAnalyzer) |
+| TracePcap | free, AGPL-3.0 | read | its GitHub page |
+| it-pcap-triage | free | read | [PyPI](https://pypi.org/project/it-pcap-triage/) |
+| Sniffnet 1.5 | free | read | its GitHub page |
+| PacketSafari | commercial | read | [pricing](https://www.packetsafari.com/pricing) |
+| CloudShark (QA Cafe) | commercial | read | [slow applications](https://www.qacafe.com/resources/slow-application-troubleshooting-with-packet-captures/) |
+| SolarWinds NPM, Quality of Experience | commercial | read | its documentation |
+
+**Where we stand**
+
+| Question | Stallmark | netverdict | PcapAnalyzer | PacketSafari | CloudShark | SolarWinds QoE |
+|---|---|---|---|---|---|---|
+| One sentence: which step was slow | **yes** | yes: network, app, host or ambiguous | a list of problems | yes, written by AI, "inconclusive" allowed | no, you read graphs | network or application time |
+| All five steps of one request (DNS, TCP, TLS, wait, download) | **yes** | TCP, DNS, UDP | partly | partly | with graphs | two numbers |
+| Inside HTTP/2 and HTTP/3 with a key log | **yes** | QUIC not covered | not stated | not stated | yes (Wireshark inside) | no |
+| Every number names its packet or line | **yes** | partly | partly | not stated | yes (packet view) | no |
+| Says "unknown" and how to record it next time | **yes** | "ambiguous" | not stated | "inconclusive" | no | no |
+| Other evidence beside captures (HAR, curl, Zeek, OpenTelemetry, Sysmon, k6) | **yes, 8 kinds** | no | no | no | Zeek logs | no |
+| Works without Wireshark installed | no | **yes** | yes (Docker) | yes (cloud) | yes (cloud) | yes (sensors) |
+| Number of different network problems it knows | few, on purpose | more TCP detail | **58 checks** | **many** | many | few |
+| Records by itself, all the time | no | on demand | no | no | no | **yes** |
+| Many users, alerts, dashboards | no | no | no | **yes** | **yes** | **yes** |
+| Files stay on your computer, free | **yes** | **yes** | **yes** | no (or on-premises, price on request) | no (or appliance) | paid, own server |
+| Arabic | **yes** | no (English, French) | no (Spanish, English) | no | no | no |
+
+* **Better:** one request followed through all five steps, many kinds of evidence joined with rules, every number traceable, and an
+  honest "unknown" with advice.
+* **Equal:** telling network time from server time (netverdict and SolarWinds do it too, and ours is labelled as an estimate).
+* **Behind:** the number of network problems recognised (PcapAnalyzer, PacketSafari, Wireshark's expert list), and needing Wireshark.
+* **Not competing on purpose:** recording all the time, alerts, accounts and many users (a monitoring product), finding attackers
+  (Zeek, Suricata, it-pcap-triage), and looking at single packets (Wireshark).
+
+**What this look changed.** Small captures with a known fault were given to Stallmark, and three common ones were answered with "No
+requests found": a name that DNS cannot find, a connection that is cut, and anything that is not HTTP. The tools above name these.
+Now they are named here too, with the packet that proves it (`nir/adapters/pcap_broken.py`, `nir/trouble.py`): failed and unanswered
+lookups, connections cut or still waiting, "unreachable" answers from routers and firewalls, TLS alerts, HTTP errors, unused
+connections, and requests through a company proxy. For databases, SSH and other protocols the longest silence is shown as a clue and
+never as a measurement. A page to see and delete the saved data, and printing to PDF, came from the same look.

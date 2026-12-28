@@ -77,6 +77,19 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Otherwise it can still be the answer, after slow requests and after connections that never opened, and the page says that no request was sent on it | When a site does not open at all, a connection that hangs before any request may be the real problem. |
 | Without decrypted packets, or with packets missing, nothing changes | Then nobody knows whether a request was sent. |
 
+## Decisions of 28 December 2026 (finishing the project)
+
+| Decision | Reason |
+|---|---|
+| A failed lookup is listed by itself only when nothing worked after it: not for one unanswered question, a name that worked within 10 seconds, or a name that was only a step (`h.test.lan` before `h.test`) | Windows and Linux try such names all the time. Calling them faults would cry wolf. |
+| A request without an answer at the end of the recording gives "at least N ms" and no duration | The real wait is longer, and nobody knows how much. |
+| For databases, SSH and other protocols only the opening is timed. The longest silence is shown as a clue | The converter cannot see where one question ends, so the server may have owed nothing. |
+| The time of a CONNECT request is the proxy's, and is not split into network and server | The proxy looks the name up and connects by itself before it answers. |
+| The viewer answers only requests addressed to an IP address, `localhost` or the name given with `--host` | A web site could point its own name at 127.0.0.1 and read the incidents (DNS rebinding). |
+| Deleting asks first, and deletes only our own copies, never the reader's files | It cannot be undone. |
+| Left out: recording all the time, alerts, accounts, an .exe | They make a different product (monitoring), or need a paid signing certificate to open without a Windows warning. |
+| Python 3.10 still works although its support ended in October 2026 | Nothing newer is needed, and the suite passes on 3.10, 3.13, 3.14 and 3.15. |
+
 ## Waiting for download (needs Ahmed's OK)
 
 | # | Name | What it does | Phase | Size | Where | License |

@@ -190,8 +190,9 @@ class CutOff(Built):
 
     def test_an_error_page_is_not_a_slow_step(self):
         answer, a = self.says(SENT + [(10.1, s(80, 501, AFTER, ACK | PSH, b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\n\r\nno"))],
-                              "No step was slower than its limit. The longest step was Application response to h.test: 60 ms.",
-                              "The server answered with the error 503")
+                              "The server answered with the error 503: it had a problem of its own.",
+                              "No step was slower than its limit. The longest step was Application response to h.test: 60 ms.", "Requests: 1, for example r1.")
+        self.assertEqual(answer["error"], "503")
         self.assertEqual(a.requests[0].phases["transfer"].end.http_status, "503")
         self.assertFalse(answer["slow"])
 
