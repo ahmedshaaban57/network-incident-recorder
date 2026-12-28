@@ -6,7 +6,8 @@
 already have (a packet capture, a browser HAR file, curl output, a Sysmon export and more), and it
 answers in one plain sentence, for example *"Most of the delay was TLS handshake to
 collector.example.com: 447 ms."* Every number links back to the exact file line or packet it came
-from, and what the evidence cannot show stays **unknown**: Stallmark never guesses.
+from, and what the evidence cannot show stays **unknown**: Stallmark never guesses. The one estimate it makes, how much of a wait was network
+travel, is labelled as an estimate.
 
 Your files stay on your own computer (Windows, Linux, macOS). It needs only Python, and uses
 Wireshark's TShark for packet captures. The one feature that contacts the internet is the live
@@ -65,6 +66,9 @@ provider)? One button, no commands. It pings the router and three public servers
 seconds, and says "cannot tell" when the evidence is not clear (the picture shows made-up numbers).
 
 ![The live check: the router is quick, the line beyond it is slow](docs/images/check.png)
+
+**Was it the network or the server?** Click "Waiting for the server" on any request: the wait is divided into
+network travel and the server's own work, as a labelled estimate, or with the reason why it cannot be divided.
 
 **Compare**: a good day beside a slow one, and the step that grew most (made-up data).
 

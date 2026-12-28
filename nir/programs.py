@@ -27,7 +27,7 @@ REASONS = {   # program_note of the event -> (why it is unknown, how to get it n
                "the other computer.",
                "Record on the computer that makes the request."),
     "older version": ("This recording was added before {name} could read program names.",
-                      "Start with an empty database, then add the recording again."),
+                      "Add the same file again."),
     "other file": ("This kind of file does not name the program. A HAR or curl file comes from the program that wrote it.",
                    "Add a Wireshark 5 recording (pcapng) of the same request."),
 }

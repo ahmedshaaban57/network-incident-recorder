@@ -27,6 +27,9 @@ DNS (find the address), TCP (open a connection), TLS (encrypt), wait for the ser
 **If TCP is slow, is the server slow?**
 Usually not. TCP needs one round trip, so slowness normally means a long path, congestion or a lost packet.
 
+**How do you split network travel from the server's work?**
+The first round trip on the connection tells how long the way is. We take that from the wait, and the rest is the server's. It is an estimate, because the way can change, so the page calls it one and gives a range or no number when the evidence is weak.
+
 **The server took 1500 ms. Is the database the cause?**
 The program does not say. It tells you **where** the time went, not **why**. You need server logs or OpenTelemetry for the cause.
 

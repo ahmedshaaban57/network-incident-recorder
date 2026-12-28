@@ -264,6 +264,8 @@ def _convert_and_import(conn, path, name, kind, branch, service, started_at, key
             item.note = (item.note + "; " if item.note else "") + "already imported before (same content), skipped"
         item.events, item.claims, item.rejects, item.duplicates = res.events, res.claims, res.rejects, res.duplicates
         item.reject_messages = res.reject_messages
+        if res.updated:
+            item.note = (item.note + "; " if item.note else "") + f"{res.updated} known events completed with newer details"
     except Exception as exc:  # report per file; one bad file must not stop the batch
         item.error = f"{type(exc).__name__}: {exc}"
     return item

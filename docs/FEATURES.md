@@ -17,6 +17,7 @@ on its own terms.
 | `skipped` edge + "not performed" status for reused connections | **REA C1** (curl 8.5.0) | `06-*`, curl `num_connects=0` | `test_reused_connection_has_no_tcp_phase_agrees_with_rea`, `test_curl.py::test_reused_connection_tcp_not_performed` |
 | Several X-Request-ID values => no ID picked; request named by stream position + ambiguity note | **REA C2** (curl 8.5.0 `-H` behaviour) | `06-*` | `test_conflicting_request_id_headers_reported` |
 | `app` = time to first byte, separate `transfer` phase | **REA T2 vs C3** (TShark `http.time` vs curl `time_starttransfer`) | `06-*`, `07-*` | `test_app_is_time_to_first_byte_and_transfer_is_separate` |
+| Wait for the server divided into network travel and the server's own work: measured, estimate or unknown | Own design | `lab/network_lab.py split`, `evidence/lab-h2-h3/`, `evidence/lab-browser-h2-h3/` | `test_waiting.py` |
 | pcap importer (TShark as a separate process) | Built on T1/C1/C2/T2 | - | `test_pcap.py` (7 tests) |
 | curl `--write-out '%{json}'` importer | Built on C1/C3 | - | `test_curl.py` |
 | HAR importer: mitmproxy `connect` => composite `dns+tcp`; app = wait - connect; `-1` => skipped | **REA M1** (mitmproxy 12.3.1) | `08-*` | `test_har.py` (5 tests) |

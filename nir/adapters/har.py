@@ -41,7 +41,7 @@ import os
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from .common import iso_from_epoch
+from .common import connect_trip, iso_from_epoch
 
 
 def _epoch(started: str) -> Decimal:
@@ -50,6 +50,23 @@ def _epoch(started: str) -> Decimal:
         raise ValueError(f"HAR startedDateTime {started!r} has no timezone")
     delta = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
     return Decimal(delta.days * 86400 + delta.seconds) + Decimal(delta.microseconds) / Decimal(1_000_000)
+
+
+def _trip(entry: dict, ptr: str, tcp_ms, connect, trips: dict, at: Decimal) -> dict:
+    """The round trip for this entry's network travel: the TCP part of `connect` (schema 1.9)."""
+    url = entry.get("request", {}).get("url", "")
+    # Playwright and Firefox do not name the connection; an earlier connect to the same site and
+    # address is then the nearest thing, and `from` says that it was another entry's.
+    num = entry.get("connection") or ("/".join(url.split("/")[:3]), entry.get("serverIPAddress"))
+    version = str(entry.get("response", {}).get("httpVersion") or entry.get("request", {}).get("httpVersion") or "").lower()
+    if tcp_ms:
+        trip = {"unknown": "mixed"} if version.startswith(("h3", "http/3")) else connect_trip(float(tcp_ms), f"connect without ssl, {ptr}")
+        trips[num] = (trip, at)
+        return trip
+    if num in trips:
+        trip, since = trips[num]
+        return trip if "unknown" in trip else dict(trip, age_s=round(max(0.0, float(at - since)), 3))
+    return {"unknown": "mixed" if connect is not None and connect > 0 else "reused"}
 
 
 def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
@@ -65,6 +82,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
     browser_made = "browser" in log or producer.lower() in ("playwright", "webinspector")
     name = os.path.basename(path)
     events = []
+    trips: dict = {}   # connection id, or site without one -> (trip, when it was measured)
     for i, entry in enumerate(log.get("entries", [])):
         t = entry.get("timings", {})
         hdrs = entry.get("request", {}).get("headers", [])
@@ -82,10 +100,10 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
         t0 = _epoch(entry["startedDateTime"])
         ptr = f"/log/entries/{i}"
 
-        def ev(at_ms, phase, edge, detail):
+        def ev(at_ms, phase, edge, detail, **extra):
             events.append(dict(base, ts=iso_from_epoch(t0 + Decimal(str(at_ms)) / 1000),
                                phase=phase, edge=edge, detail=f"{ptr}: {detail}",
-                               event_id=f"har:{tag}:{i}:{phase}:{edge}"))
+                               event_id=f"har:{tag}:{i}:{phase}:{edge}", **extra))
 
         g = lambda k: (Decimal(str(t[k])) if k in t and t[k] is not None else None)
         blocked, dns, connect, ssl = g("blocked"), g("dns"), g("connect"), g("ssl")
@@ -110,7 +128,8 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                     ev(at, ph, "skipped", "timings.connect=-1: upstream connection reused")
                 app_ms = wait
             if app_ms is not None:
-                ev(at, "app", "start", "proxy sent request upstream (derived)")
+                ev(at, "app", "start", "proxy sent request upstream (derived)",
+                   trip={"unknown": "mixed" if connect is not None and connect >= 0 else "reused"})
                 ev(at + app_ms, "app", "end", f"first response byte; derived wait - connect "
                    f"(wait={t.get('wait')}, connect={t.get('connect')}) because mitmproxy's wait "
                    "includes the upstream connect (finding M1)")
@@ -119,6 +138,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                 ev(at, "transfer", "start", "response start")
                 ev(at + receive, "transfer", "end", f"timings.receive={t.get('receive')}")
             continue
+        tcp_ms = None      # set when this entry opened a connection and timed it
         at = blocked if blocked is not None and blocked > 0 else Decimal(0)
         cleartext = url.lower().startswith("http://")
         if firefox:
@@ -149,6 +169,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
                 ev(at + connect, "tcp", "end", f"timings.connect={t['connect']} (cleartext: all TCP"
                    + (f"; timings.ssl={t['ssl']} ignored, finding B1)" if ssl is not None and ssl >= 0 else ")"))
                 at += connect
+                tcp_ms = connect
                 ev(at, "tls", "skipped", "cleartext http:// URL")
             elif ssl is not None and ssl > connect:
                 at += connect  # B1: inconsistent; TCP and TLS stay unknown
@@ -172,7 +193,7 @@ def convert(path: str, branch: str, service: str) -> tuple[list, dict]:
         elif firefox and cleartext:
             ev(at, "tls", "skipped", "cleartext http:// URL")
         if wait is not None and wait >= 0:
-            ev(at, "app", "start", "request send start")
+            ev(at, "app", "start", "request send start", trip=_trip(entry, ptr, tcp_ms, connect, trips, t0 + at / 1000))
             ev(at + send + wait, "app", "end", f"first byte: send={t.get('send')} + wait={t.get('wait')}")
             at += send + wait
         if receive is not None and receive >= 0:
