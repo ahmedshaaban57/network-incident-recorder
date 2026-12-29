@@ -140,6 +140,16 @@ class Stored(unittest.TestCase):
         self.assertLess(y2, float(size[2]))
         self.assertIn("nothing recorded", web.page_index(self.db, {"branch": "b", "service": "other", "view": "details"}))
 
+    def test_what_the_import_command_says(self):
+        path = self.file("e.jsonl", ev(1, "app", "start"), ev(1, "app", "start", "r2"), ev(2, "app", "end"), ev(0, "tcp", "start"), "nonsense")
+        said = []
+        for _ in range(2):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                cli.main(["--db", self.db, "import", path])
+            said.append(out.getvalue())
+        self.assertIn("e.jsonl: 4 events, 0 claims, 0 duplicates ignored, 1 out of order, 1 rejected", said[0])   # equal times are in order
+        self.assertIn("already imported (same sha256), skipped", said[1])
+
     def test_bad_lines_are_listed_in_the_report(self):
         a = self.analysis(ev(0, "app", "start"), ev(2, "app", "end"), {**ev(1, "app", "end"), "phase": "nonsense"})
         self.assertEqual(len(a.rejects), 1)

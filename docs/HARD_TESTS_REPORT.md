@@ -38,7 +38,26 @@ The whole suite was run again after the last features and fixes.
 `tests/hard/mutate.py` puts one small bug at a time into a copy of the code (`<` becomes `<=`, a number changes, a condition is
 turned round) and runs the tests. The places are drawn at random with a fixed seed.
 
-(results below)
+| module | bugs put in | noticed |
+|---|---:|---:|
+| `saved.py` (deleting) | 46 | 36 |
+| `trouble.py` (words for failures) | 60 | 48 |
+| `adapters/pcap_broken.py` (finding failures) | 60 | 43 |
+| `schema.py` | 40 | 34 |
+| `failures.py` (grouping) | 40 | 33 |
+| `gui.py` (the answer sentence) | 30 | 25 |
+| `timeline.py` (measuring) | 25 | 22 |
+| `adapters/pcap.py` | 25 | 20 |
+| `importer.py` | 25 | 21 |
+| `web.py` (pages) | 25 | 13 |
+| **all** | **376** | **295 (78 %)** |
+
+For the first five only the tests of that module were run, for the others the whole suite. This is the first count, before the new
+tests. Each of the 81 missed bugs was read. Those that could change a number, a meaning or a deletion got a test. The rest was left:
+code that does the same after the change, limits that only matter for speed, and drawing details such as a colour or a margin.
+
+A first run of the tool gave 100 % for three modules. That was false: a test about the documents was failing at that moment, so
+it "noticed" every bug. The tool now refuses to start when any test fails before a bug is put in.
 
 ### Found by using it, not by the suite
 

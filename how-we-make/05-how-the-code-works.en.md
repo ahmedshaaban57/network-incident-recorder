@@ -157,7 +157,7 @@ We tested the decision on 13 made-up networks where we knew the answer: a slow r
 
 ## 8. Tests: `tests/`
 
-- **452** normal tests.
+- **458** normal tests.
 - `tests/hard/` holds the 3009 hard cases, and `mutate.py`, which puts bugs in on purpose.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 

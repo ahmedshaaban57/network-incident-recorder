@@ -108,7 +108,7 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 | **all** | **3009** | **2965** | **8** | **36** |
 
 None of the 8 failures is a wrong number: 3 are Chrome's own behaviour and 5 are a wrong expectation of our lab. "Not run" means
-that the capture holds nothing to check, or that a run would repeat another. Besides these there are 452 normal tests, and
+that the capture holds nothing to check, or that a run would repeat another. Besides these there are 458 normal tests, and
 mutation tests: bugs put in on purpose, to see whether the tests notice.
 
 ## Honest limitations

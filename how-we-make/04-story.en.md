@@ -205,7 +205,7 @@ Ahmed said: "take it to the point where it is really finished". So we looked at 
 7. **The very large file caught us.** With the new features, the 427 MB capture went over our own limit of 4 GB of memory. We did not raise the limit, we changed the program: each connection is kept in a smaller form, and the original lines are loaded only when somebody asks for them. Conversion went from 4.21 to 3.65 GB, and the summary from 4.44 to 2.66.
 8. **Bugs on purpose** (mutation testing), to see whether the tests themselves are any good. The ones that got through led to new tests.
 
-**452 tests**.
+**458 tests**.
 
 **Why this order?** Features before tests, so that we do not test something that will change. The books last, so that the pictures and numbers come from the final version.
 
