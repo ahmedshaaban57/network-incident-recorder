@@ -190,7 +190,8 @@ def _run(args, conn) -> int:
         return rc
 
     a = analyse(conn, args.branch, args.service, args.since, args.until,
-                _thresholds(args.threshold), args.proximity)
+                _thresholds(args.threshold), args.proximity,
+                keep_raw=getattr(args, "format", "") == "json")
     if args.cmd == "summary":
         sys.stdout.write(report.render_summary(a))
     elif args.cmd == "timeline":

@@ -1,8 +1,9 @@
 """Mutation tests: put one small bug at a time into a module and check that the ordinary tests notice it.
 
-    python3 -m tests.hard.mutate nir/saved.py test_saved [--sample 60] [--jobs 4] [--seed 1]
+    python3 -m tests.hard.mutate nir/saved.py test_saved [--sample 60] [--jobs 4] [--seed 1] [--rest]
 
 Every mutant lives in its own copy of the project in a temporary folder; the real files are never changed.
+With --rest, a bug that the named tests miss is tried on every other test file too (slow).
 A survivor (a bug that no test noticed) is printed with its line. Some survivors are harmless: the changed
 line does the same thing, or only makes something slower. Those have to be judged by reading them.
 """
@@ -75,6 +76,7 @@ def main() -> int:
     ap.add_argument("--sample", type=int, default=60)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--rest", action="store_true", help="try what the named tests miss on all the other test files (except test_hard_light)")
     args = ap.parse_args()
     with open(os.path.join(ROOT, args.module), encoding="utf-8") as fh:
         source = fh.read()
@@ -87,6 +89,8 @@ def main() -> int:
         if _caught(copies[0], args.tests):
             print("the tests fail without any mutant, so nothing can be learned", file=sys.stderr)
             return 2
+        rest = sorted({f[:-3] for f in os.listdir(os.path.join(ROOT, "tests")) if f.startswith("test_") and f.endswith(".py")}
+                      - set(args.tests) - {"test_hard_light"}) if args.rest else []
         free = list(copies)
 
         def one(m):
@@ -94,7 +98,7 @@ def main() -> int:
             try:
                 with open(os.path.join(c, args.module), "w", encoding="utf-8") as fh:
                     fh.write(m[2])
-                return _caught(c, args.tests)
+                return _caught(c, args.tests) or _caught(c, rest)
             finally:
                 free.append(c)
         with ThreadPoolExecutor(args.jobs) as pool:

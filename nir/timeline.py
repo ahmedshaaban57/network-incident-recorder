@@ -49,8 +49,9 @@ class Evidence:
     conn_id: str | None
     host: str | None
     detail: str | None
-    source: str          # "path:line"
-    raw: str
+    path: str
+    line: int
+    raw: str | None      # the original line; None when nobody asked for it (analyse(keep_raw=False))
     out_of_order: bool
     observer: str = "default"
     correlation: str | None = None
@@ -67,8 +68,10 @@ class Evidence:
     opened: dict | None = None        # optional schema 1.10 field on tcp end: a connection without a readable request
 
     @property
-    def ref(self) -> str:
-        return self.source
+    def source(self) -> str:
+        return f"{self.path}:{self.line}"
+
+    ref = source
 
 
 @dataclass(slots=True)
@@ -104,7 +107,7 @@ class PhaseResult:
         return "FAIL" if self.failure and self.status == "unknown" else self.status
 
 
-@dataclass
+@dataclass(slots=True)
 class RequestTimeline:
     request_id: str
     events: list
@@ -185,12 +188,12 @@ def _shared(text: str | None) -> str | None:
     return None if text is None else sys.intern(text)
 
 
-def _evidence(row) -> Evidence:
+def _evidence(row, keep_raw: bool = True) -> Evidence:
     ext = _extended(row)
     return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=_shared(row["phase"]),
                     edge=_shared(row["edge"]), request_id=_shared(row["request_id"]), conn_id=_shared(row["conn_id"]),
                     host=_shared(row["host"]), detail=_shared(row["detail"]),
-                    source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
+                    path=_shared(row["path"]), line=row["line_no"], raw=row["raw"] if keep_raw else None,
                     out_of_order=bool(row["out_of_order"]),
                     observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
@@ -358,7 +361,9 @@ def _finding(tl: RequestTimeline) -> None:
 
 def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
             until: str | None = None, thresholds: dict | None = None,
-            proximity_s: float = 60.0) -> Analysis:
+            proximity_s: float = 60.0, keep_raw: bool = True) -> Analysis:
+    """keep_raw=False leaves out the original lines, which only the JSON report shows: on a big incident
+    they are a third of the memory."""
     thresholds = {**DEFAULT_THRESHOLDS_MS, **(thresholds or {})}
     lo = parse_ts(since) if since else None
     hi = parse_ts(until) if until else None
@@ -366,7 +371,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     rows = conn.execute(
         "SELECT e.*, s.path FROM events e JOIN sources s ON s.id = e.source_id "
         "WHERE e.branch = ? AND e.service = ? ORDER BY e.ts_us, e.id", (branch, service))
-    evs = [_evidence(r) for r in rows]
+    evs = [_evidence(r, keep_raw) for r in rows]
 
     # Bindings come from all events of this branch/service, not just the window, so a
     # connection opened just before the window can still be attributed.
@@ -379,7 +384,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     pending_unjoined: list[tuple[Evidence, str, list]] = []
     for e in evs:
         if e.request_id:
-            e.join_key = "request_id" + (" (inferred)" if e.correlation else "")
+            e.join_key = "request_id (inferred)" if e.correlation else "request_id"
             grouped.setdefault(e.request_id, []).append(e)
         elif e.conn_id and len(bindings.get(e.conn_id, ())) == 1:
             rid = next(iter(bindings[e.conn_id]))

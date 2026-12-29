@@ -257,7 +257,7 @@ def page_upload_result(items, branch: str, service: str, db: str = "") -> str:
     if db and any(not it.error for it in items):
         try:
             with closing(store.connect(db)) as conn:
-                answer = _simple_html(analyse(conn, branch, service), qs)
+                answer = _simple_html(analyse(conn, branch, service, keep_raw=False), qs)
         except ValueError as exc:
             answer = f"<section class='amb'>{tr('Could not analyse:')} {esc(exc)}</section>"
     ok = sum(1 for it in items if not it.error)
@@ -297,7 +297,7 @@ def page_index(db: str, q: dict, token: str = "") -> str:
             if token else "", "</section>"]
     try:
         with closing(store.connect(db)) as conn:
-            a = analyse(conn, branch, service, since or None, until or None)
+            a = analyse(conn, branch, service, since or None, until or None, keep_raw=False)
     except ValueError as exc:
         body.append(f"<section class='amb'>{tr('Bad input:')} {esc(exc)}</section>")
         return _wrap("".join(body))

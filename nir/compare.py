@@ -79,7 +79,7 @@ def compare(conn: sqlite3.Connection, good: tuple, slow: tuple) -> Comparison:
     found: dict[str, Step] = {}
     counts = {}
     for side, (branch, service, day) in (("good", good), ("slow", slow)):
-        a = analyse(conn, branch, service, f"{day}T00:00:00Z", f"{day}T23:59:59.999999Z")
+        a = analyse(conn, branch, service, f"{day}T00:00:00Z", f"{day}T23:59:59.999999Z", keep_raw=False)
         # A request that runs over midnight belongs to the day it started on.
         requests = [t for t in a.requests if t.events[0].ts_us // 86_400_000_000 == _day_number(day)]
         counts[side] = len(requests)

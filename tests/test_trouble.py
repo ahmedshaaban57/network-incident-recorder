@@ -11,7 +11,7 @@ import unittest
 from helpers import HAVE_TSHARK
 import pcapgen as g
 from pcapgen import ACK, CLIENT, PSH, REQ, RESOLVER, SERVER, SYN
-from nir import gui, importer, ingest, report, schema, store
+from nir import failures, gui, importer, ingest, report, schema, store
 from nir.timeline import analyse
 
 RST, FIN = 4, 1
@@ -114,6 +114,11 @@ class Lookups(Built):
     def test_the_same_failure_again_and_again(self):
         frames = [f for i in range(4) for f in ask(10 + 60 * i, 3, number=i, port=5000 + i)]
         self.says(frames, "The DNS server found no address for h.test: NXDOMAIN.", "It happened 4 times")
+        a = self.read(frames)[1]
+        g, = failures.groups(a)
+        self.assertEqual(failures.sentence(g), "h.test: No address found (NXDOMAIN), 4 times, from 00:00:10 to 00:03:10 UTC.")
+        g, = failures.groups(self.read([f for i in range(3) for f in ask(10 + 60 * i, number=i, port=5000 + i) + ask(11 + 60 * i, number=i, port=5000 + i)])[1])
+        self.assertIn("The DNS server never answered, 3 times", failures.sentence(g))
 
     def test_one_question_without_an_answer_proves_nothing(self):
         answer, a, _ = self.read(ask(10))
@@ -163,6 +168,16 @@ class NoWay(Built):
         syn = c(443, 100, 0, SYN)
         self.says([(10, syn), (10.01, icmp(ROUTER, 13, syn)), (11, syn)], f"{SERVER} could not be reached.",
                   "a rule blocks this connection")
+
+    def test_a_server_that_fails_only_some_of_the_time(self):
+        def attempt(t, port, refused):
+            syn, back = g.tcp(CLIENT, SERVER, port, 8080, 100, 0, SYN), RST | ACK if refused else SYN | ACK
+            return [(t, syn), (t + 0.01, g.tcp(SERVER, CLIENT, 8080, port, 0 if refused else 500, 101, back))]
+        _, a, _ = self.read(attempt(10, 40001, True) + attempt(20, 40002, False) + attempt(30, 40003, True))
+        group, = failures.groups(a)
+        self.assertEqual((group.count, group.opened), (2, 1))
+        self.assertIn("Refused 2 times, from 00:00:10 to 00:00:30 UTC. Connections to this server that did open in between: 1.",
+                      failures.sentence(group))
 
     def test_an_icmp_answer_about_another_connection_changes_nothing(self):
         other = g.tcp(CLIENT, SERVER, 41111, 443, 100, 0, SYN, b"")
@@ -304,7 +319,8 @@ class Fields(unittest.TestCase):
 
     def test_opened_is_checked(self):
         self.check(phase="tcp", edge="end", opened={"traffic": "none"})
-        for bad in ([], "none", {}, {"traffic": "maybe"}, {"traffic": "other", "wait_ms": "long"}):
+        for bad in ([], "none", {}, {"traffic": "maybe"}, {"traffic": "none", "ended_by": "server"}, {"traffic": "none", "ended_by": "me", "ended_ms": 1},
+                    {"traffic": "other", "wait_ms": 5}, {"traffic": "other", "wait_ms": "long"}):
             with self.subTest(bad), self.assertRaises(schema.SchemaError):
                 self.check(phase="tcp", edge="end", opened=bad)
 
