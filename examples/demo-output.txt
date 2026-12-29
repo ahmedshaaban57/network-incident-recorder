@@ -1851,7 +1851,7 @@ chrome-005~2    skipped    skipped    skipped    ~0.6 ms     ~36 ms  (none obser
 
 $ python3 -m nir --db demo.db add evidence/lab-tls/tls.pcap --branch lab-tls --service no-keys
 tls.pcap: pcap, 24 events, 0 claims, 0 duplicates ignored, 0 rejected (TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).)
-copies and converted files kept in demo.db.evidence/20261229T015603Z-47de51
+copies and converted files kept in demo.db.evidence/20261229T023532Z-c3821f
 
 $ python3 -m nir --db demo.db timeline --branch lab-tls --service no-keys
 Scope: branch=lab-tls service=no-keys window=-inf .. +inf
@@ -1870,17 +1870,17 @@ tls.pcap:tcp3#1    ~0.5 ms    ~0.0 ms    ~1.3 ms    unknown          -  (none ob
 
 == tls.pcap:tcp0#1 ==
   Program: unknown. The Wireshark on this computer is older than version 5, so it cannot read program names. How to get this next time: Install Wireshark 5 or newer, then record again.
-  +     0.0ms 2026-12-14T19:05:33.838174Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:6 [pcap:tls.pcap] [arrived out of order]
+  +     0.0ms 2026-12-14T19:05:33.838174Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:6 [pcap:tls.pcap] [arrived out of order]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI; DNS fast.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to fast.lab.test and SYN frame 3
-  +     0.8ms 2026-12-14T19:05:33.838968Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:7 [pcap:tls.pcap]
+  +     0.8ms 2026-12-14T19:05:33.838968Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:7 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI; DNS fast.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to fast.lab.test and SYN frame 3
-  +     1.3ms 2026-12-14T19:05:33.839476Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:2 [pcap:tls.pcap]
+  +     1.3ms 2026-12-14T19:05:33.839476Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:2 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI
-  +     1.4ms 2026-12-14T19:05:33.839603Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:3 [pcap:tls.pcap]
+  +     1.4ms 2026-12-14T19:05:33.839603Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:3 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI
-  +     3.9ms 2026-12-14T19:05:33.842039Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:4 [pcap:tls.pcap]
+  +     3.9ms 2026-12-14T19:05:33.842039Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:4 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI
-  +     6.9ms 2026-12-14T19:05:33.845035Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:5 [pcap:tls.pcap]
+  +     6.9ms 2026-12-14T19:05:33.845035Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:5 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 0 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name fast.lab.test from the ClientHello SNI
   app: unknown - no app events at all
     how to get this next time: The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog.
@@ -1888,35 +1888,35 @@ tls.pcap:tcp3#1    ~0.5 ms    ~0.0 ms    ~1.3 ms    unknown          -  (none ob
 
 == tls.pcap:tcp1#1 ==
   Program: unknown. The Wireshark on this computer is older than version 5, so it cannot read program names. How to get this next time: Install Wireshark 5 or newer, then record again.
-  +     0.0ms 2026-12-14T19:05:34.201703Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:12 [pcap:tls.pcap] [arrived out of order]
+  +     0.0ms 2026-12-14T19:05:34.201703Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:12 [pcap:tls.pcap] [arrived out of order]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI; DNS slow-tls.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to slow-tls.lab.test and SYN frame 22
-  +     0.4ms 2026-12-14T19:05:34.202097Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:13 [pcap:tls.pcap]
+  +     0.4ms 2026-12-14T19:05:34.202097Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:13 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI; DNS slow-tls.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to slow-tls.lab.test and SYN frame 22
-  +     0.6ms 2026-12-14T19:05:34.202287Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:8 [pcap:tls.pcap]
+  +     0.6ms 2026-12-14T19:05:34.202287Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:8 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI
-  +     0.8ms 2026-12-14T19:05:34.202492Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:9 [pcap:tls.pcap]
+  +     0.8ms 2026-12-14T19:05:34.202492Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:9 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI
-  +     2.1ms 2026-12-14T19:05:34.203844Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:10 [pcap:tls.pcap]
+  +     2.1ms 2026-12-14T19:05:34.203844Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:10 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI
-  +   603.7ms 2026-12-14T19:05:34.805357Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:11 [pcap:tls.pcap]
+  +   603.7ms 2026-12-14T19:05:34.805357Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:11 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI
   app: unknown - no app events at all
     how to get this next time: The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog.
-  Finding: Observed delay starts in TLS handshake: 602 ms (threshold 200 ms), from 2026-12-14T19:05:34.203844Z [demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:10] to 2026-12-14T19:05:34.805357Z [demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:11], source pcap:tls.pcap. Part of this evidence was joined by inference, not by an identifier: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI.
+  Finding: Observed delay starts in TLS handshake: 602 ms (threshold 200 ms), from 2026-12-14T19:05:34.203844Z [demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:10] to 2026-12-14T19:05:34.805357Z [demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:11], source pcap:tls.pcap. Part of this evidence was joined by inference, not by an identifier: HTTPS on TCP stream 1 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name slow-tls.lab.test from the ClientHello SNI.
 
 == tls.pcap:tcp2#1 ==
   Program: unknown. The Wireshark on this computer is older than version 5, so it cannot read program names. How to get this next time: Install Wireshark 5 or newer, then record again.
-  +     0.0ms 2026-12-14T19:05:35.157638Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:18 [pcap:tls.pcap] [arrived out of order]
+  +     0.0ms 2026-12-14T19:05:35.157638Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:18 [pcap:tls.pcap] [arrived out of order]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI; DNS tls12.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to tls12.lab.test and SYN frame 43
-  +     0.5ms 2026-12-14T19:05:35.158121Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:19 [pcap:tls.pcap]
+  +     0.5ms 2026-12-14T19:05:35.158121Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:19 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI; DNS tls12.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to tls12.lab.test and SYN frame 43
-  +     0.9ms 2026-12-14T19:05:35.158527Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:14 [pcap:tls.pcap]
+  +     0.9ms 2026-12-14T19:05:35.158527Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:14 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI
-  +     0.9ms 2026-12-14T19:05:35.158542Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:15 [pcap:tls.pcap]
+  +     0.9ms 2026-12-14T19:05:35.158542Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:15 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI
-  +     2.9ms 2026-12-14T19:05:35.160489Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:16 [pcap:tls.pcap]
+  +     2.9ms 2026-12-14T19:05:35.160489Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:16 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI
-  +     4.6ms 2026-12-14T19:05:35.162258Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:17 [pcap:tls.pcap]
+  +     4.6ms 2026-12-14T19:05:35.162258Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:17 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 2 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name tls12.lab.test from the ClientHello SNI
   app: unknown - no app events at all
     how to get this next time: The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog.
@@ -1924,17 +1924,17 @@ tls.pcap:tcp3#1    ~0.5 ms    ~0.0 ms    ~1.3 ms    unknown          -  (none ob
 
 == tls.pcap:tcp3#1 ==
   Program: unknown. The Wireshark on this computer is older than version 5, so it cannot read program names. How to get this next time: Install Wireshark 5 or newer, then record again.
-  +     0.0ms 2026-12-14T19:05:35.565648Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:24 [pcap:tls.pcap] [arrived out of order]
+  +     0.0ms 2026-12-14T19:05:35.565648Z  dns      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:24 [pcap:tls.pcap] [arrived out of order]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI; DNS reuse.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to reuse.lab.test and SYN frame 65
-  +     0.5ms 2026-12-14T19:05:35.566122Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:25 [pcap:tls.pcap]
+  +     0.5ms 2026-12-14T19:05:35.566122Z  dns      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:25 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI; DNS reuse.lab.test joined by name and order: it matches the Host header (or TLS SNI) and is the only lookup of that name between the previous connection to reuse.lab.test and SYN frame 65
-  +     0.8ms 2026-12-14T19:05:35.566448Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:20 [pcap:tls.pcap]
+  +     0.8ms 2026-12-14T19:05:35.566448Z  tcp      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:20 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI
-  +     0.8ms 2026-12-14T19:05:35.566461Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:21 [pcap:tls.pcap]
+  +     0.8ms 2026-12-14T19:05:35.566461Z  tcp      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:21 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI
-  +     2.7ms 2026-12-14T19:05:35.568350Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:22 [pcap:tls.pcap]
+  +     2.7ms 2026-12-14T19:05:35.568350Z  tls      start   via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:22 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI
-  +     4.0ms 2026-12-14T19:05:35.569632Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:23 [pcap:tls.pcap]
+  +     4.0ms 2026-12-14T19:05:35.569632Z  tls      end     via request_id (inferred)    demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:23 [pcap:tls.pcap]
              join note: HTTPS on TCP stream 3 is not decrypted (no TLS key log): the requests on this connection cannot be told apart and app/transfer are not measured, because encrypted session tickets look like response data (finding L1); the stream is named by position; server name reuse.lab.test from the ClientHello SNI
   app: unknown - no app events at all
     how to get this next time: The traffic is HTTPS and the capture has no session keys: record again with SSLKEYLOGFILE set in the client and pass the file with --tls-keylog.
@@ -1945,7 +1945,7 @@ tls.pcap:tcp3#1    ~0.5 ms    ~0.0 ms    ~1.3 ms    unknown          -  (none ob
 
 == Is the internet itself weak? ==
   This recording cannot tell: every server in it is on this computer or inside its own network.
-  Source: demo.db.evidence/20261229T015603Z-47de51/tls.pcap.nir.jsonl:26
+  Source: demo.db.evidence/20261229T023532Z-c3821f/tls.pcap.nir.jsonl:26
 
 == Data quality ==
   duplicates ignored: 0
@@ -1955,7 +1955,7 @@ tls.pcap:tcp3#1    ~0.5 ms    ~0.0 ms    ~1.3 ms    unknown          -  (none ob
 $ python3 -m nir --db demo.db add evidence/lab-tls/tls.pcap evidence/lab-tls/tls-keylog.txt --branch lab-tls --service with-keys
 tls.pcap: pcap, 23 events, 0 claims, 24 duplicates ignored, 0 rejected (TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3)., decrypted with the TLS key log)
 tls-keylog.txt: TLS key log, used to read HTTPS in the pcaps of this batch
-copies and converted files kept in demo.db.evidence/20261229T015604Z-666cd0
+copies and converted files kept in demo.db.evidence/20261229T023533Z-d91279
 
 $ python3 -m nir --db demo.db summary --branch lab-tls --service with-keys
 Scope: branch=lab-tls service=with-keys window=-inf .. +inf
@@ -1974,11 +1974,11 @@ transfer         5     0        0        0      0       0.1      41.8      41.8 
 
 $ python3 -m nir --db demo.db add evidence/lab-otel/otel-traces.jsonl --branch lab-otel --service go-client
 otel-traces.jsonl: otel, 64 events, 0 claims, 0 duplicates ignored, 0 rejected (46 span(s), 6 trace(s))
-copies and converted files kept in demo.db.evidence/20261229T015604Z-b4ad95
+copies and converted files kept in demo.db.evidence/20261229T023533Z-01afec
 
 $ python3 -m nir --db demo.db add evidence/lab-otel/otel.pcap --branch lab-otel --service go-client
 otel.pcap: pcap, 52 events, 0 claims, 1 duplicates ignored, 0 rejected (TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).)
-copies and converted files kept in demo.db.evidence/20261229T015604Z-7d20da
+copies and converted files kept in demo.db.evidence/20261229T023534Z-65c521
 
 $ python3 -m nir --db demo.db summary --branch lab-otel --service go-client
 Scope: branch=lab-otel service=go-client window=-inf .. +inf
@@ -1996,24 +1996,21 @@ transfer         6     0        0        0      0       0.0       0.0       0.0 
 === 4. Tests ===
 
 $ python3 -m unittest discover -s tests
-.............................................................................................................................................................................................s.s.s..................................................................................................nir/adapters/pcap.py:1477: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f7b11864a90>
-  events = [{**base, **e} for e in events]
+.............................................................................................................................................................................................s.s.s............................................................................................../usr/local/lib/python3.13/email/_policybase.py:301: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fd85a937790>
+  def header_source_parse(self, sourcelines):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-nir/adapters/pcap.py:1477: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f7b118645e0>
-  events = [{**base, **e} for e in events]
+/usr/local/lib/python3.13/email/_policybase.py:301: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fd859612d40>
+  def header_source_parse(self, sourcelines):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-nir/adapters/pcap.py:1477: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f7b118646d0>
-  events = [{**base, **e} for e in events]
+/usr/local/lib/python3.13/email/_policybase.py:301: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fd859610a90>
+  def header_source_parse(self, sourcelines):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-nir/adapters/pcap.py:1477: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f7b11864310>
-  events = [{**base, **e} for e in events]
+/usr/local/lib/python3.13/email/_policybase.py:301: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fd859612b60>
+  def header_source_parse(self, sourcelines):
 ResourceWarning: Enable tracemalloc to get the object allocation traceback
-nir/adapters/pcap.py:1477: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f7b11864040>
-  events = [{**base, **e} for e in events]
-ResourceWarning: Enable tracemalloc to get the object allocation traceback
-..................ssssss......s.wrote 7 events to /tmp/tmp52hpdaaw/o.jsonl
-...........................................................................ss...................................................
+...........................ssssss......s.wrote 7 events to /tmp/tmpbuq53a40/o.jsonl
+............................................................................ss...................................................
 ----------------------------------------------------------------------
-Ran 452 tests in 133.180s
+Ran 458 tests in 126.039s
 
 OK (skipped=12)
