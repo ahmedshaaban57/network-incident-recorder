@@ -18,6 +18,8 @@ ANSWERS = {
     "still-waiting": ("at least 8,977 ms", 8977), "proxy": ("application response to shop.example.com", 4201),
     "error-page": ("error 503", 109), "database": ("silent for 2,600 ms", 2600),
 }
+SLOW = {"slow-server", "slow-dns", "far-away", "slow-download", "proxy"}   # a step that finished, too late
+CUT = {"dns-silent", "blocked-https", "cut", "still-waiting"}              # a wait that ended without a result
 
 
 class Examples(unittest.TestCase):
@@ -34,6 +36,14 @@ class Examples(unittest.TestCase):
                     self.assertIn(words, answer["headline"])
                     self.assertEqual(answer["ms"] and round(answer["ms"]), ms)
                     self.assertEqual(answer["phase"], examples.EXAMPLES[key][0])   # the colour on the card is the colour of the answer
+                    self.assertIs(answer["slow"], key in SLOW)
+                    if key in CUT:
+                        self.assertIs(answer["failed"], True)
+                    self.assertEqual(answer.get("clue", False), key == "database")
+                    text = " ".join(answer["lines"])
+                    self.assertNotIn("Other connections that never opened", text)
+                    # the general words about "app" blame the server; behind a proxy they would blame the wrong one
+                    self.assertEqual("Slow here: the server application" in text, key == "slow-server")
                     for lang in i18n.LANGUAGES:
                         i18n.use(lang)
                         try:
