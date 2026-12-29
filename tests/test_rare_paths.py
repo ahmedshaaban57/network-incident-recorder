@@ -101,6 +101,45 @@ class Stored(unittest.TestCase):
         text = self.every_view(a)
         self.assertFalse([n for n in ("-3000", "-3,000", "3,000 ms") if n in text])
 
+    def test_a_step_said_to_be_skipped_and_begun_is_no_number(self):
+        for edges in (("start",), ("end",), ("start", "end")):
+            with self.subTest(edges):
+                rid = "-".join(edges)
+                a = self.analysis(ev(0, "tcp", "skipped", rid), *(ev(1 + i, "tcp", e, rid) for i, e in enumerate(edges)))
+                ph = next(t for t in a.requests if t.request_id == rid).phases["tcp"]
+                self.assertEqual((ph.status, ph.duration_ms), ("ambiguous", None))
+
+    def test_how_far_apart_two_clocks_are(self):
+        a = self.analysis(*(ev(at + (0.25 if who == "server" else 0), "app", edge, observer=who)
+                            for who in ("client", "server") for at, edge in ((5, "start"), (7, "end"))))
+        off, = a.clock_offsets
+        self.assertEqual((off["samples"], abs(off["median_ms"]), off["min_ms"], off["max_ms"]), (2, 250.0, off["median_ms"], off["median_ms"]))
+        self.assertEqual(off["median_ms"] > 0, off["observer"] == "server")   # which of the two is ahead
+        self.assertIn("Clock offset", self.every_view(a))
+
+    def test_only_duplicates_inside_the_time_window_are_listed(self):
+        twice = [ev(at, "app", edge, rid) for at, edge, rid in ((1, "start", "r1"), (2, "end", "r1"), (31, "start", "r2"), (32, "end", "r2"))]
+        self.assertEqual(len(self.analysis(*twice, *twice).duplicates), 4)
+        for since, until, n in (("10", None, 2), (None, "10", 2), ("31", "31", 1), ("40", None, 0)):
+            stamp = lambda x: x and f"2026-12-10T09:00:{x}Z"  # noqa: E731
+            self.assertEqual(len(analyse(self.conn, "b", "s", stamp(since), stamp(until)).duplicates), n, (since, until))
+
+    def test_the_details_page_draws_to_scale_and_claims_nothing_missing(self):
+        importer.import_file(self.conn, self.file("e.jsonl", ev(0, "tcp", "start"), ev(1, "tcp", "end"), ev(1, "app", "start"), ev(4, "app", "end")))
+        page = web.page_index(self.db, {"branch": "b", "service": "s", "view": "details"})
+        self.assertNotIn("nothing recorded", page)
+        self.assertNotIn("No requests in this scope", page)
+        self.assertIn("How to get this next time:", page)
+        bars = [tuple(map(float, m)) for m in re.findall(r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="[\d.]+" rx="4"', page)]
+        (x1, y1, w1), (x2, y2, w2) = bars
+        self.assertAlmostEqual(w2 / w1, 3, places=1)            # 3 seconds beside 1 second
+        self.assertAlmostEqual(x2, x1 + w1, delta=0.2)          # the second starts where the first ends
+        self.assertGreater(y2, y1)
+        size = re.search(r'<svg width="(\d+)" height="(\d+)"', page)
+        self.assertLess(x2 + w2, float(size[1]))
+        self.assertLess(y2, float(size[2]))
+        self.assertIn("nothing recorded", web.page_index(self.db, {"branch": "b", "service": "other", "view": "details"}))
+
     def test_bad_lines_are_listed_in_the_report(self):
         a = self.analysis(ev(0, "app", "start"), ev(2, "app", "end"), {**ev(1, "app", "end"), "phase": "nonsense"})
         self.assertEqual(len(a.rejects), 1)
