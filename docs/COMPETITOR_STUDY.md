@@ -1,6 +1,6 @@
 # Competitor study (Phase 2a)
 
-Date of research: 2026-12-20. Scope: nine tools, listed in `docs/plans/phase-2.md`. Docs only, no code
+Date of research: 2026-12-20. Scope: nine tools, listed in `docs/archive/plans/phase-2.md`. Docs only, no code
 was copied and nothing was installed or run. Line numbers refer to the file as fetched on that date from the
 tip of the default branch (the commit SHA was **not** recorded; GitHub's REST `repos/` endpoints were not
 reachable from this session, so a line number may drift. Re-check against the URL before relying on it).

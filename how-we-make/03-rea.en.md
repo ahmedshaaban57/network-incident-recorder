@@ -52,7 +52,7 @@ Every finding has an id; details are in [UPSTREAM_FINDINGS.md](../docs/UPSTREAM_
 
 - REA reads packets using **TShark** inside, so it is not independent of TShark. That is why the hard tests also compare with Zeek and Suricata.
 - REA **could not** decrypt HTTPS. That part used TShark with a key log and is labelled as not REA.
-- **No closed program was reverse engineered.** The tools we studied are open source, or were simply run to see their output. Closed products were studied only from public documentation, because their licences forbid more or are unclear. [rea-requests.md](../docs/rea-requests.md) has no requests in it.
+- **No closed program was reverse engineered.** The tools we studied are open source, or were simply run to see their output. Closed products were studied only from public documentation, because their licences forbid more or are unclear. [rea-requests.md](../docs/archive/rea-requests.md) has no requests in it.
 
 ## If someone asks "what did you use REA for?"
 

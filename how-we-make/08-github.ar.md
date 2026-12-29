@@ -276,6 +276,6 @@ Merge بيدخّل شغل في الأساسي. Release بيقول للناس "خ
 
 ---
 
-[السابق](07-license.ar.md) · [الفهرس](README.md) · [English](08-github.en.md)
+[السابق](07-license.ar.md) · [الفهرس](README.md) · [التالي](09-bugs-and-tests.ar.md) · [English](08-github.en.md)
 
 </div>

@@ -10,11 +10,11 @@ const [folder, url, empty] = process.argv.slice(2);
     await page.goto(`${url}/?lang=${lang}`);
     return page;
   };
-  const shoot = async (page, name, what = 'main') => {
+  const shoot = async (page, name, tallest = 1250) => {
     await page.waitForTimeout(300);
-    const box = await page.locator(what).first().boundingBox();
+    const box = await page.locator('main').first().boundingBox();
     await page.screenshot({ path: `${folder}/${name}.png`, fullPage: true,
-      clip: { x: 0, y: 0, width: page.viewportSize().width, height: Math.ceil(box.y + box.height + 24) } });
+      clip: { x: 0, y: 0, width: page.viewportSize().width, height: Math.min(tallest, Math.ceil(box.y + box.height + 24)) } });
     console.log(name);
   };
   const example = async (page, name) => { await page.goto(`${url}/examples`); await page.click(`button[value="${name}"]`); await page.waitForLoadState(); };

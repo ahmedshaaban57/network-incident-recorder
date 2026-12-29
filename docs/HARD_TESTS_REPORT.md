@@ -1,6 +1,6 @@
 # Hard tests report
 
-This is the honest record of NIR's hard test suite (`tests/hard/`, plan in `docs/plans/phase-3.md`).
+This is the honest record of NIR's hard test suite (`tests/hard/`, plan in `docs/archive/plans/phase-3.md`).
 Numbers are copied from real runs; nothing was tuned after seeing results. Details per case:
 `tests/hard/REPORT_LAB.md` (lab) and `tests/hard/REPORT_DATA.md` (data), raw totals in
 `tests/hard/results/summary.json`. How to run: `tests/hard/README.md`.
