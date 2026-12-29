@@ -80,7 +80,7 @@ MIT. Anyone may use and change the code, even commercially, if they keep the cop
 Three ways: a lab where we delay a step ourselves, so we know the answer; comparison with other tools such as TShark and Zeek; and deleting part of the evidence to check that it says `unknown`.
 
 **Did every test pass?**
-None of the 459 normal tests failed; one was skipped because it needs Windows. Of the 3009 hard cases, 2965 passed, 8 failed and 36 were not run. The 8 have known reasons: 3 are the browser's own behaviour and 5 are a wrong expectation in our lab. None of them gave a wrong number.
+None of the 459 normal tests failed; one was skipped because it needs Windows. On a Windows laptop: 457 passed, 2 were skipped. Of the 3009 hard cases, 2965 passed, 8 failed and 36 were not run. The 8 have known reasons: 3 are the browser's own behaviour and 5 are a wrong expectation in our lab. None of them gave a wrong number.
 
 **What is fuzzing?**
 Giving the program random broken files to see whether it crashes. We used 2,200.
