@@ -32,3 +32,6 @@ tests/hard/results/*.json
 !tests/hard/results/summary.json
 tests/hard/results/lab/
 tests/hard/results/data/
+# what the documented commands write when they are run in the project folder
+/*.jsonl
+/report.md
