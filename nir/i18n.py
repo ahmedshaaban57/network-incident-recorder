@@ -48,7 +48,7 @@ def choose(cookie: str | None, accept_language: str | None) -> str:
     return "ar" if (accept_language or "").strip().lower().startswith("ar") else "en"
 
 
-def tr(text: str, **values) -> str:
+def tr(text: str, /, **values) -> str:
     if current() == "ar":
         text = ARABIC.get(text, text)
         # Isolate each value (U+2068..U+2069), so "3,200 ms" or a host name keeps its own direction.
