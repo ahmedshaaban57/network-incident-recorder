@@ -70,3 +70,8 @@ on its own terms.
 | Live check: router or beyond it | Own design | - | `test_livecheck.py` |
 | Windows installer (INSTALL.bat), NIR.bat, CI on Windows + Ubuntu | Own tooling; run on a real Windows runner | `.github/workflows/tests.yml` | CI job `windows` |
 | Sysmon importer: Event 3 => `tcp` end edge, Event 22 => `dns` end edge (single edges, so durations stay unknown); DNS joined to the same process's next connection by name or answer IP, marked inferred; XML / JSON / EVTX (via Windows wevtutil) | Own design, on Microsoft Q&A 753777 (established connections only) and 265713 (UtcTime caveat). Not REA-checked, not checked against a pcap yet | `fixtures/sysmon/attack_data/` (3 files from splunk/attack_data) | `test_sysmon.py` (14 tests; the EVTX test runs only on Windows) |
+| Requests that did not work (schema 1.10): failed or unanswered lookups, connections cut, reset or still waiting, ICMP answers, TLS alerts, HTTP errors, unused connections, protocols that are not HTTP | Competitor study section 8, own probes | captures built packet by packet | `test_trouble.py` |
+| Requests through a company proxy (HTTP CONNECT): the proxy's answer and the TLS inside are separate entries | Own design | same | `test_trouble.py::Proxy` |
+| Saved data: sizes, deleting one incident for good (`nir data`, `nir delete`, the "Saved data" page) | Own design | - | `test_saved.py` |
+| The viewer refuses requests addressed to another name (DNS rebinding) | Security review | - | `test_saved.py::SavedPage` |
+| Mutation tests: small bugs put in on purpose, to test the tests | Own tooling | - | `tests/hard/mutate.py` |

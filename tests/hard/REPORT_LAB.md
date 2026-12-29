@@ -1,14 +1,14 @@
 # Lab report (part `lab`)
 
-Engine: `tun`  Quick: False  Wall time: 261 s
+Engine: `tun`  Quick: False  Wall time: 264 s
 
-Tools: tshark TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).; tcpdump tcpdump version 4.99.4; curl curl 8.5.0; suricata This is Suricata version 7.0.3 RELEASE; zeek 9.0.2 (chroot /home/user/upstream/zeek-9.0.2/rootfs); node v22.23.5; python Python 3.13.18
+Tools: tshark TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).; tcpdump tcpdump version 4.99.4; curl curl 8.5.0; suricata This is Suricata version 7.0.3 RELEASE; zeek 9.0.2 (chroot /home/user/upstream/zeek-9.0.2/rootfs); node v22.24.0; python Python 3.13.18
 
 Tolerances: {"truth": "max(15 ms, 10%)", "tshark_same_packets_ms": 1.0, "curl_har": "max(15 ms, 10%)"}
 
 ## Relay overhead (scenario `base`)
 
-Median relay latency per packet: 62.0 us (p95 of runs <= 147.1 us, max 147.1 us) over 5 runs. Phase durations of the undisturbed lab (TShark, medians, ms): dns 0.99, tcp 0.17, app 1.02, transfer -0.00.
+Median relay latency per packet: 62.0 us (p95 of runs <= 139.0 us, max 139.0 us) over 5 runs. Phase durations of the undisturbed lab (TShark, medians, ms): dns 0.89, tcp 0.16, app 0.86, transfer -0.00.
 
 ## Totals
 
@@ -35,24 +35,24 @@ Expected blame: `None`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.0 | 1.0 | 1.5 | 1.9 | observed 8 | 0 |
-| tcp |  |  | 0.2 | 0.2 | 0.3 | 0.3 | observed 8 | 0 |
+| dns |  |  | 1.0 | 1.0 | 1.3 | 1.6 | observed 8 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.2 | 0.3 | observed 8 | 0 |
 | tls |  |  | - | - | - | - | not performed 8 | 0 |
-| app |  |  | 1.0 | 1.0 | 1.1 | 1.3 | observed 8 | 0 |
-| transfer |  |  | 0.0 | -0.0 | 0.0 | 1.8 | observed 8 | 0 |
+| app |  |  | 0.8 | 0.8 | 0.9 | 1.1 | observed 8 | 0 |
+| transfer |  |  | 0.0 | -0.0 | 0.0 | 2.4 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=None, curl#2=None, curl#3=None, curl#4=None, curl#5=None, chrome#1=None, chrome#2=None, chrome#3=None
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.997] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [0.99] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [0.864] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [1.782] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [0.85] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [1.291] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [0.842] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [1.162] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [1.016] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [0.874] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [0.886] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [1.038] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [0.737] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [1.248] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [1.036] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [1.068] | ['ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -62,24 +62,24 @@ Expected blame: `dns`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns | 300 | 301 | 301.3 | 301.3 | 302.0 | 302.2 | observed 8 | 0 |
-| tcp |  |  | 0.3 | 0.3 | 0.5 | 0.5 | observed 8 | 0 |
+| dns | 300 | 301 | 301.2 | 301.2 | 301.7 | 302.0 | observed 8 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.4 | 0.4 | observed 8 | 0 |
 | tls |  |  | - | - | - | - | not performed 8 | 0 |
-| app |  |  | 1.0 | 1.0 | 1.1 | 1.2 | observed 8 | 0 |
-| transfer |  |  | 0.0 | -0.0 | 0.1 | 1.4 | observed 8 | 0 |
+| app |  |  | 0.8 | 0.8 | 0.9 | 1.0 | observed 8 | 0 |
+| transfer |  |  | 0.0 | -0.0 | 0.0 | 1.1 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=dns, curl#2=dns, curl#3=dns, curl#4=dns, curl#5=dns, chrome#1=dns, chrome#2=dns, chrome#3=dns
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [301.456] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [301.314] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [301.374] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [301.422] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [301.263] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [301.786] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [301.019] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [301.163] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [301.235] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [301.182] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [301.373] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [301.241] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [301.453] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [301.309] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [301.11] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [301.093] | ['ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -89,24 +89,24 @@ Expected blame: `tcp`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.0 | 1.0 | 1.5 | 0.0 | observed 8 | 0 |
-| tcp | 250 | 250 | 250.7 | 250.7 | 251.0 | 250.7 | observed 8 | 0 |
-| tls | 250 | 250 | 252.7 | 252.7 | 255.5 | 252.8 | observed 8 | 0 |
-| app | 250 | 251 | 252.0 | 252.0 | 252.2 | 251.8 | observed 8 | 0 |
-| transfer |  |  | 0.0 | 0.0 | 0.1 | 1.5 | observed 8 | 0 |
+| dns |  |  | 0.8 | 0.8 | 1.1 | 0.0 | observed 8 | 0 |
+| tcp | 250 | 250 | 250.6 | 250.6 | 250.8 | 250.5 | observed 8 | 0 |
+| tls | 250 | 250 | 252.0 | 252.0 | 254.2 | 252.2 | observed 8 | 0 |
+| app | 250 | 251 | 251.3 | 251.3 | 251.4 | 251.5 | observed 8 | 0 |
+| transfer |  |  | 0.0 | -0.0 | 0.0 | 1.1 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=tcp, curl#2=tcp, curl#3=tcp, curl#4=tcp, curl#5=tcp, chrome#1=tcp, chrome#2=tcp, chrome#3=tcp
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.977] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [1.027] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [0.781] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [1.022] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [1.021] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [0.727] | ['ShADadFRRf', 'ShADadFRf', 'ShADadFf', 'ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [0.796] | ['ShADadFRRf', 'ShADadFf', 'ShADadFRf', 'ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [3.45] | ['ShADadFRRf', 'ShADadFRf', 'ShADadFf', 'ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [0.731] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [0.702] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [0.976] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [0.706] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [0.778] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [0.713] | ['ShADadFRRf', 'ShADadFRf', 'ShADadFf', 'ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [0.794] | ['ShADadFRf', 'ShADadFRRf', 'ShADadFf', 'ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [1.309] | ['ShADadFRRf', 'ShADadFRf', 'ShADadFf', 'ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -116,24 +116,24 @@ Expected blame: `tls`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.0 | 1.0 | 1.5 | 0.0 | observed 8 | 0 |
+| dns |  |  | 0.8 | 0.8 | 1.2 | 0.0 | observed 8 | 0 |
 | tcp |  |  | 0.2 | 0.2 | 0.3 | 0.3 | observed 8 | 0 |
-| tls | 400 | 400 | 402.6 | 402.6 | 404.5 | 402.2 | observed 8 | 0 |
-| app |  |  | 204.9 | 204.9 | 203.9 | 212.5 | observed 8 | 0 |
-| transfer |  |  | 0.0 | -0.0 | 0.1 | 1.6 | observed 8 | 0 |
+| tls | 400 | 400 | 402.0 | 402.0 | 404.0 | 401.9 | observed 8 | 0 |
+| app |  |  | 212.9 | 212.9 | 213.3 | 213.1 | observed 8 | 0 |
+| transfer |  |  | 0.0 | 0.0 | 0.0 | 1.2 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=tls, curl#2=tls, curl#3=tls, curl#4=tls, curl#5=tls, chrome#1=tls, chrome#2=tls, chrome#3=tls
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.995] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #2 | [0.947] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #3 | [1.336] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #4 | [0.86] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #5 | [0.966] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| chrome #1 | [0.626] | ['ShADadtFf', 'ShADadtTFRf'] | 3 | 4 / ['stream.pkt_spurious_retransmission'] |
-| chrome #2 | [1.323] | ['ShADadtTFRf', 'ShADadtFf'] | 3 | 4 / ['stream.pkt_spurious_retransmission'] |
-| chrome #3 | [0.884] | ['ShADadtTFR', 'ShADadtFf'] | 3 | 4 / ['stream.pkt_spurious_retransmission'] |
+| curl #1 | [0.995] | ['ShADadtTFf'] | 2 | 2 / ['stream.pkt_spurious_retransmission'] |
+| curl #2 | [0.759] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| curl #3 | [0.816] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| curl #4 | [0.8] | ['ShADadtTFf'] | 2 | 2 / ['stream.pkt_spurious_retransmission'] |
+| curl #5 | [0.942] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| chrome #1 | [0.856] | ['ShADadtTFR', 'ShADadtFf'] | 3 | 5 / ['stream.pkt_spurious_retransmission'] |
+| chrome #2 | [0.818] | ['ShADadtTFRf', 'ShADadtFf'] | 3 | 4 / ['stream.pkt_spurious_retransmission'] |
+| chrome #3 | [0.785] | ['ShADadtTFRf', 'ShADadtFf'] | 3 | 4 / ['stream.pkt_spurious_retransmission'] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -143,24 +143,24 @@ Expected blame: `app`. 800 ms is below nir's default app threshold (1000 ms), so
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 0.9 | 0.9 | 1.5 | 1.5 | observed 8 | 0 |
-| tcp |  |  | 0.2 | 0.2 | 0.3 | 0.3 | observed 8 | 0 |
+| dns |  |  | 0.9 | 0.9 | 1.2 | 1.6 | observed 8 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.3 | 0.2 | observed 8 | 0 |
 | tls |  |  | - | - | - | - | not performed 8 | 0 |
-| app | 800 | 801 | 801.4 | 801.4 | 801.5 | 801.7 | observed 8 | 0 |
-| transfer |  |  | 0.0 | -0.0 | 0.1 | 1.5 | observed 8 | 0 |
+| app | 800 | 801 | 801.1 | 801.1 | 801.3 | 801.3 | observed 8 | 0 |
+| transfer |  |  | 0.0 | -0.0 | 0.0 | 1.1 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=app, curl#2=app, curl#3=app, curl#4=app, curl#5=app, chrome#1=app, chrome#2=app, chrome#3=app
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.927] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [0.694] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [0.877] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [0.938] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [0.879] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [0.663] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [0.748] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [1.045] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [0.782] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [0.782] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [1.01] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [0.705] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [1.05] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [1.041] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [1.115] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [0.773] | ['ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -170,24 +170,24 @@ Expected blame: `tcp`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 0.9 | 0.9 | 1.3 | 0.0 | observed 8 | 0 |
-| tcp | 1000 | 1000 | 1008.8 | 1008.8 | 1020.4 | 0.6 | observed 8 | 0 |
+| dns |  |  | 0.8 | 0.8 | 1.3 | 0.0 | observed 8 | 0 |
+| tcp | 1000 | 1000 | 1010.5 | 1010.5 | 1020.0 | 0.4 | observed 8 | 0 |
 | tls |  |  | - | - | - | - | not performed 8 | 0 |
-| app |  |  | 1.1 | 1.1 | 1.3 | 1.4 | observed 8 | 0 |
-| transfer |  |  | 0.0 | 0.0 | 0.1 | 1.1 | observed 8 | 0 |
+| app |  |  | 0.8 | 0.8 | 0.9 | 1.0 | observed 8 | 0 |
+| transfer |  |  | 0.0 | 0.0 | 0.0 | 1.1 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=tcp, curl#2=tcp, curl#3=tcp, curl#4=tcp, curl#5=tcp, chrome#1=None, chrome#2=None, chrome#3=None
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.763] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [0.936] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [0.895] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [0.933] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [0.781] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [0.923] | ['S', 'ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [0.623] | ['S', 'ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [0.899] | ['S', 'ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [0.83] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [1.162] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [0.865] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [0.753] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [0.796] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [0.585] | ['S', 'ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [0.863] | ['S', 'ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [0.673] | ['S', 'ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 FAIL, chrome#2 FAIL, chrome#3 FAIL
 
@@ -197,26 +197,26 @@ Expected blame: `None`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.1 | 1.1 | 1.6 | - | observed 5 | 0 |
+| dns |  |  | 0.7 | 0.7 | 1.2 | - | observed 5 | 0 |
 | tcp |  |  | 0.2 | 0.2 | 0.3 | - | observed 5 | 0 |
 | tls |  |  | - | - | - | - | not performed 5 | 0 |
-| app |  |  | - | 1.8 | 2.7 | - | ambiguous 5 | 5 |
-| transfer |  |  | - | - | 19.9 | - | unknown 5 | 5 |
+| app |  |  | 1.3 | 1.3 | 2.0 | - | observed 5 | 0 |
+| transfer |  |  | - | - | 26.9 | - | unknown 5 | 5 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=None, curl#2=None, curl#3=None, curl#4=None, curl#5=None
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [1.098] | ['ShADadtggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #1 (server-side capture) | [0.743] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #2 | [0.914] | ['ShADadtggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #2 (server-side capture) | [0.59] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #3 | [1.187] | ['ShADadtggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #3 (server-side capture) | [0.666] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #4 | [0.976] | ['ShADadtggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #4 (server-side capture) | [0.514] | ['ShADadtgggFf'] | 1 | 0 / ['stream.est_packet_out_of_window', 'stream.reassembly_seq_gap'] |
-| curl #5 | [1.075] | ['ShADadtggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
-| curl #5 (server-side capture) | [0.632] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #1 | [0.93] | ['ShADadtgFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #1 (server-side capture) | [0.592] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #2 | [0.721] | ['ShADadtgFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #2 (server-side capture) | [0.413] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #3 | [0.648] | ['ShADadtgFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #3 (server-side capture) | [0.351] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #4 | [0.773] | ['ShADadtgFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #4 (server-side capture) | [0.446] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #5 | [0.74] | ['ShADadtgFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
+| curl #5 (server-side capture) | [0.426] | ['ShADadtgggFf'] | 1 | 0 / ['stream.reassembly_seq_gap'] |
 
 Runs: curl#1 FAIL, curl#2 FAIL, curl#3 FAIL, curl#4 FAIL, curl#5 FAIL, chrome#1 NOT RUN, chrome#2 NOT RUN, chrome#3 NOT RUN
 
@@ -226,26 +226,26 @@ Expected blame: `None`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.1 | 1.1 | 1.6 | - | observed 5 | 0 |
-| tcp |  |  | 0.2 | 0.2 | 0.4 | - | observed 5 | 0 |
+| dns |  |  | 0.7 | 0.7 | 1.1 | - | observed 5 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.2 | - | observed 5 | 0 |
 | tls |  |  | - | - | - | - | not performed 5 | 0 |
-| app |  |  | 206.5 | 206.5 | 206.6 | - | observed 5 | 0 |
-| transfer |  |  | 0.0 | -0.0 | 0.1 | - | observed 5 | 0 |
+| app |  |  | 207.2 | 207.2 | 207.3 | - | observed 5 | 0 |
+| transfer |  |  | 0.0 | -0.0 | 0.0 | - | observed 5 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=app, curl#2=app, curl#3=app, curl#4=app, curl#5=app
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.988] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #1 (server-side capture) | [0.577] | ['ShADadtFf'] | 1 | 0 / [] |
-| curl #2 | [1.062] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 (server-side capture) | [0.635] | ['ShADadtFf'] | 1 | 0 / [] |
-| curl #3 | [1.241] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 (server-side capture) | [0.846] | ['ShADadtFf'] | 1 | 0 / [] |
-| curl #4 | [1.071] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 (server-side capture) | [0.607] | ['ShADadtFf'] | 1 | 0 / [] |
-| curl #5 | [1.112] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 (server-side capture) | [0.565] | ['ShADadtFf'] | 1 | 0 / [] |
+| curl #1 | [0.766] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #1 (server-side capture) | [0.442] | ['ShADadtFf'] | 1 | 0 / [] |
+| curl #2 | [0.745] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 (server-side capture) | [0.455] | ['ShADadtFf'] | 1 | 0 / [] |
+| curl #3 | [0.681] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 (server-side capture) | [0.35] | ['ShADadtFf'] | 1 | 0 / [] |
+| curl #4 | [1.005] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 (server-side capture) | [0.689] | ['ShADadtFf'] | 1 | 0 / [] |
+| curl #5 | [0.655] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 (server-side capture) | [0.389] | ['ShADadtFf'] | 1 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 NOT RUN, chrome#2 NOT RUN, chrome#3 NOT RUN
 
@@ -255,26 +255,26 @@ Expected blame: `None`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.0 | 1.0 | 1.5 | - | observed 5 | 0 |
-| tcp |  |  | 0.2 | 0.2 | 0.4 | - | observed 5 | 0 |
+| dns |  |  | 0.7 | 0.7 | 1.1 | - | observed 5 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.2 | - | observed 5 | 0 |
 | tls |  |  | - | - | - | - | not performed 5 | 0 |
-| app |  |  | 2.4 | 2.4 | 2.5 | - | ambiguous 1, observed 4 | 1 |
-| transfer |  |  | - | - | 43.0 | - | unknown 5 | 5 |
+| app |  |  | 1.7 | 1.7 | 1.7 | - | observed 5 | 0 |
+| transfer |  |  | - | - | 41.4 | - | unknown 5 | 5 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=None, curl#2=None, curl#3=None, curl#4=None, curl#5=None
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [0.937] | ['ShADadgtgtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #1 (server-side capture) | [0.557] | ['ShADadgttgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #2 | [0.989] | ['ShADadgtgtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #2 (server-side capture) | [0.596] | ['ShADadtggtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #3 | [1.078] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #3 (server-side capture) | [0.619] | ['ShADadtgtggFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #4 | [0.984] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #4 (server-side capture) | [0.456] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #5 | [0.881] | ['ShADadgtgtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
-| curl #5 (server-side capture) | [0.483] | ['ShADadtggtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #1 | [0.725] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #1 (server-side capture) | [0.409] | ['ShADadgtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #2 | [0.693] | ['ShADadgtgtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #2 (server-side capture) | [0.409] | ['ShADadtggtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #3 | [0.685] | ['ShADadgtgtFf'] | 2 | 1 / ['stream.est_pkt_before_last_ack', 'stream.pkt_spurious_retransmission', 'stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #3 (server-side capture) | [0.348] | ['ShADadtgtggFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #4 | [0.746] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #4 (server-side capture) | [0.421] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #5 | [1.092] | ['ShADadtgtgFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
+| curl #5 (server-side capture) | [0.598] | ['ShADadtggtFf'] | 2 | 0 / ['stream.reassembly_depth_reached', 'stream.reassembly_seq_gap'] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 NOT RUN, chrome#2 NOT RUN, chrome#3 NOT RUN
 
@@ -284,24 +284,24 @@ Expected blame: `dns`. NIR names the EARLIEST slow phase (dns) as where the dela
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns | 150 | 151 | 151.3 | 151.3 | 152.1 | 152.2 | observed 8 | 0 |
-| tcp |  |  | 0.3 | 0.3 | 0.5 | 0.6 | observed 8 | 0 |
+| dns | 150 | 151 | 151.0 | 151.0 | 151.4 | 152.1 | observed 8 | 0 |
+| tcp |  |  | 0.3 | 0.3 | 0.4 | 0.4 | observed 8 | 0 |
 | tls |  |  | - | - | - | - | not performed 8 | 0 |
-| app | 600 | 601 | 601.5 | 601.5 | 601.7 | 601.8 | observed 8 | 0 |
-| transfer |  |  | 0.0 | 0.0 | 0.1 | 1.4 | observed 8 | 0 |
+| app | 600 | 601 | 601.1 | 601.1 | 601.3 | 601.2 | observed 8 | 0 |
+| transfer |  |  | 0.0 | 0.0 | 0.0 | 0.9 | observed 8 | 0 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=dns, curl#2=dns, curl#3=dns, curl#4=dns, curl#5=dns, chrome#1=dns, chrome#2=dns, chrome#3=dns
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [151.672] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #2 | [151.095] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #3 | [151.331] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #4 | [151.376] | ['ShADadFf'] | 0 | 0 / [] |
-| curl #5 | [151.361] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #1 | [151.323] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #2 | [151.251] | ['ShADadFf'] | 0 | 0 / [] |
-| chrome #3 | [150.943] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #1 | [150.986] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #2 | [150.952] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #3 | [150.929] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #4 | [150.85] | ['ShADadFf'] | 0 | 0 / [] |
+| curl #5 | [151.141] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #1 | [151.366] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #2 | [151.086] | ['ShADadFf'] | 0 | 0 / [] |
+| chrome #3 | [151.496] | ['ShADadFf'] | 0 | 0 / [] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 PASS, chrome#2 PASS, chrome#3 PASS
 
@@ -311,41 +311,41 @@ Expected blame: `tls`
 
 | phase | injected | truth (+base) | NIR | TShark | curl | HAR | NIR status counts | NIR vs curl/HAR differences |
 |---|---|---|---|---|---|---|---|---|
-| dns |  |  | 1.0 | 1.0 | 1.5 | - | observed 5 | 0 |
-| tcp |  |  | 0.2 | 0.2 | 0.3 | - | observed 5 | 0 |
-| tls | 400 | 400 | 402.9 | 402.9 | 405.5 | - | observed 5 | 0 |
-| app |  |  | - | - | 205.8 | - | unknown 5 | 5 |
-| transfer |  |  | - | - | 0.1 | - | not recorded 5 | 5 |
+| dns |  |  | 0.7 | 0.7 | 1.0 | - | observed 5 | 0 |
+| tcp |  |  | 0.2 | 0.2 | 0.2 | - | observed 5 | 0 |
+| tls | 400 | 400 | 402.0 | 402.0 | 403.9 | - | observed 5 | 0 |
+| app |  |  | - | - | 218.1 | - | unknown 5 | 5 |
+| transfer |  |  | - | - | 0.0 | - | not recorded 5 | 5 |
 
 Medians in ms over the runs that ran. NIR blamed: curl#1=tls, curl#2=tls, curl#3=tls, curl#4=tls, curl#5=tls
 
 | run | Zeek dns rtt ms | Zeek conn history | Zeek t/T letters | Suricata retransmission events / stream anomalies |
 |---|---|---|---|---|
-| curl #1 | [1.154] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #2 | [1.307] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #3 | [1.015] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #4 | [0.915] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
-| curl #5 | [0.959] | ['ShADadTtFf'] | 2 | 1 / ['stream.pkt_spurious_retransmission'] |
+| curl #1 | [0.707] | ['ShADadtTFf'] | 2 | 2 / ['stream.pkt_spurious_retransmission'] |
+| curl #2 | [0.699] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| curl #3 | [0.855] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| curl #4 | [0.682] | ['ShADadtTFf'] | 2 | 3 / ['stream.pkt_spurious_retransmission'] |
+| curl #5 | [0.847] | ['ShADadtTFf'] | 2 | 2 / ['stream.pkt_spurious_retransmission'] |
 
 Runs: curl#1 PASS, curl#2 PASS, curl#3 PASS, curl#4 PASS, curl#5 PASS, chrome#1 NOT RUN, chrome#2 NOT RUN, chrome#3 NOT RUN
 
 ## Failures
 
-* **synloss / chrome #1**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.362 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
+* **synloss / chrome #1**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.295 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
   * root cause guess: Chrome behaviour, not a NIR bug: Chrome opens a second (backup/spare) connection ~250 ms after the first one stalls, so the request travels on the second connection and the injected SYN loss hit the unused one. NIR measures each connection correctly (HAR agrees: connect <1 ms); the ~250 ms Chrome waited is visible to neither NIR nor the HAR timings (it is 'blocked' time).
-* **synloss / chrome #2**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.482 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
+* **synloss / chrome #2**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.287 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
   * root cause guess: Chrome behaviour, not a NIR bug: Chrome opens a second (backup/spare) connection ~250 ms after the first one stalls, so the request travels on the second connection and the injected SYN loss hit the unused one. NIR measures each connection correctly (HAR agrees: connect <1 ms); the ~250 ms Chrome waited is visible to neither NIR nor the HAR timings (it is 'blocked' time).
-* **synloss / chrome #3**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.377 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
+* **synloss / chrome #3**: `blame`: nir blames None; expected tcp; `truth_tcp`: nir 0.296 ms vs truth 1000.2 ms (injected 1000 + base 0.2), tolerance 100.0 ms; `syn_retransmission_named`: start: frame 4 SYN | end: frame 5 SYN-ACK
   * root cause guess: Chrome behaviour, not a NIR bug: Chrome opens a second (backup/spare) connection ~250 ms after the first one stalls, so the request travels on the second connection and the injected SYN loss hit the unused one. NIR measures each connection correctly (HAR agrees: connect <1 ms); the ~250 ms Chrome waited is visible to neither NIR nor the HAR timings (it is 'blocked' time).
-* **dataloss / curl #1**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 2.0 ms (expected >= 200 ms: one RTO / loss probe)
+* **dataloss / curl #1**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.3 ms (expected >= 200 ms: one RTO / loss probe)
   * root cause guess: Lab expectation, not a NIR bug: with a 1 MB response the segments behind the dropped one produce duplicate ACKs/SACKs, so Linux retransmits within about one RTT (TShark: app+transfer of a few ms) instead of waiting for the 200 ms RTO the plan assumed. No phase became slow, so NIR rightly blames none (and marks app ambiguous because the client capture is missing a segment). The extra scenario dataloss-rto drops a segment with nothing behind it.
-* **dataloss / curl #2**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.8 ms (expected >= 200 ms: one RTO / loss probe)
+* **dataloss / curl #2**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.3 ms (expected >= 200 ms: one RTO / loss probe)
   * root cause guess: Lab expectation, not a NIR bug: with a 1 MB response the segments behind the dropped one produce duplicate ACKs/SACKs, so Linux retransmits within about one RTT (TShark: app+transfer of a few ms) instead of waiting for the 200 ms RTO the plan assumed. No phase became slow, so NIR rightly blames none (and marks app ambiguous because the client capture is missing a segment). The extra scenario dataloss-rto drops a segment with nothing behind it.
-* **dataloss / curl #3**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 2.1 ms (expected >= 200 ms: one RTO / loss probe)
+* **dataloss / curl #3**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.4 ms (expected >= 200 ms: one RTO / loss probe)
   * root cause guess: Lab expectation, not a NIR bug: with a 1 MB response the segments behind the dropped one produce duplicate ACKs/SACKs, so Linux retransmits within about one RTT (TShark: app+transfer of a few ms) instead of waiting for the 200 ms RTO the plan assumed. No phase became slow, so NIR rightly blames none (and marks app ambiguous because the client capture is missing a segment). The extra scenario dataloss-rto drops a segment with nothing behind it.
-* **dataloss / curl #4**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.8 ms (expected >= 200 ms: one RTO / loss probe)
+* **dataloss / curl #4**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.3 ms (expected >= 200 ms: one RTO / loss probe)
   * root cause guess: Lab expectation, not a NIR bug: with a 1 MB response the segments behind the dropped one produce duplicate ACKs/SACKs, so Linux retransmits within about one RTT (TShark: app+transfer of a few ms) instead of waiting for the 200 ms RTO the plan assumed. No phase became slow, so NIR rightly blames none (and marks app ambiguous because the client capture is missing a segment). The extra scenario dataloss-rto drops a segment with nothing behind it.
-* **dataloss / curl #5**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.7 ms (expected >= 200 ms: one RTO / loss probe)
+* **dataloss / curl #5**: `blame`: nir blames None; expected one of ('app', 'transfer'); `rto_in_phase`: TShark app+transfer = 1.4 ms (expected >= 200 ms: one RTO / loss probe)
   * root cause guess: Lab expectation, not a NIR bug: with a 1 MB response the segments behind the dropped one produce duplicate ACKs/SACKs, so Linux retransmits within about one RTT (TShark: app+transfer of a few ms) instead of waiting for the 200 ms RTO the plan assumed. No phase became slow, so NIR rightly blames none (and marks app ambiguous because the client capture is missing a segment). The extra scenario dataloss-rto drops a segment with nothing behind it.
 
 ## NOT RUN

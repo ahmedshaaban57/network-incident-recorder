@@ -5,7 +5,7 @@
    "reason": null,
    "engine": "tun",
    "quick": false,
-   "seconds": 261,
+   "seconds": 264,
    "counts": {
     "pass": 68,
     "fail": 8,
@@ -82,14 +82,14 @@
    },
    "relay_overhead": {
     "phases_ms": {
-     "dns": 0.9899139404296875,
-     "tcp": 0.16808509826660156,
-     "app": 1.0230541229248047,
-     "transfer": -6.091308593747513e-05
+     "dns": 0.8859634399414062,
+     "tcp": 0.15807151794433594,
+     "app": 0.8559226989746094,
+     "transfer": -5.645751952609857e-07
     },
     "relay_latency_us_median": 62.0,
-    "relay_latency_us_p95_max": 147.1,
-    "relay_latency_us_max": 147.1,
+    "relay_latency_us_p95_max": 139.0,
+    "relay_latency_us_max": 139.0,
     "runs": 5
    },
    "tools": {
@@ -98,13 +98,13 @@
     "curl": "curl 8.5.0",
     "suricata": "This is Suricata version 7.0.3 RELEASE",
     "zeek": "9.0.2 (chroot /home/user/upstream/zeek-9.0.2/rootfs)",
-    "node": "v22.23.5",
+    "node": "v22.24.0",
     "python": "Python 3.13.18"
    }
   },
   "data": {
-   "date": "2026-12-21T09:27:24Z",
-   "seconds": 795.9,
+   "date": "2026-12-29T01:42:57Z",
+   "seconds": 914.1,
    "quick": false,
    "summary": {
     "cli-edge": {
@@ -121,26 +121,26 @@
     },
     "honesty-packets": {
      "cases": 113,
-     "pass": 104,
+     "pass": 109,
      "fail": 0,
-     "not_run": 9
+     "not_run": 4
     },
     "public": {
      "cases": 120,
-     "pass": 98,
+     "pass": 100,
      "fail": 0,
-     "not_run": 22
+     "not_run": 20
     },
     "public-out-of-order": {
      "cases": 8,
-     "pass": 4,
-     "fail": 4,
+     "pass": 8,
+     "fail": 0,
      "not_run": 0
     },
     "public-truncated": {
      "cases": 20,
-     "pass": 16,
-     "fail": 4,
+     "pass": 20,
+     "fail": 0,
      "not_run": 0
     },
     "public-ipv6-synthetic": {
@@ -157,14 +157,14 @@
     },
     "big-file": {
      "cases": 3,
-     "pass": 0,
-     "fail": 1,
-     "not_run": 2
+     "pass": 3,
+     "fail": 0,
+     "not_run": 0
     }
    },
    "big_file": {
     "file_bytes": 447479832,
-    "build_seconds": 4.0,
+    "build_seconds": 4.1,
     "doublings": 16,
     "requirement_met": true,
     "limits": {
@@ -175,11 +175,27 @@
     "stages": {
      "convert": {
       "exit": 0,
-      "seconds": 300.2,
-      "peak_rss_bytes": 4670631936,
+      "seconds": 389.4,
+      "peak_rss_bytes": 3918798848,
       "timed_out": false,
       "stderr_tail": "",
-      "stdout_tail": "wrote 2883584 events to /tmp/nir-hard-data-7gldjcle/tmp_uvyraim/big.jsonl\n"
+      "stdout_tail": "wrote 2883585 events to /tmp/nir-hard-data-1218eerr/tmpitk8gnbe/big.jsonl\n"
+     },
+     "import": {
+      "exit": 0,
+      "seconds": 129.1,
+      "peak_rss_bytes": 24612864,
+      "timed_out": false,
+      "stderr_tail": "",
+      "stdout_tail": "big.jsonl: 2818048 events, 0 claims, 65536 duplicates ignored, 262144 out of order, 0 rejected\n"
+     },
+     "summary": {
+      "exit": 0,
+      "seconds": 74.1,
+      "peak_rss_bytes": 2858000384,
+      "timed_out": false,
+      "stderr_tail": "",
+      "stdout_tail": "transfer    327680     0        0        0      0       0.1      44.1      44.1  lab-005~9999\n(milliseconds; statistics use each request's headline value; unknown phases are counted, never filled in)\n"
      }
     },
     "scaling": [
@@ -187,34 +203,35 @@
       "doublings": 8,
       "mib": 1.6670150756835938,
       "packets": 16128,
-      "seconds": 1.5,
-      "rss_gib": 0.15169906616210938,
+      "seconds": 2.0,
+      "rss_gib": 0.14978408813476562,
       "exit": 0
      },
      {
       "doublings": 9,
       "mib": 3.3340072631835938,
       "packets": 32256,
-      "seconds": 3.0,
-      "rss_gib": 0.16359710693359375,
+      "seconds": 3.5,
+      "rss_gib": 0.15954208374023438,
       "exit": 0
      },
      {
       "doublings": 10,
       "mib": 6.667991638183594,
       "packets": 64512,
-      "seconds": 4.5,
-      "rss_gib": 0.18725204467773438,
+      "seconds": 6.0,
+      "rss_gib": 0.17909622192382812,
       "exit": 0
      }
-    ]
+    ],
+    "jsonl_bytes": 1496249754
    },
    "note": "full data run 2026-12-21T09:27Z; big-file group re-run after the last B1 speed fixes (2026-12-21T10:17:06Z)"
   }
  },
- "updated": "2026-12-21T10:17:06Z",
+ "updated": "2026-12-29T01:42:57Z",
  "machine": {
-  "platform": "Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39",
+  "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
   "python": "3.13.18"
  }
 }

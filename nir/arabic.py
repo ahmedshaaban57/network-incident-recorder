@@ -776,4 +776,219 @@ ARABIC = {
         "السيرفر بيقول إنه اشتغل وقت أطول من الانتظار كله، فالتسجيلين مش راكبين على بعض",
     "Check that both files describe the same request.":
         "اتأكد إن الملفين عن نفس الطلب.",
+    # saved data, printing
+    "Saved data": "البيانات المحفوظة",
+    "Everything you add is copied to this computer, so every number can be checked later. A recording can hold private pages and passwords: delete what you no longer need.":
+        "كل ملف بتضيفه بتتعمل منه نسخة على الكمبيوتر ده، عشان تقدر تراجع أي رقم بعدين. التسجيل ممكن يكون فيه صفحات خاصة وكلمات سر، فامسح اللي مابقتش محتاجه.",
+    "The database is {size}. The copies of your files are in {folder}": "حجم قاعدة البيانات {size}. ونسخ ملفاتك موجودة في {folder}",
+    "Nothing is saved yet.": "مفيش حاجة محفوظة لسه.",
+    "Add a file": "ضيف ملف",
+    "First event (UTC)": "أول حدث (UTC)",
+    "Events": "الأحداث",
+    "Copies of files": "نسخ الملفات",
+    "Copies that no incident uses": "نسخ مفيش مشكلة بتستخدمها",
+    "{n} folder(s), {size}. They stay when a file could not be read, or when the same file was added twice.":
+        "عدد الفولدرات {n}، وحجمها {size}. دي بتفضل لما ملف مايتقريش، أو لما نفس الملف يتضاف مرتين.",
+    "Delete these copies": "امسح النسخ دي",
+    "Delete": "امسح",
+    "Delete {scope} for good?": "تمسح {scope} نهائي؟",
+    "This deletes {n} events and {size} of copied files from this computer. It cannot be undone. The original files you added stay where they are.":
+        "ده هيمسح {n} حدث و {size} من نسخ الملفات من الكمبيوتر ده. ومفيش رجوع فيها. الملفات الأصلية بتاعتك هتفضل مكانها.",
+    "Yes, delete it": "أيوه، امسح",
+    "No, keep it": "لأ، سيبها",
+    "Some files could not be deleted": "فيه ملفات ماعرفناش نمسحها",
+    "Another program may have them open. Close it, then delete these folders yourself:": "ممكن برنامج تاني يكون فاتحها. اقفله، وبعدين امسح الفولدرات دي بنفسك:",
+    "Deleted.": "اتمسحت.",
+    "Nothing to delete": "مفيش حاجة تتمسح",
+    "This incident is not saved here any more.": "المشكلة دي مابقتش محفوظة هنا.",
+    "Print or save as PDF": "اطبع أو احفظ PDF",
+    "Done by the proxy": "الـ proxy بيعملها",
+    "The proxy looks the name up, not this computer, so this recording cannot show that time.":
+        "الـ proxy هو اللي بيدوّر على الاسم مش الكمبيوتر ده، فالتسجيل ده مايقدرش يوريك الوقت ده.",
+    "the server": "السيرفر",
+    "The saved data could not be read": "ماعرفناش نقرا البيانات المحفوظة",
+    "The file {file} is damaged, locked by another program, or not a {name} database: {error}. Close other copies of {name} and try again, or start with another file.":
+        "الملف {file} تالف، أو برنامج تاني قافل عليه، أو مش قاعدة بيانات بتاعة {name}: {error}. اقفل أي نسخة تانية من {name} وجرب تاني، أو ابدأ بملف تاني.",
+    "error code of the answer": "رقم الخطأ في الرد",
+    # ready examples (nir/examples.py)
+    "Ready examples": "أمثلة جاهزة",
+    "Which one sounds like your problem? Press it to see what the answer looks like.": "أنهي واحد شبه مشكلتك؟ دوس عليه وشوف الإجابة بتبقى شكلها إيه.",
+    "The recordings are made up, so the right answer is known. You can delete them later in Saved data.":
+        "التسجيلات دي متألّفة، فإجابتها الصح معروفة. وتقدر تمسحها بعدين من البيانات المحفوظة.",
+    "No file yet? Press the example that sounds like your problem": "معندكش ملف لسه؟ دوس على المثال اللي شبه مشكلتك",
+    "Or a whole incident with several requests:": "أو مشكلة كاملة فيها كذا طلب:",
+    "Or open a ready example": "أو افتح مثال جاهز",
+    "The page opens after 3 seconds": "الصفحة بتفتح بعد 3 ثواني",
+    "The server thinks for a long time.": "السيرفر بياخد وقت طويل يفكر.",
+    "The first page is slow, the next ones are fine": "أول صفحة بطيئة واللي بعدها تمام",
+    "Finding the server's address takes long.": "إيجاد عنوان السيرفر بياخد وقت.",
+    "Everything on one site is a bit slow": "كل حاجة على موقع معين بطيئة شوية",
+    "The way to the server is long.": "الطريق للسيرفر طويل.",
+    "The page starts at once and then crawls": "الصفحة بتبدأ على طول وبعدين بتزحف",
+    "The answer is large, or the line is thin.": "الرد كبير، أو خط النت ضعيف.",
+    "\"This site can't be reached\"": "\"This site can't be reached\" (الموقع مش بيفتح)",
+    "The name does not exist: a typing mistake.": "الاسم مش موجود: غلطة في الكتابة.",
+    "No site opens at all": "ولا موقع بيفتح",
+    "The DNS server does not answer.": "الـ DNS server مابيردش.",
+    "The program says \"connection refused\"": "البرنامج بيقول \"connection refused\"",
+    "Nothing is listening on that port.": "مفيش حاجة شغالة على الـ port ده.",
+    "It works at home and not at work": "شغال في البيت ومش شغال في الشغل",
+    "A firewall on the way says no.": "فيه firewall في الطريق بيقول لأ.",
+    "One site never opens, others do": "موقع واحد مابيفتحش والباقي بيفتح",
+    "The connection is cut while it is being secured.": "الاتصال بيتقطع وهو بيتشفّر.",
+    "After 30 seconds the page shows an error": "بعد 30 ثانية الصفحة بتطلع خطأ",
+    "The server ends the connection without a word.": "السيرفر بيقفل الاتصال من غير ولا كلمة.",
+    "The page keeps loading": "الصفحة بتفضل تحمّل",
+    "The recording stopped before the answer came.": "التسجيل وقف قبل ما الرد ييجي.",
+    "Slow only inside the company": "بطيء جوه الشركة بس",
+    "The company proxy waits for the site.": "الـ proxy بتاع الشركة مستني الموقع.",
+    "An error page comes quickly": "صفحة خطأ بتطلع بسرعة",
+    "The server answers, but with an error.": "السيرفر بيرد، بس بخطأ.",
+    "The program hangs, and it is not a web page": "البرنامج بيعلّق، وهو مش صفحة ويب",
+    "A database question: only a clue is possible.": "سؤال لقاعدة بيانات: هنقدر نديك دليل بس.",
+    # requests that did not work (nir/trouble.py)
+    "The proxy answered with the error {code}, so the way to the server was not opened.":
+        "الـ proxy رد بالخطأ {code}، فالطريق للسيرفر مااتفتحش.",
+    "This was the proxy's answer, not the server's. Before a proxy answers, it finds {host} and connects to it, so the delay is at the proxy or on its way to {host}.":
+        "ده رد الـ proxy مش السيرفر. الـ proxy قبل ما يرد بيدوّر على {host} ويتصل بيه، يبقى التأخير عند الـ proxy أو في طريقه لـ {host}.",
+    "A clue, not a measurement: after the connection opened, or after something the client sent, the longest silence before the server sent anything was {ms} ({frames}). It is the server's delay only if the server owed an answer.":
+        "ده دليل بس، مش قياس: بعد ما الاتصال فتح، أو بعد حاجة بعتها الـ client، أطول سكوت قبل ما السيرفر يبعت أي حاجة كان {ms} ({frames}). ده يبقى تأخير من السيرفر بس لو كان عليه رد.",
+    "Check first: did the same page open a moment later over TCP? Then only the first try was lost.":
+        "اتأكد الأول: نفس الصفحة فتحت بعدها بلحظة عن طريق TCP؟ يبقى أول محاولة بس هي اللي ضاعت.",
+    "Check first: do other names work? Then try another DNS server.":
+        "اتأكد الأول: الأسماء التانية شغالة؟ بعد كده جرّب DNS server تاني.",
+    "Check first: does the same site open from another network, for example a phone's?":
+        "اتأكد الأول: نفس الموقع بيفتح من شبكة تانية، زي نت الموبايل؟",
+    "Check first: is one side very old? Update the program, or allow a newer TLS version on the server.":
+        "اتأكد الأول: فيه طرف قديم جداً؟ حدّث البرنامج، أو اسمح بنسخة TLS أحدث على السيرفر.",
+    "Check first: is the DNS server's address in the network settings right, and is that server on?":
+        "اتأكد الأول: عنوان الـ DNS server في إعدادات الشبكة صح؟ والسيرفر ده شغال؟",
+    "Check first: is the certificate expired or made for another name, and is this computer's date right?":
+        "اتأكد الأول: الشهادة منتهية أو معمولة لاسم تاني؟ وتاريخ الكمبيوتر ده مظبوط؟",
+    "Check first: is the name spelled right? A name used only inside a company is found only on its own network or VPN.":
+        "اتأكد الأول: الاسم مكتوب صح؟ الاسم اللي بيُستخدم جوه شركة بس مش هتلاقيه غير من شبكتها أو من الـ VPN بتاعها.",
+    "Check first: the DNS server's address in the network settings, then the connection to the router.":
+        "اتأكد الأول من عنوان الـ DNS server في إعدادات الشبكة، وبعده الاتصال بالراوتر.",
+    "Check first: the address, the VPN, and the rules of the firewall or router named above.":
+        "اتأكد الأول من العنوان، والـ VPN، وقواعد الـ firewall أو الراوتر المكتوب فوق.",
+    "Check first: the server's own log at this moment.":
+        "بُص الأول على الـ log بتاع السيرفر في اللحظة دي.",
+    "Check first: the server's own log at this moment: did the request arrive, and what was it doing?":
+        "بُص الأول على الـ log بتاع السيرفر في اللحظة دي: الطلب وصل؟ وكان بيعمل إيه؟",
+    "Could not be reached, {n} times":
+        "ماعرفناش نوصله، {n} مرة",
+    "In plain words: HTTP/3 uses UDP, and nothing came back. Many firewalls block it. A browser then tries again the older way, over TCP.":
+        "يعني HTTP/3 بيستخدم UDP، ومفيش أي حاجة رجعت. فيه firewalls كتير بتمنعه. المتصفح ساعتها بيجرب تاني بالطريقة الأقدم، عن طريق TCP.",
+    "In plain words: a device on the way answered in the server's place, so this is not a slow server. The server's own program was never asked.":
+        "يعني جهاز في الطريق رد بدل السيرفر، فده مش سيرفر بطيء. البرنامج اللي على السيرفر ماوصلوش السؤال أصلاً.",
+    "In plain words: one side did not accept the other side's certificate (its identity card), so no encrypted connection was made and no request was sent.":
+        "يعني طرف ماقبلش شهادة الطرف التاني (البطاقة بتاعته)، فمفيش اتصال مشفر اتعمل ومفيش طلب اتبعت.",
+    "In plain words: the DNS server answered that this name does not exist, so the computer never got an address to connect to.":
+        "يعني الـ DNS server رد وقال إن الاسم ده مش موجود، فالكمبيوتر ماخدش عنوان يتصل بيه.",
+    "In plain words: the DNS server answered, but with an error ({rcode}) instead of an address. The fault is at the DNS server or behind it, not at the website.":
+        "يعني الـ DNS server رد، بس بخطأ ({rcode}) بدل العنوان. العيب عند الـ DNS server أو وراه، مش عند الموقع.",
+    "In plain words: the computer asked for the address and got no reply at all. Without the address, nothing else can start.":
+        "يعني الكمبيوتر سأل عن العنوان وماجالوش أي رد. ومن غير العنوان مفيش حاجة تانية تقدر تبدأ.",
+    "In plain words: the connection opened, but it ended while the two sides were still agreeing on encryption, so no request was sent. A firewall that blocks this site can look exactly like this.":
+        "يعني الاتصال فتح، بس انتهى والطرفين لسه بيتفقوا على التشفير، فمفيش طلب اتبعت. لو فيه firewall مانع الموقع ده، الشكل بيبقى كده بالظبط.",
+    "In plain words: the encrypted connection was stopped before it was ready, so no request was sent.":
+        "يعني الاتصال المشفر اتوقف قبل ما يجهز، فمفيش طلب اتبعت.",
+    "In plain words: the program stopped waiting. Usually its own time limit ran out, or someone closed the page. The server had not answered yet.":
+        "يعني البرنامج بطّل يستنى. غالباً المهلة بتاعته خلصت، أو حد قفل الصفحة. والسيرفر لسه ماكانش رد.",
+    "In plain words: the question to the DNS server could not be delivered, so no name can be turned into an address.":
+        "يعني السؤال ماعرفش يوصل للـ DNS server، فمفيش اسم هيتحول لعنوان.",
+    "In plain words: the question was sent and the answer had not started yet. The real wait is longer than this number, but the recording cannot show how long.":
+        "يعني السؤال اتبعت والرد لسه مابدأش. الانتظار الحقيقي أطول من الرقم ده، بس التسجيل مايقدرش يقول أطول بقد إيه.",
+    "In plain words: the server took the request and then ended the connection without a word. Usually its program crashed or restarted, or a proxy or firewall in between gave up waiting.":
+        "يعني السيرفر استلم الطلب وبعدين قفل الاتصال من غير ولا كلمة. غالباً البرنامج بتاعه وقع أو عمل restart، أو فيه proxy أو firewall في النص زهق من الانتظار.",
+    "In plain words: the two sides found no encryption settings that both accept, so no request was sent.":
+        "يعني الطرفين مالقوش إعدادات تشفير الاتنين يقبلوها، فمفيش طلب اتبعت.",
+    "It happened {n} times, from {first} to {last} UTC.":
+        "ده حصل {n} مرة، من {first} لحد {last} بتوقيت UTC.",
+    "Names that DNS could not find: {n}. For example {host} ({rcode}). This is often harmless: programs try names that do not exist.":
+        "أسماء الـ DNS مالقهاش: {n}. مثلاً {host} ({rcode}). ده غالباً مش مشكلة: البرامج بتجرب أسماء مش موجودة.",
+    "Names that were looked up: {names}.":
+        "الأسماء اللي اتسأل عنها: {names}.",
+    "Next time, keep recording until the page opens or shows an error.":
+        "المرة الجاية سيب التسجيل شغال لحد ما الصفحة تفتح أو تطلع خطأ.",
+    "No address found ({rcode}), {n} times":
+        "مالقاش عنوان ({rcode})، {n} مرة",
+    "No answer yet":
+        "لسه مفيش رد",
+    "Nothing was sent on this connection while it was recorded, so there is no request to measure. Programs often open a spare connection. If the program should have used it, look at the program.":
+        "مفيش حاجة اتبعتت على الاتصال ده وقت التسجيل، فمفيش طلب نقيسه. البرامج كتير بتفتح اتصال احتياطي. لو المفروض البرنامج كان يستخدمه، بُص على البرنامج نفسه.",
+    "Requests that never got an answer: {n}. For example {host}: {failure}.":
+        "طلبات ماجالهاش رد خالص: {n}. مثلاً {host}: {failure}.",
+    "Requests: {n}, for example {request}.":
+        "الطلبات: {n}، مثلاً {request}.",
+    "Start recording first, then open the page or program, and record all traffic, not only DNS.":
+        "ابدأ التسجيل الأول، وبعدين افتح الصفحة أو البرنامج، وسجّل كل الـ traffic مش الـ DNS بس.",
+    "The DNS server could not be reached, so there is no address for {host}.":
+        "ماعرفناش نوصل للـ DNS server، فمفيش عنوان لـ {host}.",
+    "The DNS server found no address for {host}: {rcode}.":
+        "الـ DNS server مالقاش عنوان لـ {host}: {rcode}.",
+    "The DNS server never answered the question for {host}.":
+        "الـ DNS server ماردش خالص على السؤال عن {host}.",
+    "The DNS server never answered, {n} times":
+        "الـ DNS server ماردش خالص، {n} مرة",
+    "The client (the side that asked) ended it after {ms}.":
+        "الـ client (الطرف اللي بيسأل) قفله بعد {ms}.",
+    "The connection to {host} ended while it was being secured.":
+        "الاتصال بـ {host} انتهى وهو لسه بيتشفّر.",
+    "The encrypted connection to {host} was stopped before any request.":
+        "الاتصال المشفر بـ {host} اتوقف قبل أي طلب.",
+    "The recording holds DNS lookups but no connection after them, so there is no request to time.":
+        "التسجيل فيه أسئلة DNS بس مفيش اتصال بعدها، فمفيش طلب نقيس وقته.",
+    "The server answered with the error {code}: it did not accept this request.":
+        "السيرفر رد بالخطأ {code}: ماقبلش الطلب ده.",
+    "The server answered with the error {code}: it had a problem of its own.":
+        "السيرفر رد بالخطأ {code}: كان عنده مشكلة هو نفسه.",
+    "The server ended it after {ms}.":
+        "السيرفر قفله بعد {ms}.",
+    "The slowest step that did finish took {ms}.":
+        "أبطأ خطوة خلصت فعلاً أخدت {ms}.",
+    "This connection does not speak HTTP or HTTPS (it can be a database, SSH or mail), so only the connection itself was timed.":
+        "الاتصال ده مش HTTP ولا HTTPS (ممكن يكون قاعدة بيانات أو SSH أو إيميل)، فاللي اتقاس هو فتح الاتصال بس.",
+    "This connection does not use HTTP or HTTPS (for example a database, SSH or mail), so Stallmark cannot tell where one request ends and the next begins. The program's or the server's own log can give this number.":
+        "الاتصال ده مش HTTP ولا HTTPS (زي قاعدة بيانات أو SSH أو إيميل)، فـ Stallmark مايقدرش يعرف طلب بيخلص فين واللي بعده بيبدأ فين. الـ log بتاع البرنامج أو السيرفر يقدر يديك الرقم ده.",
+    "This connection opened, but nothing was sent on it.":
+        "الاتصال ده فتح، بس مفيش حاجة اتبعتت عليه.",
+    "What the recording shows: {failure}.":
+        "اللي ظاهر في التسجيل: {failure}.",
+    "longest silence":
+        "أطول سكوت",
+    "no reply: the computer asked {n} times over {ms} and the DNS server never answered":
+        "مفيش رد: الكمبيوتر سأل {n} مرة خلال {ms} والـ DNS server ماردش خالص",
+    "no reply: the computer tried HTTP/3 {n} times over {ms} and nothing answered":
+        "مفيش رد: الكمبيوتر جرّب HTTP/3 {n} مرة خلال {ms} ومحدش رد",
+    "no way there: {who} answered that it knows no way to that network":
+        "مفيش طريق: {who} رد وقال إنه مايعرفش طريق للشبكة دي",
+    "no way there: {who} answered that no service is listening on that port":
+        "مفيش طريق: {who} رد وقال إن مفيش خدمة شغالة على الـ port ده",
+    "no way there: {who} answered that this address cannot be reached":
+        "مفيش طريق: {who} رد وقال إن العنوان ده مايتوصلوش",
+    "not allowed: {who} answered that a rule blocks this connection":
+        "ممنوع: {who} رد وقال إن فيه قاعدة بتمنع الاتصال ده",
+    "still waiting when the recording ended, after at least {ms}":
+        "كان لسه مستني لما التسجيل خلص، بعد {ms} على الأقل",
+    "the client (the side that asked) ended the connection after {ms}, before any answer came":
+        "الـ client (الطرف اللي بيسأل) قفل الاتصال بعد {ms}، قبل ما ييجي أي رد",
+    "the client (the side that asked) stopped the handshake after {ms} with the message {alert}":
+        "الـ client (الطرف اللي بيسأل) وقّف الـ handshake بعد {ms} بالرسالة {alert}",
+    "the server ended the connection after {ms}, without an answer":
+        "السيرفر قفل الاتصال بعد {ms} من غير رد",
+    "the server stopped the handshake after {ms} with the message {alert}":
+        "السيرفر وقّف الـ handshake بعد {ms} بالرسالة {alert}",
+    "waited, without a result":
+        "استنى من غير نتيجة",
+    "{host} could not be reached.":
+        "ماعرفناش نوصل لـ {host}.",
+    "{host} cut the connection after {ms} without answering.":
+        "{host} قطع الاتصال بعد {ms} من غير ما يرد.",
+    "{host} had not answered after {ms}, and the client stopped waiting.":
+        "{host} ماكانش رد بعد {ms}، والـ client بطّل يستنى.",
+    "{host} had not answered yet when the recording ended: at least {ms}.":
+        "{host} ماكانش لسه رد لما التسجيل خلص: {ms} على الأقل.",
+    "{host} was silent for {ms} at one point, but this is not HTTP, so it may not be a delay.":
+        "{host} سكت {ms} في وقت من الأوقات، بس ده مش HTTP، فممكن مايكونش تأخير.",
 }

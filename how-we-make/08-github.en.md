@@ -187,7 +187,7 @@ Start on Windows
 
 **If you make a mistake:** you can edit or delete it on the same page. Anyone who already downloaded the file keeps their copy.
 
-**Once it proves good:** make a new release, `v0.4.0`, without the pre-release tick. The version number in the code must be changed to `0.4.0` first.
+**Once it proves good:** make a new release, `v0.4.0`, without the pre-release tick. The version number in the code must be changed to `0.4.0` first. Between the two comes `v0.4.0-rc2`: the code already carries that number, because a lot was added after `rc1` (PRs 32 to 36). The steps are the same, with the new number.
 
 ## How to make the whole repository public yourself
 
@@ -251,6 +251,7 @@ This is **different** from a release:
 | 33 | Which program made each request | 24 |
 | 34 | Network travel or server work | 24 |
 | 35 | An unused connection is no longer named as the cause | 28 |
+| 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | see GitHub |
 
 ## Questions you may get
 

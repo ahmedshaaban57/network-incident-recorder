@@ -1,4 +1,4 @@
-"""The ten known-answer scenarios of docs/plans/phase-3.md 3A (+ one extra, see `dataloss-rto`)."""
+"""The ten known-answer scenarios of docs/archive/plans/phase-3.md 3A (+ one extra, see `dataloss-rto`)."""
 from dataclasses import dataclass, field
 
 DNS_ANSWERS = {"proto": "udp", "sport": 53}

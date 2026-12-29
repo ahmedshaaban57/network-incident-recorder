@@ -100,10 +100,9 @@ class PacketRobustness(unittest.TestCase):
         _assert_all_pass(self, [c for c in cases if "windows of" in c["id"]])
 
     @NEEDS_TOOLS
-    @unittest.expectedFailure
     def test_truncated_capture_unaffected_phases_unchanged(self):
-        # NIR bug T1: when a cut removes the HTTP request frame, the already complete DNS and TCP exchanges of that
-        # request vanish (NIR reports phases per HTTP request only), so "unaffected phases unchanged" does not hold.
+        # Was NIR bug T1 (fixed with schema 1.10): when a cut removed the HTTP request frame, the already complete DNS
+        # and TCP exchanges of that request vanished. They are now listed under the connection's own name.
         _assert_all_pass(self, _truncated())
 
     @NEEDS_TOOLS

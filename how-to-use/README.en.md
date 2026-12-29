@@ -45,7 +45,7 @@ If the recording lacks one of the two moments, the step is **unknown**. Stallmar
 
 ## Start it on Windows
 
-1. Open the project folder. New here? Download the zip from the [releases page](https://github.com/ahmedshaaban57/network-incident-recorder/releases), right-click it and choose **Extract All**, then open the extracted folder. It does not work from inside the zip.
+1. Open the project folder. New here? Open the [project on GitHub](https://github.com/ahmedshaaban57/network-incident-recorder), press the green **Code** button, then **Download ZIP**. Right-click the zip and choose **Extract All**, then open the extracted folder. It does not work from inside the zip.
 2. Double-click **`START_NIR.bat`**.
 3. The first time, it installs itself inside the folder. This takes about a minute and needs the internet.
 4. Your browser opens on `http://127.0.0.1:8765/` with the Stallmark name at the top.
@@ -67,11 +67,15 @@ python3 -m nir --db incidents.db dashboard
 
 ## First try, without a file
 
-1. On the empty page press **Try the example incident**.
-2. You should see `Most of the delay was application response to payments.branch-north.internal: 3,200 ms.`
-3. This is made-up data, not a real network.
+![The ready examples](../docs/images/examples.png)
 
-The button shows only while your database is empty. Otherwise open PowerShell in the folder and run `.\START_NIR.bat demo`.
+The first page shows **14 ready examples**. Each card says what you would notice, and what is behind it.
+
+1. Press the one that sounds like your problem, for example **The page opens after 3 seconds**.
+2. You should see `Most of the delay was application response to shop.example.com: 3,204 ms.`
+3. Go back with your browser's back button and try another.
+
+The recordings are made up, so the right answer is known. When you already have data, the examples are under **Add another file**, then **Or open a ready example**. The same page also has **Try the example incident**: three requests of one incident, where the answer is `3,200 ms`.
 
 ## Try a real recording
 
@@ -91,8 +95,48 @@ The button shows only while your database is empty. Otherwise open PowerShell in
    A server that refused you, or never answered, more than once gets **one line** marked with how many times, such as **×47**. Click it to see when each one happened, and press **Show every one of them** for the full list.
 4. **The journey:** click a request to see its steps, and click a step for its meaning and where the number came from.
 5. **More details:** everything, for every request, with the file line or packet number.
+   **Print or save as PDF** opens your browser's print window; choose "Save as PDF" there. **Report** is a text page you can send to someone. **JSON** is the same for other programs.
 6. The moon button switches light and dark. **Learn** explains the words.
 7. **العربية** at the top switches the whole page to Egyptian Arabic, and **English** switches it back. The choice is remembered. Reports and evidence text stay in English.
+
+### Every button
+
+| Button | What it does |
+|---|---|
+| **Incidents** | The answer page. Pick another incident in the box at its top |
+| **Only a time window** | Looks only at requests between two times. Times are UTC unless you write a zone |
+| **Add another file** | Opens the box for a new file, and the ready examples |
+| **Simple**, **More details** | One answer, or every step of every request |
+| **Print or save as PDF**, **Report**, **JSON** | Three ways to take the answer with you |
+| **All**, **Slow: ...** | Shows only requests that are slow in that step |
+| **Order** | Slowest first, or by time |
+| **Compare** | [A good day beside a slow one](#compare-a-good-day-with-a-slow-one) |
+| **Check internet** | [Router or provider?](#is-it-my-router-or-my-internet-provider) |
+| **Saved data** | [What is kept on this computer, and deleting it](#where-your-data-is) |
+| **Learn** | Every word on the page, explained |
+
+### When the request did not work at all
+
+![A name that does not exist](../docs/images/broken.png)
+
+Then there is nothing to time, so the page says **where it stopped**:
+
+| Answer | What it means | Check first |
+|---|---|---|
+| The DNS server found no address | The name does not exist (`NXDOMAIN`), or the DNS server has a problem of its own (`SERVFAIL`) | The spelling of the name; then another DNS server |
+| The DNS server never answered | The question was sent more than once and nothing came back | The DNS address in your network settings, and the router |
+| ... refused the connection | The computer is there and said no | Is the service running? Is the port right? |
+| ... never answered | Silence: it is off, the address is wrong, or a firewall drops the messages | **Check my internet now** |
+| ... could not be reached | A device on the way, such as a router or firewall, answered instead | The address, the VPN, the firewall's rules |
+| The connection ended while it was being secured | It opened, then was cut before any request. A firewall that blocks a site looks like this | The same site from another network |
+| The encrypted connection was stopped | One side gave a reason, for example a certificate that has expired | The certificate, and this computer's date |
+| ... cut the connection without answering | The server took the request and hung up. Its program may have crashed | The server's log at that time |
+| ... had not answered yet: at least ... | The recording stopped first. The real wait is longer than the number | Record until the page opens or fails |
+| The server answered with the error 503 | Nothing was slow, but the answer is an error. 5xx is the server's fault, 4xx means it did not accept the request | The server's log |
+
+**Behind a company proxy:** the proxy finds the site and connects to it, so the page says "This was the proxy's answer, not the server's" and does not blame the site.
+
+**Databases, SSH and mail:** Stallmark times how long the connection took to open. It also shows the longest silence, as **a clue and not a measurement**, because it cannot tell questions from answers in those languages.
 
 ### Compare a good day with a slow one
 
@@ -199,16 +243,22 @@ A capture can contain the sites you visited, unencrypted text and cookies. Recor
 .\NIR.bat timeline --branch cairo-office --service web
 .\NIR.bat report --branch cairo-office --service web --out report.md
 .\NIR.bat summary --branch cairo-office --service web
+.\NIR.bat data
+.\NIR.bat delete --branch cairo-office --service web
 ```
 
-Here `branch` is a **place** (an office or site), not a git branch. The command is `nir`, short for Network Incident Recorder. To change a limit, add for example `--threshold app=500`.
+Here `branch` is a **place** (an office or site), not a git branch. The command is `nir`, short for Network Incident Recorder. To change a limit, add for example `--threshold app=500`. `data` lists what is saved. `delete` shows what it would remove and asks for `--yes`. On Linux and macOS write `python3 -m nir --db incidents.db` in place of `.\NIR.bat`.
 
 ## Where your data is
 
 - `incidents.db`: the database.
 - `incidents.db.evidence`: a copy of every file you added, so each number keeps its proof.
 
-Both are in the project folder and Git is set to ignore them. To start fresh, close the program and move both somewhere else.
+Both are in the project folder and Git is set to ignore them.
+
+**To delete:** a recording can hold private things, so remove what you no longer need. Press **Saved data** at the top. You see every incident and its size. Press **Delete**, then confirm. It removes the incident, its lines in the database, and its copies. Your own original file is never touched. If the page also lists **copies that no incident uses**, those can go too.
+
+![The saved data page](../docs/images/data.png)
 
 ## If something goes wrong
 
@@ -218,8 +268,12 @@ Both are in the project folder and Git is set to ignore them. To start fresh, cl
 | `tshark not found` | Wireshark is missing | Install Wireshark and start again |
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
+| `the folder ... does not exist` | The path after `--db` is wrong | Create the folder, or correct the path |
+| `The file ... is damaged, locked by another program, or not a Stallmark database` | The file was cut or changed by another program | Close Stallmark, move `incidents.db` away, start again, and add your files again |
+| `could not delete ...` | Another program has the file open, for example Wireshark | Close it and delete again |
+| "already open when the recording began" | The connection started before you pressed record | Start recording first, then open the page |
 | `refused the connection` | The server is there but said no | Check the address and port, and that the service is running |
 | `never answered` | Nothing came back at all | The server may be off, or a firewall blocks it. Press **Check my internet now** |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
 | A big file takes minutes | It is read in parts, one after another | Wait. The page accepts files up to 2 GB; for a bigger one use `.\NIR.bat add` |
-| Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 4 GB. | Record for a shorter time |
+| Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 3.7 GB. | Record for a shorter time |

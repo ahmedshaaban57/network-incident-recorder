@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 
 from . import data_captures
 from .data_common import (BRANCH, ROOT, SERVICE, analyse_lines, case, have_pcap_tools, run, tool, tshark_fields)
@@ -405,6 +406,19 @@ def out_of_order_cases(name, path, workdir):
 
 
 # --------------------------------------------------------------------------- truncated
+def _same_frames(an, phase, frames):
+    """The measured `phase` with exactly these edge frames, whatever the request is called now, or None."""
+    for t in an.requests:
+        ph = t.phases[phase]
+        if ph.status == "observed" and [_frames(ph.start), _frames(ph.end)] == frames:
+            return ph
+    edges = {_frames(u.evidence): u.evidence for u in an.unjoined if u.evidence.phase == phase}
+    if None not in frames and all(f in edges for f in frames):
+        ms = (edges[frames[1]].ts_us - edges[frames[0]].ts_us) / 1000
+        return types.SimpleNamespace(status="observed", duration_ms=ms)
+    return None
+
+
 def truncated_cases(name, path, workdir, points=10, seed=20261220):
     res = []
     G2 = "public-truncated"
@@ -459,7 +473,9 @@ def truncated_cases(name, path, workdir, points=10, seed=20261220):
                 fr = [_frames(ph0.start), _frames(ph0.end)]
                 affected = any(f is None or f > nread for f in fr)
                 t1 = got.get(t0.request_id)
-                ph1 = t1.phases[p_] if t1 else None
+                # A cut can take the frame that names the request (its X-Request-ID). The numbers are then still there,
+                # under the connection's own name, or as a lookup that no connection follows yet (was bug T1).
+                ph1 = t1.phases[p_] if t1 else _same_frames(an, p_, fr)
                 if not affected:
                     if ph1 is None or ph1.status != "observed" or abs(ph1.duration_ms - ph0.duration_ms) > 0.002:
                         bad.append(f"{t0.request_id}/{p_} should be unchanged ({ph0.duration_ms:.3f} ms, frames {fr} <= {nread}) but is {ph1 and (ph1.status, ph1.duration_ms)}")

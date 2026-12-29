@@ -14,9 +14,7 @@ KNOWN_LAB = {
     ("dataloss", "curl"): "L4 lab expectation: fast retransmit, not a 200 ms RTO, so no phase is slow",
 }
 # data: (group, id prefix) -> report id
-KNOWN_DATA = {
-    ("public-truncated", ""): "T1 design limit: a request cut before it was sent drops its connection's DNS/TCP numbers",
-}
+KNOWN_DATA = {}
 
 
 def unexpected(results_dir: str) -> list[str]:

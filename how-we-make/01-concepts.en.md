@@ -92,7 +92,7 @@ We measure SYN to SYN-ACK, which is one round trip.
 
 **JSON and JSONL:** a way to write data. In JSONL every line is one event.
 
-**Schema:** the list of allowed fields and what each means. Ours is version 1.5: [SCHEMA.md](../docs/SCHEMA.md).
+**Schema:** the list of allowed fields and what each means. Ours is version 1.10: [SCHEMA.md](../docs/SCHEMA.md).
 
 **SQLite:** a full database inside one file, with no server.
 

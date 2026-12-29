@@ -49,6 +49,9 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 #busy .arc i{width:12px;height:44px;border-radius:6px;animation:beat 1.1s infinite ease-in-out}
 #busy .arc i:nth-child(2){animation-delay:.12s}#busy .arc i:nth-child(3){animation-delay:.24s}#busy .arc i:nth-child(4){animation-delay:.36s}#busy .arc i:nth-child(5){animation-delay:.48s}
 @keyframes beat{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px;margin:12px 0}
+.card{display:grid;grid-template-columns:auto 1fr;column-gap:12px;text-align:start;align-content:center;background:var(--card);color:var(--ink);border:1px solid var(--line);border-inline-start:5px solid var(--p);border-radius:12px;padding:12px 14px;cursor:pointer;transition:transform .12s,box-shadow .12s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow);background:var(--soft)}.card .ti{background:color-mix(in srgb,var(--p) 20%,var(--card));color:var(--ink);align-self:center}.card b{font-size:14.5px;line-height:1.3;align-self:end}.card small{color:var(--ink2);font-size:13px;line-height:1.35}
 /* answer */
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:center;padding:26px 28px;position:relative;overflow:hidden}
 .hero::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:8px;background:var(--p,var(--line))}
@@ -118,7 +121,7 @@ form.add .go{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:c
 [dir=rtl] body{font-family:system-ui,"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif;line-height:1.7}
 [dir=rtl] td{text-align:right}[dir=rtl] .answer,[dir=rtl] .intro h2,[dir=rtl] .big b{letter-spacing:0}[dir=rtl] .answer,[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{line-height:1.45}
 /* tabs, tables, details page */
-.tabs{display:flex;gap:6px;margin:0;flex-wrap:wrap;align-items:center}.tabs a{padding:9px 18px;border-radius:99px;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);font-weight:600}
+.tabs{display:flex;gap:6px;margin:0;flex-wrap:wrap;align-items:center}.tabs a,.tabs button{padding:9px 18px;cursor:pointer;border-radius:99px;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);font-weight:600}
 .tabs a.on{background:var(--ink);color:var(--card);border-color:var(--ink)}.tabs .right{margin-inline-start:auto;font-size:14px}
 .tablewrap,.wf{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
 th{font-size:13px;color:var(--ink2);font-weight:600;background:var(--soft)}td{font-variant-numeric:tabular-nums}
@@ -135,4 +138,7 @@ footer{max-width:1180px;margin:auto;padding:0 24px 40px;color:var(--ink2);font-s
 @media(max-width:620px){main{padding:14px 12px 40px}section{padding:16px 14px}header.top nav{margin-inline-start:0;flex-wrap:wrap;gap:2px}header.top nav a,header.top nav button{padding:7px 9px}header.top .in{padding:12px 14px;gap:8px}.req table,.req tbody,.req tr,.req td{display:block}.req tr:first-child{display:none}.req tr{padding:10px 0;border-bottom:1px solid var(--line)}.req td{border:0;padding:3px 0}.req td code{overflow-wrap:anywhere}.steps{grid-auto-flow:row}.step{flex-direction:row;text-align:start;justify-content:flex-start;gap:12px}.step::before{display:none}.step b{flex:1}.dot{width:42px;height:42px}
 .axis{display:none}.row{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}.pair{grid-template-columns:minmax(0,1fr)}.row .plot{grid-column:1/-1;grid-row:2}.sort{margin-inline-start:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media print{header.top nav,.filters,.scope,.adder{display:none}}
+.inline{display:inline}
+.btn.bad{background:var(--bad);color:var(--card)}.danger{border-inline-start:6px solid var(--bad)}.done{border-inline-start:6px solid var(--good)}.choice{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+@media print{@page{margin:12mm}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}body{background:#fff}header.top nav,.filters,.picker,.adder,.tabs,.tick,#busy{display:none}
+main{display:block;max-width:none;padding:10px 0}section,.tile{box-shadow:none;margin-bottom:12px}.hero,.tile,.row,.why,.network,tr{break-inside:avoid}.dot{animation:none!important}}

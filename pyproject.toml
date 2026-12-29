@@ -1,12 +1,14 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "nir"
-version = "0.4.0rc1"
+version = "0.4.0rc2"
 description = "Offline network incident recorder: where did the delay start?"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 

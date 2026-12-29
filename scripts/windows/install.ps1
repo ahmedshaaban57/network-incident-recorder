@@ -76,7 +76,7 @@ if (-not $NoTShark) {
 $nir = Join-Path $root '.venv\Scripts\nir.exe'
 & $nir --help > $null
 if ($LASTEXITCODE -ne 0) { Say 'The nir command did not start.' Red; exit 1 }
-Say 'nir is installed. Use NIR.bat (for example: NIR.bat add capture.pcapng --branch cairo-office --service web) or START_PROJECT.bat for the viewer.' Green
+Say 'nir is installed. Use NIR.bat (for example: NIR.bat add capture.pcapng --branch cairo-office --service web) or START_NIR.bat for the viewer.' Green
 if ($RunTests) {
     & $venvPy -m unittest discover -s tests
     exit $LASTEXITCODE

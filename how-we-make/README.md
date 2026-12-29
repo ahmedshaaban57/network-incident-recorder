@@ -12,5 +12,8 @@ Read them in order. No networking knowledge is needed.
 | 6 | [أسئلة المناقشة وإجاباتها](06-questions.ar.md) | [Discussion questions and answers](06-questions.en.md) |
 | 7 | [ليه رخصة MIT](07-license.ar.md) | [Why the MIT licence](07-license.en.md) |
 | 8 | [كل حاجة عملناها على GitHub](08-github.ar.md) | [Everything we did on GitHub](08-github.en.md) |
+| 9 | [الأخطاء والتيستات ونتايجها](09-bugs-and-tests.ar.md) | [Hard tests report](../docs/HARD_TESTS_REPORT.md) |
+| 10 | [المنافسين وحدود المشروع](10-competitors-and-limits.ar.md) | [Competitor study](../docs/COMPETITOR_STUDY.md) |
+| 11 | [قاموس الكلمات](11-glossary.ar.md) | [Every concept, from zero](01-concepts.en.md) |
 
 Just want to run it? See [how-to-use](../how-to-use/README.md).

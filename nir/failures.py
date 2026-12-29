@@ -6,26 +6,33 @@ its own numbers and evidence, and "refused" and "never answered" are never put t
 mean different things.
 
 Two failures belong together when the kind, the host name and the server (address and port, schema 1.7)
-are all equal. Evidence that does not name the server is left ungrouped, never guessed.
+are all equal. A name that DNS could not find is grouped the same way, by the name and the error code. Evidence that does not name the server is left ungrouped, never guessed.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from . import trouble
 from .i18n import tr
-from .schema import connection_refused, format_us
-from .timeline import _NO_REPLY
+from .schema import format_us
 
-REFUSED, SILENT = "refused", "no reply"
+REFUSED, SILENT, UNREACHABLE = "refused", "no reply", "unreachable"
+NOT_FOUND, NO_DNS = "name not found", "no DNS reply"
+_KIND = {"refused": REFUSED, "silent": SILENT, "unreachable": UNREACHABLE}
 
 
 @dataclass
 class Group:
-    kind: str            # REFUSED | SILENT
+    kind: str            # one of the five above
     host: str
-    server: str          # "address:port"
+    server: str          # "address:port"; for a failed lookup, the error code
     requests: list       # timeline.RequestTimeline, two or more, in time order
     opened: int = 0      # connections to the same server that did open between the first and the last
+
+    @property
+    def phase(self) -> str:
+        """The step that failed: "dns" for a name without an address, else "tcp"."""
+        return "dns" if self.kind in (NOT_FOUND, NO_DNS) else "tcp"
 
     @property
     def count(self) -> int:
@@ -40,22 +47,27 @@ class Group:
         return started(self.requests[-1])
 
 
+def alone(t) -> bool:
+    """True for a failed lookup that no connection followed."""
+    return bool(t.phases["dns"].failure) and t.phases["tcp"].status == "not performed" and t.phases["app"].status == "not performed"
+
+
 def started(t) -> int:
-    return t.phases["tcp"].start.ts_us
+    return t.phases["dns" if alone(t) else "tcp"].start.ts_us
 
 
 def key(t) -> tuple | None:
-    """(kind, host, server) of a connection that never opened; None for everything else."""
+    """(kind, host, server) of a connection that never opened or a name without an address; None for all else."""
+    if alone(t):
+        ph = t.phases["dns"]
+        what = trouble.kind(ph)
+        if not ph.start.host or what not in ("lookup", "silent"):
+            return None
+        return (NOT_FOUND, ph.start.host, ph.end.failure) if what == "lookup" else (NO_DNS, ph.start.host, "")
     ph = t.phases["tcp"]
-    if not ph.failure or ph.start is None or not ph.start.server:
+    if not ph.failure or ph.start is None or not ph.start.server or trouble.kind(ph) not in _KIND:
         return None
-    if ph.end is not None and ph.end.failure == connection_refused():
-        kind = REFUSED
-    elif ph.end is None and _NO_REPLY.fullmatch(ph.start.failure or ""):
-        kind = SILENT
-    else:
-        return None
-    return kind, ph.start.host or ph.start.server.rpartition(":")[0], ph.start.server
+    return _KIND[trouble.kind(ph)], ph.start.host or ph.start.server.rpartition(":")[0], ph.start.server
 
 
 def groups(a) -> list:
@@ -73,7 +85,7 @@ def groups(a) -> list:
             if ph.status == "observed" and not ph.failure and ph.start.server:
                 opened.setdefault(ph.start.server, []).append(ph.start.ts_us)
         for g in out:
-            g.opened = sum(g.first_us <= us <= g.last_us for us in opened.get(g.server, ()))
+            g.opened = 0 if g.phase == "dns" else sum(g.first_us <= us <= g.last_us for us in opened.get(g.server, ()))
     return sorted(out, key=lambda g: g.first_us)
 
 
@@ -97,12 +109,15 @@ def port(g: Group) -> str:
 
 def where(g: Group) -> str:
     """Never translated: a name and a number, which an Arabic page must isolate (<bdi> or a tr() value)."""
-    return f"{g.host}, port {port(g)}"
+    return g.host if g.phase == "dns" else f"{g.host}, port {port(g)}"
 
 
 def what(g: Group) -> str:
     n = f"{g.count:,}"
-    return tr("Refused {n} times", n=n) if g.kind == REFUSED else tr("Never answered, {n} times", n=n)
+    if g.kind == NOT_FOUND:
+        return tr("No address found ({rcode}), {n} times", rcode=g.server, n=n)
+    return tr({REFUSED: "Refused {n} times", SILENT: "Never answered, {n} times", UNREACHABLE: "Could not be reached, {n} times",
+               NO_DNS: "The DNS server never answered, {n} times"}[g.kind], n=n)
 
 
 def times(g: Group) -> tuple:

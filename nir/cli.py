@@ -92,7 +92,7 @@ def _main(argv=None) -> int:
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
     conv.add_argument("--out", help="output .jsonl (default: stdout)")
-    conv.add_argument("--started-at", help="curl only: epoch seconds or ISO time the run started")
+    conv.add_argument("--started-at", help="curl and blackbox only: when the run started (epoch seconds, or ISO with zone)")
     conv.add_argument("--request-id", action="append", help="curl only: request id per transfer")
     conv.add_argument("--tls-keylog", help="pcap only: SSLKEYLOGFILE written by the client, to read HTTPS")
 
@@ -112,6 +112,13 @@ def _main(argv=None) -> int:
         srv.add_argument("--max-upload-mb", type=int, default=2048, help="largest upload accepted by the viewer")
         srv.add_argument("--open", action="store_true", default=(name == "dashboard"),
                          help="open the dashboard in the default browser")
+
+    sub.add_parser("data", help="list the saved incidents and how much space they take")
+    dele = sub.add_parser("delete", help="delete one saved incident and the copies of its files, for good")
+    dele.add_argument("--branch")
+    dele.add_argument("--service")
+    dele.add_argument("--leftovers", action="store_true", help="delete the copies that no incident uses instead")
+    dele.add_argument("--yes", action="store_true", help="really delete; without it, only say what would go")
 
     for name in ("timeline", "report", "summary"):
         p = sub.add_parser(name, help=f"{name} for a branch/service/time window")
@@ -134,6 +141,10 @@ def _main(argv=None) -> int:
         return _convert(args)
     if args.cmd in ("serve", "dashboard"):
         from .web import serve
+        folder = os.path.dirname(os.path.abspath(args.db))
+        if not os.path.isdir(folder):
+            print(f"nir: the folder {folder} does not exist, so {os.path.basename(args.db)} cannot be kept there", file=sys.stderr)
+            return 2
         try:
             serve(args.db, args.host, args.port, args.max_upload_mb, open_browser=args.open)
         except OSError as exc:
@@ -166,6 +177,8 @@ def _run(args, conn) -> int:
                 print("  rejected " + m)
         print(f"copies and converted files kept in {os.path.dirname(items[0].jsonl) if items and items[0].jsonl else os.path.abspath(args.db) + '.evidence'}")
         return int(any(it.error or it.rejects for it in items))
+    if args.cmd in ("data", "delete"):
+        return _saved(args, conn)
     if args.cmd == "import":
         rc = 0
         for f in args.files:
@@ -177,7 +190,8 @@ def _run(args, conn) -> int:
         return rc
 
     a = analyse(conn, args.branch, args.service, args.since, args.until,
-                _thresholds(args.threshold), args.proximity)
+                _thresholds(args.threshold), args.proximity,
+                keep_raw=getattr(args, "format", "") == "json")
     if args.cmd == "summary":
         sys.stdout.write(report.render_summary(a))
     elif args.cmd == "timeline":
@@ -193,11 +207,46 @@ def _run(args, conn) -> int:
     return 0
 
 
+def _saved(args, conn) -> int:
+    from . import saved
+    rows = saved.incidents(conn, args.db)
+    folders, extra = saved.leftovers(conn, args.db)
+    if args.cmd == "data":
+        for r in rows:
+            print(f"{r.branch} / {r.service}: {r.events:,} events from {r.first} to {r.last}, {saved.human(r.bytes)} of copied files")
+        print(f"database {os.path.abspath(args.db)}: {saved.human(saved.database_bytes(args.db))}")
+        if folders:
+            print(f"copies that no incident uses: {len(folders)} folder(s), {saved.human(extra)} (nir delete --leftovers)")
+        return 0
+    left = []
+    if args.leftovers:
+        print(f"copies that no incident uses: {len(folders)} folder(s), {saved.human(extra)}")
+        if args.yes:
+            left = saved.delete_leftovers(conn, args.db)[1]
+    else:
+        r = next((r for r in rows if (r.branch, r.service) == (args.branch, args.service)), None)
+        if r is None:
+            print("no such incident; `nir data` lists the saved ones (give both --branch and --service)", file=sys.stderr)
+            return 2
+        print(f"{r.branch} / {r.service}: {r.events:,} events and {saved.human(r.bytes)} of copied files")
+        if args.yes:
+            left = saved.delete(conn, args.db, r.branch, r.service)[2]
+    if not args.yes:
+        print("nothing was deleted; add --yes to delete this for good")
+        return 0
+    for path in left:
+        print(f"could not delete {path}: another program may have it open", file=sys.stderr)
+    print("deleted" if not left else "deleted, except the folders above")
+    return int(bool(left))
+
+
 def _convert(args) -> int:
     from .adapters.common import write_jsonl
+    base = {}
     if args.kind == "pcap":
         from .adapters import pcap
-        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog)
+        events, meta = pcap.convert(args.file, args.branch, args.service, keylog=args.tls_keylog, full=False)
+        base = meta["base"]
         events += [meta["network"]] if meta["network"] else []
         header = [f"converted by nir from {meta['pcap']} sha256={meta['sha256']}"
                   + (f", decrypted with TLS key log {meta['keylog']}" if meta["keylog"] else ""),
@@ -206,7 +255,7 @@ def _convert(args) -> int:
         for w in meta["warnings"]:
             header.append(f"WARNING: the capture {w}; packets after the cut are missing")
             print(f"warning: {meta['pcap']} {w}; packets after the cut are missing", file=sys.stderr)
-        for n in meta.get("notes", []):
+        for n in meta.get("notes", []) + meta["remarks"]:
             header.append(f"NOTE: {n}")
             print(f"note: {meta['pcap']}: {n}", file=sys.stderr)
     elif args.kind == "k6":
@@ -216,9 +265,8 @@ def _convert(args) -> int:
                   f"{meta['requests']} request(s)"]
     elif args.kind == "blackbox":
         from .adapters import blackbox
-        started = args.started_at
         rid = args.request_id[0] if args.request_id else None
-        events, meta = blackbox.convert(args.file, args.branch, args.service, started, rid)
+        events, meta = blackbox.convert(args.file, args.branch, args.service, args.started_at, rid)
         header = [f"converted by nir from blackbox_exporter probe output {meta['probe']}",
                   f"target {meta['target']} probe_success={meta['success']}"]
     elif args.kind == "zeek":
@@ -249,17 +297,13 @@ def _convert(args) -> int:
                   f"{meta['entries']} entries; detail fields hold the entry's JSON pointer"]
     else:
         from .adapters import curl
-        started = args.started_at
-        if started and not started.replace(".", "").isdigit():
-            from .schema import parse_ts
-            started = str(parse_ts(started) / 1_000_000)
-        events, meta = curl.convert(args.file, args.branch, args.service, started, args.request_id)
+        events, meta = curl.convert(args.file, args.branch, args.service, args.started_at, args.request_id)
         header = [f"converted by nir from curl --write-out %{{json}} output {meta['curl_output']}",
                   f"{meta['transfers']} transfer(s), run started at epoch {meta['started_at']}"]
     if args.out:
         with open(args.out, "w", encoding="utf-8", errors="surrogateescape") as fh:
-            write_jsonl(events, fh, header)
+            write_jsonl(events, fh, header, base)
         print(f"wrote {len(events)} events to {args.out}")
     else:
-        write_jsonl(events, sys.stdout, header)
+        write_jsonl(events, sys.stdout, header, base)
     return 0

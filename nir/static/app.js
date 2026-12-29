@@ -18,6 +18,12 @@
       try { localStorage.setItem(KEY, next); } catch (e) { /* private window: only for this page */ }
     });
 
+    // Printing: always the light colours, whatever the screen shows.
+    var print = id('print'), before = null;
+    if (print) print.addEventListener('click', function () { window.print(); });
+    window.addEventListener('beforeprint', function () { before = root.getAttribute('data-theme'); root.setAttribute('data-theme', 'light'); });
+    window.addEventListener('afterprint', function () { if (before) root.setAttribute('data-theme', before); });
+
     // Incident picker: go to the chosen one at once.
     var scope = id('scope');
     if (scope) {

@@ -3,6 +3,8 @@ import os
 import tempfile
 import unittest
 from contextlib import closing
+from types import SimpleNamespace
+from unittest import mock
 
 from nir import gui, importer, store
 from nir.timeline import analyse
@@ -34,6 +36,15 @@ class SimpleAnswer(unittest.TestCase):
         a = _analysis([])
         self.assertIn("No requests found", gui.simple_answer(a)["headline"])
         self.assertEqual(gui.slowest_connections(a), [])
+
+    def test_the_failed_name_to_show_first(self):
+        """The name asked for most often, but a full name before a bare word such as "wpad"."""
+        def lookup(name):
+            return SimpleNamespace(name=name)
+        asked = [lookup(n) for n in ("wpad", "wpad", "wpad", "once.test", "twice.test", "twice.test")]
+        with mock.patch.object(gui, "_host", lambda t, p: t.name):
+            self.assertEqual(gui._most_repeated(None, asked).name, "twice.test")
+            self.assertEqual(gui._most_repeated(None, asked[:3]).name, "wpad")
 
     def test_every_phase_and_mark_has_plain_words(self):
         for p in ("dns", "tcp", "tls", "app", "transfer", "dns+tcp", "dns+wait"):

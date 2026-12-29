@@ -12,13 +12,12 @@ Time proximity is never used to join; it is only offered as a hint.
 from __future__ import annotations
 
 import json
-import re
 import sqlite3
 import sys
 from dataclasses import dataclass, field
 
-from . import network, programs, waiting
-from .hints import SPARE, hint_for, reason as why
+from . import network, programs, trouble, waiting
+from .hints import PROXY, SPARE, UNUSED, hint_for, reason as why
 from .i18n import tr
 from .schema import COMPOSITES, CORE_PHASES, PHASES, format_us, parse_ts
 
@@ -50,8 +49,9 @@ class Evidence:
     conn_id: str | None
     host: str | None
     detail: str | None
-    source: str          # "path:line"
-    raw: str
+    path: str
+    line: int
+    raw: str | None      # the original line; None when nobody asked for it (analyse(keep_raw=False))
     out_of_order: bool
     observer: str = "default"
     correlation: str | None = None
@@ -63,10 +63,15 @@ class Evidence:
     program: str | None = None        # optional schema 1.8 field: the program that made the request
     program_note: str | None = None   # optional schema 1.8 field: why the program is unknown
     trip: dict | None = None      # optional schema 1.9 field on app start: the connection's round trip
+    http_status: str | None = None    # optional schema 1.10 field on transfer end: the answer's status code
+    pending_ms: float | None = None   # optional schema 1.10 field: no answer yet this long after the start edge
+    opened: dict | None = None        # optional schema 1.10 field on tcp end: a connection without a readable request
 
     @property
-    def ref(self) -> str:
-        return self.source
+    def source(self) -> str:
+        return f"{self.path}:{self.line}"
+
+    ref = source
 
 
 @dataclass(slots=True)
@@ -87,6 +92,7 @@ class PhaseResult:
     missing: str = ""              # which edge is missing ("start", "end", "start or end")
     hint: str = ""                 # how to get this number next time (unknown/ambiguous/not recorded)
     failure: str = ""              # e.g. "lookup failed: SERVFAIL after 12 ms"; the duration is still a real measurement
+    pending_ms: float | None = None   # still waiting when the recording ended: at least this long
     split: object = None           # waiting.Split of a measured app phase: network travel and the server's work
 
     def display(self) -> str:
@@ -101,7 +107,7 @@ class PhaseResult:
         return "FAIL" if self.failure and self.status == "unknown" else self.status
 
 
-@dataclass
+@dataclass(slots=True)
 class RequestTimeline:
     request_id: str
     events: list
@@ -113,9 +119,14 @@ class RequestTimeline:
     program_note: str = ""
 
     @property
+    def proxied(self) -> bool:
+        """True if this request only asked a proxy to open the way to the server (HTTP CONNECT, hints.PROXY)."""
+        return any(e.correlation and PROXY in e.correlation for e in self.events)
+
+    @property
     def idle(self) -> bool:
-        """True if the evidence proves that no request was sent on this connection (hints.SPARE)."""
-        return any(e.correlation and SPARE in e.correlation for e in self.events)
+        """True if the evidence proves that no request was sent on this connection (hints.SPARE, hints.UNUSED)."""
+        return any(e.correlation and (SPARE in e.correlation or UNUSED in e.correlation) for e in self.events)
 
     @property
     def first_us(self) -> int:
@@ -177,49 +188,28 @@ def _shared(text: str | None) -> str | None:
     return None if text is None else sys.intern(text)
 
 
-def _evidence(row) -> Evidence:
+def _evidence(row, keep_raw: bool = True) -> Evidence:
     ext = _extended(row)
     return Evidence(row_id=row["id"], ts=row["ts"], ts_us=row["ts_us"], phase=_shared(row["phase"]),
                     edge=_shared(row["edge"]), request_id=_shared(row["request_id"]), conn_id=_shared(row["conn_id"]),
                     host=_shared(row["host"]), detail=_shared(row["detail"]),
-                    source=f"{row['path']}:{row['line_no']}", raw=row["raw"],
+                    path=_shared(row["path"]), line=row["line_no"], raw=row["raw"] if keep_raw else None,
                     out_of_order=bool(row["out_of_order"]),
                     observer=_shared(row["observer"] or "default"), correlation=_shared(row["correlation"]),
                     caveat=ext.get("caveat"), gap=ext.get("gap"),
                     failure=ext.get("failure"), server=_shared(ext.get("server")),
                     program=_shared(ext.get("program")), program_note=_shared(ext.get("program_note")),
-                    trip=ext.get("trip"))
-
-
-def _failure_text(rcode: str, ms: float | None) -> str:
-    """schema.lookup_failed in the reader's language (that one is also stored in the evidence)."""
-    if ms is None:
-        return tr("lookup failed: {rcode}", rcode=rcode)
-    return tr("lookup failed: {rcode} after {ms}", rcode=rcode, ms=f"{ms:.1f} ms" if ms < 10 else f"{ms:.0f} ms")
-
-
-_NO_REPLY = re.compile(r"no reply to (\d+) attempts in (\d+) ms")
-
-
-def _tcp_failure(res: PhaseResult) -> PhaseResult:
-    """A connection that never opened (schema 1.6): refused on the end edge, or no reply on the start edge."""
-    if res.end is not None and res.end.failure and res.status == "observed":
-        res.failure = tr("the server refused the connection after {ms}",
-                         ms=f"{res.duration_ms:.1f} ms" if res.duration_ms < 10 else f"{res.duration_ms:.0f} ms")
-    elif res.end is None and res.start is not None and res.start.failure:
-        m = _NO_REPLY.fullmatch(res.start.failure)
-        res.failure = tr("no reply: the computer tried {n} times over {ms} and nothing answered", n=m[1],
-                         ms=f"{int(m[2]):,} ms") if m else res.start.failure
-    return res
+                    trip=ext.get("trip"), http_status=_shared(ext.get("http_status")),
+                    pending_ms=ext.get("pending_ms"), opened=ext.get("opened"))
 
 
 def _measure_one(phase: str, events: list, threshold_ms: float) -> PhaseResult:
     """Measure one phase from the events of a single observer; note a failure the source reported."""
     res = _measure_edges(phase, events, threshold_ms)
-    if phase == "tcp":
-        return _tcp_failure(res)
-    if res.end is not None and res.end.failure and res.status in ("observed", "unknown"):
-        res.failure = _failure_text(res.end.failure, res.duration_ms if res.status == "observed" else None)
+    if res.status in ("observed", "unknown") and (res.end is None or res.end.failure):
+        res.failure = trouble.text(phase, res)
+        if res.end is None and res.start is not None and not res.failure:
+            res.pending_ms = res.start.pending_ms
     return res
 
 
@@ -371,7 +361,9 @@ def _finding(tl: RequestTimeline) -> None:
 
 def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | None = None,
             until: str | None = None, thresholds: dict | None = None,
-            proximity_s: float = 60.0) -> Analysis:
+            proximity_s: float = 60.0, keep_raw: bool = True) -> Analysis:
+    """keep_raw=False leaves out the original lines, which only the JSON report shows: on a big incident
+    they are a third of the memory."""
     thresholds = {**DEFAULT_THRESHOLDS_MS, **(thresholds or {})}
     lo = parse_ts(since) if since else None
     hi = parse_ts(until) if until else None
@@ -379,7 +371,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     rows = conn.execute(
         "SELECT e.*, s.path FROM events e JOIN sources s ON s.id = e.source_id "
         "WHERE e.branch = ? AND e.service = ? ORDER BY e.ts_us, e.id", (branch, service))
-    evs = [_evidence(r) for r in rows]
+    evs = [_evidence(r, keep_raw) for r in rows]
 
     # Bindings come from all events of this branch/service, not just the window, so a
     # connection opened just before the window can still be attributed.
@@ -392,7 +384,7 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
     pending_unjoined: list[tuple[Evidence, str, list]] = []
     for e in evs:
         if e.request_id:
-            e.join_key = "request_id" + (" (inferred)" if e.correlation else "")
+            e.join_key = "request_id (inferred)" if e.correlation else "request_id"
             grouped.setdefault(e.request_id, []).append(e)
         elif e.conn_id and len(bindings.get(e.conn_id, ())) == 1:
             rid = next(iter(bindings[e.conn_id]))
@@ -431,7 +423,8 @@ def analyse(conn: sqlite3.Connection, branch: str, service: str, since: str | No
         for ph in list(tl.phases.values()) + list(tl.composites.values()):
             if ph.status in ("unknown", "ambiguous", "not recorded") and ph.reason_keys and not ph.failure:
                 ph.hint = hint_for(ph.phase, ph.reason_keys, items, ph.missing)
-        tl.phases["app"].split = waiting.split(tl.phases["app"])
+        # Behind a proxy the wait is not "the server's own work", so it is not split.
+        tl.phases["app"].split = None if tl.proxied else waiting.split(tl.phases["app"])
         _finding(tl)
         tl.program, tl.program_note = programs.of(items)
         requests.append(tl)

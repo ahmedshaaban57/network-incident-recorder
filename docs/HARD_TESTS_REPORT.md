@@ -1,18 +1,80 @@
 # Hard tests report
 
-This is the honest record of NIR's hard test suite (`tests/hard/`, plan in `docs/plans/phase-3.md`).
+This is the honest record of NIR's hard test suite (`tests/hard/`, plan in `docs/archive/plans/phase-3.md`).
 Numbers are copied from real runs; nothing was tuned after seeing results. Details per case:
 `tests/hard/REPORT_LAB.md` (lab) and `tests/hard/REPORT_DATA.md` (data), raw totals in
 `tests/hard/results/summary.json`. How to run: `tests/hard/README.md`.
 
-> **Version of this report: phase 4, after the fixes** (re-run 2026-12-21 on the final code of the
-> phase-4 PRs, which is also the code of PRs 19 to 21). The phase-3 results (before fixes) are kept
-> below for comparison.
+## Results now (29 December 2026, version 0.4.0rc2)
 
-Machine: cloud Linux VM, kernel 6.18 (no `sch_netem`), 4 CPUs, Python 3.13, TShark 4.2.2, curl
-8.5.0, Chromium headless (Playwright), Zeek 9.0.2, Suricata 7.0.3.
+The whole suite was run again after the last features and fixes.
 
-## Results after the fixes (phase 4)
+| part | group | cases | pass | fail | not run |
+|---|---|---:|---:|---:|---:|
+| lab | known-answer scenarios (curl x5, Chrome x3, 11 scenarios) | 88 | 68 | 8 | 12 |
+| data | CLI edge cases (bad paths, bad options) | 29 | 29 | 0 | 0 |
+| data | honesty: remove every edge of every fixture | 425 | 425 | 0 | 0 |
+| data | honesty: delete packets (SYN-ACK, DNS answer, first byte, ServerHello) | 113 | 109 | 0 | 4 |
+| data | public captures vs TShark's own fields | 120 | 100 | 0 | 20 |
+| data | out-of-order copies | 8 | 8 | 0 | 0 |
+| data | truncated copies (cut at 10 points, 2 files) | 20 | 20 | 0 | 0 |
+| data | synthetic IPv6 | 3 | 3 | 0 | 0 |
+| data | fuzzing, 200 mutations x 11 importers | 2200 | 2200 | 0 | 0 |
+| data | very large capture (427 MB, 4.1 million packets) | 3 | 3 | 0 | 0 |
+| **all** | | **3009** | **2965** | **8** | **36** |
+
+- **The 8 failures** are L3 (3) and L4 (5) in the table further down: Chrome's own behaviour, and a wrong expectation of the lab.
+  None is a wrong number.
+- **T1 is fixed.** A request whose packets were cut off no longer disappears: it stays listed, says where the recording
+  stopped, and its DNS and TCP numbers stay.
+- **Not run:** 12 lab runs that would repeat others or cannot be done with Chrome, and 24 checks on captures that hold nothing to
+  check. Each has its reason in the two reports.
+- **The 427 MB capture** (limit 4 GiB of memory): conversion 389 s and 3.65 GiB, import 129 s and 0.02 GiB, summary 74 s and
+  2.66 GiB. During the work it failed twice, with 4.21 GiB (conversion) and 4.44 GiB (summary), because the new features kept more
+  about every connection. The limit was not moved; the program was changed.
+
+### Mutation tests: do the tests notice a bug?
+
+`tests/hard/mutate.py` puts one small bug at a time into a copy of the code (`<` becomes `<=`, a number changes, a condition is
+turned round) and runs the tests. The places are drawn at random with a fixed seed.
+
+| module | bugs put in | noticed |
+|---|---:|---:|
+| `saved.py` (deleting) | 46 | 36 |
+| `trouble.py` (words for failures) | 60 | 48 |
+| `adapters/pcap_broken.py` (finding failures) | 60 | 43 |
+| `schema.py` | 40 | 34 |
+| `failures.py` (grouping) | 40 | 33 |
+| `gui.py` (the answer sentence) | 30 | 25 |
+| `timeline.py` (measuring) | 25 | 22 |
+| `adapters/pcap.py` | 25 | 20 |
+| `importer.py` | 25 | 21 |
+| `web.py` (pages) | 25 | 13 |
+| **all** | **376** | **295 (78 %)** |
+
+For the first five only the tests of that module were run, for the others the whole suite. This is the first count, before the new
+tests. Each of the 81 missed bugs was read. Those that could change a number, a meaning or a deletion got a test. The rest was left:
+code that does the same after the change, limits that only matter for speed, and drawing details such as a colour or a margin.
+
+A first run of the tool gave 100 % for three modules. That was false: a test about the documents was failing at that moment, so
+it "noticed" every bug. The tool now refuses to start when any test fails before a bug is put in.
+
+### Found by using it, not by the suite
+
+Every command in the documents was run by hand on a fresh copy. Two commands failed although all tests passed, so both got a fix and a test:
+
+- `timeline` and the page stopped with an error when two sources disagreed about the slow step.
+- `convert blackbox --started-at` accepted only epoch seconds, not the date that its own help promised.
+
+After that, the lines that no test had ever run were listed with `coverage`, and the ones a user can reach got tests
+(`tests/test_rare_paths.py`).
+
+# History
+
+> What follows was written on earlier days and is kept as it was. The phase-4 results are from 21 December 2026, the
+> phase-3 results from before the fixes.
+
+## Results after the fixes (phase 4, 21 December 2026)
 
 | part | group | cases | pass | fail | not run | before fixes (pass / fail) |
 |---|---|---:|---:|---:|---:|---|
@@ -38,7 +100,7 @@ the full run took 796 s; the big-file group was run again after the last speed f
 | L3 | 3 (lab Chrome `synloss`) | Chrome opens a backup connection 250 ms after the first SYN is lost and sends the request on it. NIR measures each connection correctly (the used one connects in under 1 ms, HAR agrees); the 1 s the lab expects is on the unused connection. Invisible to NIR and to Chrome's own HAR. | client behaviour (limit) |
 | L4 | 5 (lab curl `dataloss`) | the lab expected a 200 ms retransmission timeout, but Linux did a fast retransmit in about 2 ms (TShark agrees). No phase was slow, so NIR rightly blamed none. | test expectation error (kept as FAIL, see D11) |
 | O2 | 4 (out-of-order, `zeek-http_bro.org`) | this capture has runs of up to 9 packets with the **same** timestamp. Once shuffled, their true order cannot be recovered by sorting (reordercap keeps the shuffled order), so TShark sees out-of-order segments and NIR reports the transfer as `ambiguous` instead of a number. The other capture is now fully fixed (O1). | limit (honest: ambiguous, not a wrong number) |
-| T1 | 4 (truncated) | when the cut removes the HTTP request, the request disappears and with it its complete DNS and TCP numbers (NIR reports per request). | design limit (Future work: per-connection entries) |
+| T1 (fixed on 28 December) | 4 (truncated) | when the cut removes the HTTP request, the request disappears and with it its complete DNS and TCP numbers (NIR reports per request). | design limit (Future work: per-connection entries) |
 | B1 | 1 (+2 not run) (big file) | improved, not fully fixed: phase 3 needed 7.9 GiB; after streaming TShark's output and removing three quadratic steps in NIR's own code the 427 MB capture converts in 300 s with a peak of 4.35 GiB, still 9 % over the 4 GiB limit. The rest is the per-packet rows and events kept in memory (a design change, Future work). Import and summary are not run when conversion fails the limit. | NIR limit (partly fixed) |
 
 **Update, 22 December 2026 (B1):** the data groups were run again after a memory change. Every group except the big file gave the

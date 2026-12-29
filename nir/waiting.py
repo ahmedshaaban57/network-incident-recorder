@@ -54,7 +54,7 @@ REASONS = {
 }
 
 
-@dataclass
+@dataclass(slots=True)
 class Split:
     status: str                       # measured | estimate | server only | short | unknown
     total_ms: float

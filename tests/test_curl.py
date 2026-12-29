@@ -75,7 +75,7 @@ class CurlConverter(unittest.TestCase):
 
 def _e(i, phase, edge, us, obs):
     return Evidence(row_id=i, ts="", ts_us=us, phase=phase, edge=edge, request_id="r", conn_id=None,
-                    host=None, detail="d", source=f"x:{i}", raw="", out_of_order=False, observer=obs)
+                    host=None, detail="d", path="x", line=i, raw="", out_of_order=False, observer=obs)
 
 
 class MultiSource(unittest.TestCase):

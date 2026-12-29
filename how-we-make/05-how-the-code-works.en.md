@@ -68,6 +68,23 @@ So we cut by **conversation**. The two addresses and two ports of a packet decid
 
 **How did we check it?** We read each test capture whole and then in parts, and compared the full results: they were identical, also for captures cut short, out of order, starting in the middle of a connection, or with packets broken into fragments. A capture is divided only when it is over about 400 MB or a million packets.
 
+### And when the request did not work? `pcap_broken.py`
+
+This file looks for what did **not** finish:
+
+- **A name without an address:** it takes the error code from the DNS answer. Without an answer, the question must have been asked more than once.
+- **No way there:** a router's ICMP message quotes the start of the packet that could not be delivered, so we know which connection it is about.
+- **Cut off:** an RST or FIN packet before the answer, and we note who sent it.
+- **Still waiting:** no answer and no cut up to the last packet. We write "at least" that long.
+
+`trouble.py` turns each into three sentences: what the recording shows, what it means, and what to check first.
+
+**An important rule:** if packets of the connection are missing, we never say "it did not answer". Maybe it did, and the recording missed it.
+
+### And a proxy?
+
+The browser sends the proxy a request called `CONNECT`, meaning "open the way to this site for me". Then it talks to the site inside the same connection. We show two entries: the `CONNECT` (its time belongs to the proxy) and what is inside. We do not divide the proxy's time into network and server, because that division would not be true.
+
 ## 3. Checking: `nir/schema.py` and `nir/importer.py`
 
 - A time without a timezone? **Rejected.** We do not guess.
@@ -131,15 +148,17 @@ We tested the decision on 13 made-up networks where we knew the answer: a slow r
 - `version.py` reads the latest commit from the folder; the page shows it at the bottom.
 - `compare.py` compares two days. For each step it takes the **median** of each day. A step counts as slower only when its median grew by at least 20 ms **and** 20%, because small differences are normal.
 - `i18n.py` and `arabic.py` are the Arabic page. **i18n** is short for *internationalization* (18 letters between i and n): making one program speak several languages. The code keeps the English sentence, `arabic.py` is a dictionary from it to Arabic, and `tr("...")` picks one. A test fails if any sentence has no translation.
+- `examples.py` is the page of ready examples. Their files are in `fixtures/examples/`.
+- `saved.py` works out what is saved and deletes it; `savedui.py` draws its page. It deletes only folders that the program made itself, and then runs `VACUUM`: without that, the deleted text stays inside the database file.
 - The chosen language is kept in a **cookie**: a small note the browser stores and sends back with each page.
 - **RTL** (right to left): Arabic pages are mirrored, but time charts and numbers still run left to right.
 
-**Safety:** text from your files is escaped, so it cannot run as code. A **CSP** rule lets the browser run only the program's own scripts. Uploads need a secret token, so another website cannot upload something behind your back.
+**Safety:** text from your files is escaped, so it cannot run as code. A **CSP** rule lets the browser run only the program's own scripts. Uploads need a secret token, so another website cannot upload something behind your back. Every request must be addressed to this computer (the `Host` header), so a hostile site cannot read the page with the DNS rebinding trick.
 
 ## 8. Tests: `tests/`
 
-- **374** normal tests, in about a minute.
-- `tests/hard/` holds the 3009 hard cases.
+- **458** normal tests.
+- `tests/hard/` holds the 3009 hard cases, and `mutate.py`, which puts bugs in on purpose.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 
 ---

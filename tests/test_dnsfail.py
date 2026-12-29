@@ -97,15 +97,17 @@ class PcapRcode(unittest.TestCase):
         self.assertIn("50 ms FAIL", html)
         self.assertIn("lookup failed: SERVFAIL after 50 ms", html)
         events, a = self._convert(_dns_frames(10.0, 3))
-        self.assertIn("(lookup failed: NXDOMAIN)", web._analysis_html(a, ""))
+        self.assertIn("lookup failed: NXDOMAIN after 50 ms", web._analysis_html(a, ""))
 
     def test_lookup_with_no_connection_is_listed_with_its_failure(self):
         events, a = self._convert(_dns_frames(10.0, 3))
         end = next(e for e in events if e["edge"] == "end")
         self.assertEqual(end["failure"], "NXDOMAIN")
         self.assertIn("lookup failed: NXDOMAIN after 50 ms", end["detail"])
-        self.assertIn("(lookup failed: NXDOMAIN)", report.render_text(a))
-        self.assertIn("(lookup failed: NXDOMAIN)", report.render_markdown(a))
+        self.assertEqual([t.phases["dns"].failure for t in a.requests], ["lookup failed: NXDOMAIN after 50 ms"])
+        for text in (report.render_text(a), report.render_markdown(a)):
+            self.assertIn("The DNS server found no address for h.test: NXDOMAIN.", text)
+            self.assertIn("lookup failed: NXDOMAIN after 50 ms", text)
 
 
 class ZeekRcode(unittest.TestCase):

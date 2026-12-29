@@ -1,6 +1,6 @@
 # tests/hard: heavy test suite with independent oracles
 
-Not part of `python3 -m unittest discover -s tests` (that stays fast). Plan: `docs/plans/phase-3.md`.
+Not part of `python3 -m unittest discover -s tests` (that stays fast). Plan: `docs/archive/plans/phase-3.md`.
 
 ```sh
 sudo python3 -m tests.hard.run --part lab            # known-answer lab, full repetitions (~4 min)

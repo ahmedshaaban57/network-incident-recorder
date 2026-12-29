@@ -19,7 +19,7 @@ import json
 import os
 from decimal import Decimal
 
-from .common import connect_trip, iso_from_epoch
+from .common import epoch_of, connect_trip, iso_from_epoch
 
 
 def load_meta(path: str) -> dict:
@@ -64,7 +64,7 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
     request_ids = request_ids or meta.get("request_ids") or []
     transfers = [json.loads(l) for l in data.decode().splitlines() if l.strip()]
     events = []
-    t0 = Decimal(str(started_at))
+    t0 = epoch_of(started_at)
     trips: dict = {}   # curl's conn_id -> trip of that connection
     name = os.path.basename(path)
     for k, w in enumerate(transfers):
@@ -106,4 +106,4 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
         ev(g("time_total"), "transfer", "end",
            f"time_total={w.get('time_total')} HTTP {w.get('http_code')} {w.get('url_effective')}")
         t0 = g("time_total")
-    return events, {"curl_output": name, "transfers": len(transfers), "started_at": str(started_at)}
+    return events, {"curl_output": name, "transfers": len(transfers), "started_at": str(t0)}

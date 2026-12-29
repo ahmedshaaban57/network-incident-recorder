@@ -10,7 +10,7 @@ them can be reversed in the morning.
 | D3 | 1 | Removed `license = {text = "MIT"}` from `pyproject.toml`. | Ahmed has not chosen a license (phase 8); declaring MIT in package metadata would claim one. **Closed 2026-12-21: Ahmed chose MIT.** |
 | D4 | 1 | Old status/handoff notes were moved to `docs/archive/` with `git mv`, not deleted; links inside them were left as written. | History and content are kept; Ahmed can delete the folder. |
 | D5 | 1 | Deleted `lab/out-compare/` and `lab/out-har/` although `lab/out-compare/` differs byte-wise from `evidence/compare/` (a different, older run that no test or doc used). `out-har` was byte-identical to `evidence/lab-har`. Lab scripts now default to the gitignored `lab/out/<name>/`. | Plan step D; both stay readable in git history. |
-| D6 | 1 | Kept the REA tool catalogues (`docs/evidence/rea-*/00-tools-list.json`, MIT text from rea-agents) and did not rewrite history. | Allowed by REA's MIT license; trimming is Ahmed's call (see `docs/CLEANUP.md`). |
+| D6 | 1 | Kept the REA tool catalogues (`docs/evidence/rea-*/00-tools-list.json`, MIT text from rea-agents) and did not rewrite history. | Allowed by REA's MIT license; trimming is Ahmed's call (see `docs/archive/CLEANUP.md`). |
 | D7 | 1 | `lab/quic-requirements.txt` pins only `aioquic`; its dependencies float. Recorded in `docs/THIRD_PARTY.md`, not changed. | Out of scope for cleanup. |
 
 | D8 | 3-7 | The night was cut by two usage-limit pauses (00:51-05:22 and 05:35-23:01 UTC, then 23:30-04:03). To finish, phase 3's two parts ran as Sonnet subagents in parallel (separate git worktrees), and from phase 4 on I built the fixes directly instead of through a subagent (same plan files, same review and full test runs). | Finishing the phases mattered more than who typed the code; every change is still planned in docs/plans and tested. |
@@ -77,10 +77,19 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Otherwise it can still be the answer, after slow requests and after connections that never opened, and the page says that no request was sent on it | When a site does not open at all, a connection that hangs before any request may be the real problem. |
 | Without decrypted packets, or with packets missing, nothing changes | Then nobody knows whether a request was sent. |
 
-## Waiting for download (needs Ahmed's OK)
+## Decisions of 28 December 2026 (finishing the project)
 
-| # | Name | What it does | Phase | Size | Where | License |
-|---|---|---|---|---|---|---|
-| 1 | Wireshark/TShark 4.6 for the cloud test machine | the same TShark version as CI, to reproduce 4.6-only behaviour (like F6) here | 3, 4 | about 35 MB | cloud | GPL-2.0-or-later |
-
-Why it waits: Ubuntu 24.04 ships only 4.2.2. 4.6 comes from the Wireshark team's Launchpad PPA, which is neither the distro archive nor wireshark.org itself, so it is not clearly inside the pre-approved sources.
+| Decision | Reason |
+|---|---|
+| A failed lookup is listed by itself only when nothing worked after it: not for one unanswered question, a name that worked within 10 seconds, or a name that was only a step (`h.test.lan` before `h.test`) | Windows and Linux try such names all the time. Calling them faults would cry wolf. |
+| A request without an answer at the end of the recording gives "at least N ms" and no duration | The real wait is longer, and nobody knows how much. |
+| For databases, SSH and other protocols only the opening is timed. The longest silence is shown as a clue | The converter cannot see where one question ends, so the server may have owed nothing. |
+| The time of a CONNECT request is the proxy's, and is not split into network and server | The proxy looks the name up and connects by itself before it answers. |
+| The viewer answers only requests addressed to an IP address, `localhost` or the name given with `--host` | A web site could point its own name at 127.0.0.1 and read the incidents (DNS rebinding). |
+| Deleting asks first, and deletes only our own copies, never the reader's files | It cannot be undone. |
+| Left out: recording all the time, alerts, accounts, an .exe | They make a different product (monitoring), or need a paid signing certificate to open without a Windows warning. |
+| Python 3.10 still works although its support ended in October 2026 | Nothing newer is needed, and the suite passes on 3.10, 3.13, 3.14 and 3.15. |
+| `START_PROJECT.bat` was removed | `START_NIR.bat` does the same and more; two start files confused the reader. |
+| Old plans, reports and the clean-up list moved to `docs/archive/`; the long command reference moved from the README to `docs/REFERENCE.md` | A stranger should see only what is true today. Nothing was deleted. |
+| The limit for the 427 MB capture stayed at 4 GiB when the new features went over it; the program was changed instead: a connection is stored in a smaller form, and the original lines are loaded only for the pages that show them | Raising a limit to make a test pass hides the problem. |
+| The Word copies are made by `tools/make_word.py` and are not kept in the repository | A second copy of the same text would go out of date. |

@@ -7,7 +7,7 @@ from __future__ import annotations
 import html
 import os
 
-from . import failures, gui, programs, waiting
+from . import failures, gui, programs, trouble, waiting
 from .compare import CHANGED_MS, CHANGED_REL, FEW
 from .hints import _SPARE
 from .i18n import tr
@@ -60,7 +60,7 @@ steps = gui.steps
 
 STATE = {   # state -> (icon, short words)
     "failed": ("fail", "Failed"), "slow": ("slow", "Slow"), "ok": ("check", "Fine"),
-    "unknown": ("unknown", "Unknown"), "ambiguous": ("unknown", "Unclear"),
+    "waiting": ("slow", "No answer yet"), "unknown": ("unknown", "Unknown"), "ambiguous": ("unknown", "Unclear"),
     "skipped": ("skip", "Did not happen"), "none": ("unknown", "Not recorded"),
 }
 
@@ -68,6 +68,8 @@ STATE = {   # state -> (icon, short words)
 def state(ph) -> str:
     if ph.failure:
         return "failed"
+    if (ph.pending_ms or 0) > ph.threshold_ms:
+        return "waiting"
     if ph.status == "observed":
         return "slow" if ph.slow else "ok"
     return {"not performed": "skipped", "not recorded": "none"}.get(ph.status, ph.status)
@@ -93,6 +95,8 @@ def skipped_because(ph) -> tuple:
     text = (ph.reason or "").lower()
     if "never opened" in text:
         return tr("Not reached"), tr("The connection never opened, so this request did not get this far.")
+    if "proxy looks" in text:
+        return tr("Done by the proxy"), tr("The proxy looks the name up, not this computer, so this recording cannot show that time.")
     if "reused" in text:
         return tr("Already open"), tr("An earlier request had already opened this connection, so the computer did not have to "
                                       "do this step again. Nothing is missing.")
@@ -115,10 +119,13 @@ def who(p: str) -> str:
 def hero(a, ans: dict) -> str:
     slow = ans["slow"]
     failed = any(ph.failure for t in a.requests for ph in t.phases.values())
-    kind = "none" if ans["phase"] is None else ("slow" if slow else ("failed" if failed else "ok"))
+    kind = "none" if ans["phase"] is None else "slow" if slow else "failed" if failed or ans.get("failed") or ans.get("error") else "clue" if ans.get("clue") else "ok"
     big = ""
-    if ans["ms"] is not None:
-        label = tr("slowest step") if slow else tr("longest step")
+    if ans.get("error"):
+        big = f"<div class='big'><b>{esc(ans['error'])}</b><span>{tr('error code of the answer')}</span></div>"
+    elif ans["ms"] is not None:
+        label = tr("slowest step") if slow else tr("waited, without a result") if ans.get("failed") else \
+            tr("longest silence") if ans.get("clue") else tr("longest step")
         big = f"<div class='big'><b>{esc(gui._ms(ans['ms']))}</b><span>{label}</span></div>"
     mark = icon(css(ans["phase"])) if ans["phase"] else icon("unknown")
     lines = "".join(f"<p>{esc(line)}</p>" for line in ans["lines"])
@@ -262,7 +269,7 @@ def repeated(g) -> str:
              + "".join(f"<th>{x}</th>" for x in (tr("time (UTC)"), tr("request"), tr("result"), tr("where the number came from")))
              + "</tr>")
     for t in g.requests[:MAX_LISTED]:
-        ph = t.phases["tcp"]
+        ph = t.phases[g.phase]
         h.append(f"<tr><td><bdi>{esc(format_us(ph.start.ts_us).replace('T', ' ')[:-1])}</bdi></td><td>{esc(t.request_id)}</td>"
                  f"<td>{esc(ph.failure)}</td><td>{_src(ph.start)}{'<br>' + _src(ph.end) if ph.end else ''}</td></tr>")
     h.append("</table></div>")
@@ -275,17 +282,20 @@ def repeated(g) -> str:
 def journey(t, i: int, shown: bool, group=None) -> str:
     """The steps of one request in order; clicking a step explains it and cites its evidence."""
     items = steps(t)
-    pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or p == "tcp" and ph.failure), None)
+    pick = next((k for k, (p, ph) in enumerate(items) if p == t.delay_phase or ph.failure or state(ph) == "waiting"), None)
     if pick is None:
         pick = max(range(len(items)), key=lambda k: items[k][1].duration_ms or 0)
-    unused = f"<p class='tip'>{esc(tr(_SPARE))}</p>" if t.idle else ""
+    unused = f"<p class='tip'>{esc(tr(_SPARE))}</p>" if t.idle and not trouble.opened(t) else ""
+    code = trouble.http_error(t)
+    told = "".join(f"<p class='tip'>{esc(x)}</p>" for x in trouble.opened_lines(t) + ([trouble.http_error_text(code, t.proxied)] if code else []))
     h = [f"<div class='journey' id='j{i}' {'' if shown else 'hidden'}>{repeated(group) if group else ''}<h3>{tr('The journey of')} "
-         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{unused}{program(t)}<div class='steps' role='tablist'>"]
+         f"<bdi class='rid'>{esc(t.request_id)}</bdi></h3>{unused}{told}{program(t)}<div class='steps' role='tablist'>"]
     for k, (p, ph) in enumerate(items):
         st = state(ph)
         ic, words = STATE[st]
         words = skipped_because(ph)[0] if st == "skipped" else tr(words)
-        val = esc(gui._ms(ph.duration_ms)) if ph.status == "observed" else "&ndash;"
+        val = esc(gui._ms(ph.duration_ms)) if ph.status == "observed" else \
+            f"<bdi>&ge; {esc(gui._ms(ph.pending_ms))}</bdi>" if st == "waiting" else "&ndash;"
         h.append(f"<button type='button' role='tab' id='t{i}-{k}' aria-controls='s{i}-{k}' "
                  f"aria-selected='{'true' if k == pick else 'false'}' class='step {st} p-{css(p)}'>"
                  f"<span class='dot'>{icon(css(p))}</span><b>{step_name(p)}</b><span class='val'>{val}</span>"
@@ -296,7 +306,7 @@ def journey(t, i: int, shown: bool, group=None) -> str:
                  f"{'' if k == pick else 'hidden'}>")
         if state(ph) == "skipped":
             h.append(f"<p><b>{esc(skipped_because(ph)[1])}</b></p>")
-        h.append(f"<p>{esc(_plain(p)[1])}</p>" + who(p))
+        h.append(f"<p>{esc(_plain(p)[1])}</p>" + who(p) if p != "app" or not t.proxied else f"<p>{esc(trouble.proxy_text(t))}</p>")
         if ph.status == "observed":
             h.append("<p>" + tr("<b>{ms}</b>, and the limit for this step is {limit}.", ms=esc(gui._ms(ph.duration_ms)),
                                 limit=esc(gui._ms(ph.threshold_ms)))
@@ -308,8 +318,12 @@ def journey(t, i: int, shown: bool, group=None) -> str:
                          + "</p>")
         elif ph.failure:
             h.append(f"<p><b>{esc(ph.failure)}.</b></p><p class='src'>{_src(ph.start)}</p>")
+        elif state(ph) == "waiting":
+            h.append(f"<p><b>{esc(trouble.pending_text(ph.pending_ms))}.</b></p><p class='src'>{_src(ph.start)}</p>")
         elif ph.reason:
             h.append(f"<p{' class=src' if state(ph) == 'skipped' else ''}>{esc(ph.reason)}.</p>")
+        if ph.failure and p != "tcp" or state(ph) == "waiting":
+            h.append("".join(f"<p>{esc(x)}</p>" for x in trouble.meaning(p, ph)))
         if ph.hint and not ph.failure:
             h.append(f"<p class='tip'><b>{tr('To get this number next time:')}</b> {esc(ph.hint)}</p>")
         h.append("</div>")
