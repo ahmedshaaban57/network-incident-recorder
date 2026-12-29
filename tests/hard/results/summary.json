@@ -5,7 +5,7 @@
    "reason": null,
    "engine": "tun",
    "quick": false,
-   "seconds": 259,
+   "seconds": 264,
    "counts": {
     "pass": 68,
     "fail": 8,
@@ -82,14 +82,14 @@
    },
    "relay_overhead": {
     "phases_ms": {
-     "dns": 0.9810924530029297,
-     "tcp": 0.15306472778320312,
-     "app": 0.8218288421630859,
-     "transfer": 7.292175292972214e-05
+     "dns": 0.8859634399414062,
+     "tcp": 0.15807151794433594,
+     "app": 0.8559226989746094,
+     "transfer": -5.645751952609857e-07
     },
-    "relay_latency_us_median": 53.6,
-    "relay_latency_us_p95_max": 150.9,
-    "relay_latency_us_max": 150.9,
+    "relay_latency_us_median": 62.0,
+    "relay_latency_us_p95_max": 139.0,
+    "relay_latency_us_max": 139.0,
     "runs": 5
    },
    "tools": {
