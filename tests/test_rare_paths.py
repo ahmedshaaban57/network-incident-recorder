@@ -241,6 +241,28 @@ class ConnectionWords(unittest.TestCase):
 
 
 class Converters(unittest.TestCase):
+    def test_every_way_to_say_when_it_started(self):
+        """--started-at takes epoch seconds and a normal date, for both kinds that need it, in `convert` and in `add`."""
+        probe = 'probe_success 1\nprobe_http_duration_seconds{phase="connect"} 0.5\n'
+        line = json.dumps({"http_code": 200, "time_namelookup": 0.1, "time_connect": 0.2, "time_appconnect": 0, "time_pretransfer": 0.2,
+                           "time_starttransfer": 1.5, "time_total": 1.6, "num_connects": 1, "url_effective": "http://h.test/", "conn_id": 0})
+        with tempfile.TemporaryDirectory() as tmp:
+            for kind, text in (("blackbox", probe), ("curl", line)):
+                path = os.path.join(tmp, kind)
+                with open(path, "w") as fh:
+                    fh.write(text + "\n")
+                found = set()
+                for start in ("1765357200.25", "2025-12-10T09:00:00.25Z", "2025-12-10T11:00:00.250+02:00"):
+                    out = path + ".jsonl"
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        self.assertEqual(cli.main(["convert", kind, path, "--branch", "b", "--service", "s", "--started-at", start, "--out", out]), 0)
+                    with open(out) as fh:
+                        found.add(json.loads(next(x for x in fh if not x.startswith("#")))["ts"])
+                self.assertEqual(found, {"2025-12-10T09:00:00.250000Z"}, kind)
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(cli.main(["convert", kind, path, "--branch", "b", "--service", "s", "--started-at", "2025-12-10 09:00"]), 2)
+                self.assertNotIn("InvalidOperation", err.getvalue())
+
     def test_k6_over_https(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "k6.json")

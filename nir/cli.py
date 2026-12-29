@@ -92,7 +92,7 @@ def _main(argv=None) -> int:
     conv.add_argument("--branch", required=True)
     conv.add_argument("--service", required=True)
     conv.add_argument("--out", help="output .jsonl (default: stdout)")
-    conv.add_argument("--started-at", help="curl only: epoch seconds or ISO time the run started")
+    conv.add_argument("--started-at", help="curl and blackbox only: when the run started (epoch seconds, or ISO with zone)")
     conv.add_argument("--request-id", action="append", help="curl only: request id per transfer")
     conv.add_argument("--tls-keylog", help="pcap only: SSLKEYLOGFILE written by the client, to read HTTPS")
 
@@ -265,9 +265,8 @@ def _convert(args) -> int:
                   f"{meta['requests']} request(s)"]
     elif args.kind == "blackbox":
         from .adapters import blackbox
-        started = args.started_at
         rid = args.request_id[0] if args.request_id else None
-        events, meta = blackbox.convert(args.file, args.branch, args.service, started, rid)
+        events, meta = blackbox.convert(args.file, args.branch, args.service, args.started_at, rid)
         header = [f"converted by nir from blackbox_exporter probe output {meta['probe']}",
                   f"target {meta['target']} probe_success={meta['success']}"]
     elif args.kind == "zeek":
@@ -298,11 +297,7 @@ def _convert(args) -> int:
                   f"{meta['entries']} entries; detail fields hold the entry's JSON pointer"]
     else:
         from .adapters import curl
-        started = args.started_at
-        if started and not started.replace(".", "").isdigit():
-            from .schema import parse_ts
-            started = str(parse_ts(started) / 1_000_000)
-        events, meta = curl.convert(args.file, args.branch, args.service, started, args.request_id)
+        events, meta = curl.convert(args.file, args.branch, args.service, args.started_at, args.request_id)
         header = [f"converted by nir from curl --write-out %{{json}} output {meta['curl_output']}",
                   f"{meta['transfers']} transfer(s), run started at epoch {meta['started_at']}"]
     if args.out:

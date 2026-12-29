@@ -5,6 +5,8 @@ import json
 from datetime import datetime, timezone
 from decimal import Decimal
 
+from ..schema import parse_ts
+
 
 def iso_from_epoch(epoch: str | float | Decimal) -> str:
     """Epoch seconds (string keeps full precision) -> ISO-8601 UTC with microseconds."""
@@ -15,6 +17,14 @@ def iso_from_epoch(epoch: str | float | Decimal) -> str:
         secs, micros = secs + 1, 0
     dt = datetime.fromtimestamp(secs, tz=timezone.utc)
     return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{micros:06d}Z"
+
+
+def epoch_of(started_at) -> Decimal:
+    """What the user or a sidecar gives as a start (epoch seconds, or an ISO date with its zone) as epoch seconds."""
+    s = str(started_at).strip()
+    if s.replace(".", "", 1).isdigit():
+        return Decimal(s)
+    return Decimal(parse_ts(s)) / 1_000_000
 
 
 def write_jsonl(events: list, out, header: list[str] | None = None, base: dict | None = None) -> None:

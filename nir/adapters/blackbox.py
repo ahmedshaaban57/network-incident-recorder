@@ -15,7 +15,7 @@ import os
 import re
 from decimal import Decimal
 
-from .common import iso_from_epoch
+from .common import epoch_of, iso_from_epoch
 
 LINE = re.compile(r'^probe_http_duration_seconds\{phase="(\w+)"\}\s+(\S+)$')
 
@@ -47,7 +47,7 @@ def convert(path: str, branch: str, service: str, started_at: str | None = None,
     base = {"branch": branch, "service": service, "observer": "blackbox_exporter",
             "request_id": request_id, "host": host}
     events = []
-    t0 = Decimal(str(started_at))
+    t0 = epoch_of(started_at)
     at = Decimal(0)
 
     def ev(phase, edge, secs, detail):

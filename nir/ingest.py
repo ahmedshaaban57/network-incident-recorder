@@ -290,7 +290,7 @@ def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[I
         return events, f"HAR from {meta['producer']}, {meta['entries']} entries"
     if kind == "curl":
         from .adapters import curl
-        events, meta = curl.convert(path, branch, service, _epoch(started_at))
+        events, meta = curl.convert(path, branch, service, started_at)
         return events, f"{meta['transfers']} transfer(s)"
     if kind == "k6":
         from .adapters import k6
@@ -298,7 +298,7 @@ def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[I
         return events, f"{meta['requests']} request(s)"
     if kind == "blackbox":
         from .adapters import blackbox
-        events, meta = blackbox.convert(path, branch, service, _epoch(started_at))
+        events, meta = blackbox.convert(path, branch, service, started_at)
         return events, f"probe of {meta['target']}"
     if kind == "zeek":
         from .adapters import zeek
@@ -331,13 +331,3 @@ def _merge_keylogs(keylogs, pcap_path) -> str:
             with open(k, "rb") as src:
                 dst.write(src.read().rstrip(b"\r\n") + b"\n")
     return out
-
-
-def _epoch(started_at):
-    if not started_at:
-        return None
-    s = str(started_at).strip()
-    if s.replace(".", "", 1).isdigit():
-        return s
-    from .schema import parse_ts
-    return str(parse_ts(s) / 1_000_000)
