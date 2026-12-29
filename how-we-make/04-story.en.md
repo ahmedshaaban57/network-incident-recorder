@@ -204,8 +204,9 @@ Ahmed said: "take it to the point where it is really finished". So we looked at 
 6. **14 ready examples.** Somebody without a recording presses the card that sounds like their problem. A script builds the example files (`tools/make_examples.py`), so the right answers are known, and a test checks them.
 7. **The very large file caught us.** With the new features, the 427 MB capture went over our own limit of 4 GB of memory. We did not raise the limit, we changed the program: each connection is kept in a smaller form, and the original lines are loaded only when somebody asks for them. Conversion went from 4.21 to 3.65 GB, and the summary from 4.44 to 2.66.
 8. **Bugs on purpose** (mutation testing), to see whether the tests themselves are any good. The ones that got through led to new tests.
+9. **All the tests on Windows.** On Ahmed's laptop the program gave the right answers, but 18 tests stopped with an error: Windows does not delete a file that is still open. 17 were the tests' own fault. The last one was a small fault in the program: a damaged database stayed open, so you could not delete or replace it. Both are fixed.
 
-**458 tests**.
+**459 tests**.
 
 **Why this order?** Features before tests, so that we do not test something that will change. The books last, so that the pictures and numbers come from the final version.
 

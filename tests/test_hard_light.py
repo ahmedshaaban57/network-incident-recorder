@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+import helpers  # noqa: E402,F401  (finds the Wireshark tools when only NIR_TSHARK is set)
 from tests.hard import data_cli, data_fuzz, data_honesty, data_public  # noqa: E402
 from tests.hard.data_common import have_pcap_tools  # noqa: E402
 

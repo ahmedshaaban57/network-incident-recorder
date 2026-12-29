@@ -3,6 +3,9 @@ import os
 import shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if os.environ.get("NIR_TSHARK") and not shutil.which("tshark"):
+    # Windows: Wireshark is installed but not on PATH. Its other tools (editcap, reordercap) are in the same folder.
+    os.environ["PATH"] = os.path.dirname(os.environ["NIR_TSHARK"]) + os.pathsep + os.environ.get("PATH", "")
 HAVE_TSHARK = shutil.which("tshark") is not None or bool(os.environ.get("NIR_TSHARK"))
 
 

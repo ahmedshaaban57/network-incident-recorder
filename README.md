@@ -108,7 +108,7 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 | **all** | **3009** | **2965** | **8** | **36** |
 
 None of the 8 failures is a wrong number: 3 are Chrome's own behaviour and 5 are a wrong expectation of our lab. "Not run" means
-that the capture holds nothing to check, or that a run would repeat another. Besides these there are 458 normal tests, and
+that the capture holds nothing to check, or that a run would repeat another. Besides these there are 459 normal tests, and
 mutation tests: bugs put in on purpose, to see whether the tests notice.
 
 ## Honest limitations
@@ -132,7 +132,8 @@ mutation tests: bugs put in on purpose, to see whether the tests notice.
 - **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic, adding a
   file gave the right answer for the lab capture, and the Compare page, the desktop icon, the sync at
   start and the live check worked. A real recording with `RECORD_WITH_KEYS.bat` there gave the
-  server's time, after a fault with packets captured out of order was fixed. No other computer has been tried.
+  server's time, after a fault with packets captured out of order was fixed. All 459 normal tests were also run there: 457 passed
+  and 2 were skipped. No other Windows computer has been tried.
 
 ## Future work (not built yet)
 

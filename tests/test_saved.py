@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import sqlite3
 import tempfile
 import threading
 import time
@@ -162,6 +163,22 @@ class Saved(unittest.TestCase):
         self.assertEqual(run("delete", "--branch", "b")[0], 2)
         self.assertEqual(run("delete", "--branch", "b", "--service", "s", "--yes")[0], 0)
         self.assertNotIn("b / s", run("data")[1])
+
+
+class Damaged(unittest.TestCase):
+    def test_a_damaged_file_is_not_kept_open(self):
+        """Seen on Windows: the file could not be deleted or replaced while Stallmark was running."""
+        opened, real = [], sqlite3.connect
+        self.addCleanup(setattr, sqlite3, "connect", real)
+        sqlite3.connect = lambda *a, **k: opened.append(real(*a, **k)) or opened[-1]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "x.db")
+            with open(path, "wb") as fh:
+                fh.write(b"this is not a database" * 500)
+            with self.assertRaises(sqlite3.DatabaseError):
+                store.connect(path)
+            with self.assertRaisesRegex(sqlite3.ProgrammingError, "closed"):
+                opened[0].execute("SELECT 1")
 
 
 class Page(Saved):
