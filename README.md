@@ -6,8 +6,8 @@
 already have (a packet capture, a browser HAR file, curl output, a Sysmon export and more), and it
 answers in one plain sentence, for example *"Most of the delay was TLS handshake to
 collector.example.com: 447 ms."* Every number links back to the exact file line or packet it came
-from, and what the evidence cannot show stays **unknown**: Stallmark never guesses. The one estimate it makes, how much of a wait was network
-travel, is labelled as an estimate.
+from, and what the evidence cannot show stays **unknown**: Stallmark never guesses. The one estimate it makes, how much of a wait
+was network travel, is labelled as an estimate.
 
 Your files stay on your own computer (Windows, Linux, macOS). It needs only Python, and uses
 Wireshark's TShark for packet captures. The one feature that contacts the internet is the live
@@ -101,14 +101,15 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 | what was tested | cases | pass | fail | not run |
 |---|---:|---:|---:|---:|
 | Known-answer lab: delays added on purpose (slow DNS, high RTT, slow TLS, slow server, lost packets), real curl and headless Chrome; Stallmark must blame the right step and match TShark within 1 ms | 88 | 68 | 8 | 12 |
-| Honesty: evidence or packets deleted; Stallmark must say `unknown`, never guess | 538 | 529 | 0 | 9 |
-| Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 125 | 4 | 22 |
+| Honesty: evidence or packets deleted; Stallmark must say `unknown`, never guess | 538 | 534 | 0 | 4 |
+| Public captures (Wireshark and Zeek test files) compared with TShark's own timings, plus IPv6, out-of-order and truncated copies | 151 | 131 | 0 | 20 |
 | Bad input: 2,200 fuzzed files for 11 importers and 29 command-line mistakes; no crash, a clear message | 2229 | 2229 | 0 | 0 |
-| Very large capture (427 MB, 4.1 million packets) | 3 | 3 | 0 | 0 |
-| **all** | **3009** | **2954** | **12** | **43** |
+| Very large capture (427 MB, 4.1 million packets), under 4 GB of memory | 3 | 3 | 0 | 0 |
+| **all** | **3009** | **2965** | **8** | **36** |
 
-Before the fixes of phase 4 the same suite had 676 failures. None of the 12 left is a wrong number:
-8 are browser behaviour or a wrong lab expectation, and 4 are a known design limit for cut-off captures. Each has its root cause in the report.
+None of the 8 failures is a wrong number: 3 are Chrome's own behaviour and 5 are a wrong expectation of our lab. "Not run" means
+that the capture holds nothing to check, or that a run would repeat another. Besides these there are 452 normal tests, and
+mutation tests: bugs put in on purpose, to see whether the tests notice.
 
 ## Honest limitations
 
@@ -121,8 +122,9 @@ Before the fixes of phase 4 the same suite had 676 failures. None of the 12 left
   for one of them (for example after a lost SYN) is visible neither to Stallmark nor in Chrome's own HAR.
 - **Databases, SSH and mail are only half measured.** Stallmark times how long their connection took to open. For
   the rest it gives a clue (the longest silence), because it cannot tell their questions from their answers.
-- **Memory follows the number of requests, not the file size.** A 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about @GB@ GB. Big captures are divided by
-  connection and read in parts, so no connection is cut or counted twice.
+- **Memory follows the number of requests, not the file size.** A 1 GB recording of large downloads needed about
+  0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about
+  3.7 GB. Big captures are divided by connection and read in parts, so no connection is cut or counted twice.
 - **Lab delays were added in user space.** The cloud machine has no kernel `netem`; the same lab
   with real `tc netem` (for example in WSL) has not been run yet.
 - **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the

@@ -202,10 +202,10 @@ Ahmed said: "take it to the point where it is really finished". So we looked at 
 4. **Saved data.** The program kept a copy of every file, with no way to delete it from the page, and a recording can hold passwords. There is now a page that lists what is saved and deletes it for good.
 5. **A security hole.** A hostile website could have read your page with a trick called DNS rebinding: it makes its own name point to `127.0.0.1`. Every request says which name it is for (the `Host` header), so the page now refuses any name but this computer's.
 6. **14 ready examples.** Somebody without a recording presses the card that sounds like their problem. A script builds the example files (`tools/make_examples.py`), so the right answers are known, and a test checks them.
-7. **The very large file caught us.** With the new features, the 427 MB capture went over our own limit of 4 GB of memory. We did not raise the limit, we changed the program: each connection is kept in a smaller form, and the original lines are loaded only when somebody asks for them. @BIG_EN@
+7. **The very large file caught us.** With the new features, the 427 MB capture went over our own limit of 4 GB of memory. We did not raise the limit, we changed the program: each connection is kept in a smaller form, and the original lines are loaded only when somebody asks for them. Conversion went from 4.21 to 3.65 GB, and the summary from 4.44 to 2.66.
 8. **Bugs on purpose** (mutation testing), to see whether the tests themselves are any good. The ones that got through led to new tests.
 
-**@N@ tests**.
+**452 tests**.
 
 **Why this order?** Features before tests, so that we do not test something that will change. The books last, so that the pictures and numbers come from the final version.
 

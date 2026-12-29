@@ -86,11 +86,14 @@ def main() -> int:
         copies = [os.path.join(tmp, str(j)) for j in range(args.jobs)]
         for c in copies:
             shutil.copytree(ROOT, c, ignore=shutil.ignore_patterns(".git", "node_modules", "results", "__pycache__", ".venv", "bin"))
-        if _caught(copies[0], args.tests):
-            print("the tests fail without any mutant, so nothing can be learned", file=sys.stderr)
-            return 2
         rest = sorted({f[:-3] for f in os.listdir(os.path.join(ROOT, "tests")) if f.startswith("test_") and f.endswith(".py")}
                       - set(args.tests) - {"test_hard_light"}) if args.rest else []
+        # A test that fails by itself would "notice" every bug, so all of them must pass on the real code first.
+        with ThreadPoolExecutor(args.jobs) as pool:
+            broken = [t for t, bad in zip(args.tests + rest, pool.map(lambda t: _caught(copies[0], [t]), args.tests + rest)) if bad]
+        if broken:
+            print("these tests fail without any bug put in, so nothing can be learned: " + ", ".join(broken), file=sys.stderr)
+            return 2
         free = list(copies)
 
         def one(m):

@@ -276,4 +276,4 @@ Both are in the project folder and Git is set to ignore them.
 | `never answered` | Nothing came back at all | The server may be off, or a firewall blocks it. Press **Check my internet now** |
 | Everything is unknown | Recording started late, or the site uses HTTPS/HTTP3 | Record from before you open the site |
 | A big file takes minutes | It is read in parts, one after another | Wait. The page accepts files up to 2 GB; for a bigger one use `.\NIR.bat add` |
-| Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about @GB@ GB. | Record for a shorter time |
+| Memory runs out | Memory grows with the number of requests, not the size: a 1 GB recording of large downloads needed about 0.5 GB of memory, but 427 MB of very small packets (4 million packets, more than 300,000 requests) needed about 3.7 GB. | Record for a shorter time |
