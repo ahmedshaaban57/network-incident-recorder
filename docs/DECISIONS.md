@@ -89,11 +89,7 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | Deleting asks first, and deletes only our own copies, never the reader's files | It cannot be undone. |
 | Left out: recording all the time, alerts, accounts, an .exe | They make a different product (monitoring), or need a paid signing certificate to open without a Windows warning. |
 | Python 3.10 still works although its support ended in October 2026 | Nothing newer is needed, and the suite passes on 3.10, 3.13, 3.14 and 3.15. |
-
-## Waiting for download (needs Ahmed's OK)
-
-| # | Name | What it does | Phase | Size | Where | License |
-|---|---|---|---|---|---|---|
-| 1 | Wireshark/TShark 4.6 for the cloud test machine | the same TShark version as CI, to reproduce 4.6-only behaviour (like F6) here | 3, 4 | about 35 MB | cloud | GPL-2.0-or-later |
-
-Why it waits: Ubuntu 24.04 ships only 4.2.2. 4.6 comes from the Wireshark team's Launchpad PPA, which is neither the distro archive nor wireshark.org itself, so it is not clearly inside the pre-approved sources.
+| `START_PROJECT.bat` was removed | `START_NIR.bat` does the same and more; two start files confused the reader. |
+| Old plans, reports and the clean-up list moved to `docs/archive/`; the long command reference moved from the README to `docs/REFERENCE.md` | A stranger should see only what is true today. Nothing was deleted. |
+| The limit for the 427 MB capture stayed at 4 GiB when the new features went over it; the program was changed instead: a connection is stored in a smaller form, and the original lines are loaded only for the pages that show them | Raising a limit to make a test pass hides the problem. |
+| The Word copies are made by `tools/make_word.py` and are not kept in the repository | A second copy of the same text would go out of date. |

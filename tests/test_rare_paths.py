@@ -22,7 +22,7 @@ from unittest import mock
 import pcapgen as g
 from helpers import HAVE_TSHARK, ROOT
 from nir import cli, gui, i18n, importer, ingest, netui, report, saved, savedui, store, web
-from nir.adapters import k6, pcap, pcap_split
+from nir.adapters import k6, pcap, pcap_split, pcap_streams
 from nir.network import Network, Server
 from nir.timeline import analyse
 
@@ -274,6 +274,29 @@ class Converters(unittest.TestCase):
             out = k6.convert(path, "b", "s")
         tls = [e for e in (out[0] if isinstance(out, tuple) else out) if e.get("phase") == "tls"]
         self.assertEqual([e["edge"] for e in tls], ["start", "end"])
+
+
+class Http3Streams(unittest.TestCase):
+    """Requests inside HTTP/3 whose packets are incomplete; rows as TShark gives them."""
+
+    @staticmethod
+    def one(*rows):
+        """rows: (from the server?, streams as (id, offset, length, fin), stream that was reset)."""
+        out = [{"frame.number": str(n), "udp.srcport": "443" if server else "5000", "nir.quic.streams": streams, "quic.rsts.stream_id": reset}
+               for n, (server, streams, reset) in enumerate(rows, 1)]
+        return pcap_streams.h3_exchanges(out, "443")
+
+    def test_the_server_gives_up_on_one_request(self):
+        x, = self.one((False, [(0, 0, 10, True)], None), (True, (), "0"), (False, (), "0"))
+        self.assertEqual((x["start"], x["first"], x["end"], x["reset"]), (1, None, None, (2, "server")))
+
+    def test_missing_parts_of_the_answer(self):
+        x, = self.one((False, [(0, 0, 10, True)], None), (True, [(0, 50, 50, False)], None), (True, [(0, 100, 10, True)], None))
+        self.assertEqual((x["first"], x["end"]), (2, 3))
+        self.assertIn("missing", x["gap"])
+
+    def test_a_stream_that_only_the_server_uses_is_no_request(self):
+        self.assertEqual(self.one((True, [(0, 0, 10, True)], None), (False, [(2, 0, 10, False)], None)), [])
 
 
 @unittest.skipUnless(HAVE_TSHARK, "tshark not installed")
