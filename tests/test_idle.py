@@ -47,7 +47,7 @@ class Lines(unittest.TestCase):
         lines = os.path.join(self.tmp, "e.jsonl")
         with open(lines, "w", encoding="utf-8") as fh:
             fh.writelines(json.dumps(e) + "\n" for e in events)
-        conn = store.connect(tempfile.mkstemp(dir=self.tmp, suffix=".db")[1])
+        conn = store.connect(os.path.join(self.tmp, f"{len(os.listdir(self.tmp))}.db"))
         self.addCleanup(conn.close)
         self.assertEqual(import_file(conn, lines).rejects, 0)
         return analyse(conn, "b", "s")

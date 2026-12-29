@@ -78,7 +78,11 @@ CREATE TABLE IF NOT EXISTS networks (
 
 def connect(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.executescript(DDL)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript(DDL)
+    except BaseException:
+        conn.close()   # a damaged file: Windows would not let anyone delete or replace it while it is open
+        raise
     return conn

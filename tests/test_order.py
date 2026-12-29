@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+import helpers  # noqa: F401  (finds the Wireshark tools when only NIR_TSHARK is set)
 from nir.adapters import pcap
 from tests.hard.data_public import shuffle_windows
 

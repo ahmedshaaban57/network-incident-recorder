@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from contextlib import closing
 
 from helpers import HAVE_TSHARK, ROOT, rewrite_pcap, swapped, without
 from nir import hints, importer, store, timeline
@@ -126,10 +127,9 @@ class Disorder(unittest.TestCase):
         jsonl = os.path.join(self.tmp, "h.jsonl")
         with open(jsonl, "w", encoding="utf-8") as fh:
             fh.writelines(json.dumps(e) + "\n" for e in events)
-        conn = store.connect(db)
-        self.addCleanup(conn.close)
-        importer.import_file(conn, jsonl)
-        a = timeline.analyse(conn, "b", "s")
+        with closing(store.connect(db)) as conn:   # closed here: Windows cannot delete an open file
+            importer.import_file(conn, jsonl)
+            a = timeline.analyse(conn, "b", "s")
         return {t.phases["app"].hint for t in a.requests if t.phases["app"].status == "unknown"}
 
     def write_keys(self, change):
