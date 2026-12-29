@@ -120,6 +120,11 @@ class Lookups(Built):
         g, = failures.groups(self.read([f for i in range(3) for f in ask(10 + 60 * i, number=i, port=5000 + i) + ask(11 + 60 * i, number=i, port=5000 + i)])[1])
         self.assertIn("The DNS server never answered, 3 times", failures.sentence(g))
 
+    def test_how_often_is_counted_for_the_name_in_the_headline(self):
+        bare = [f for i in range(5) for f in ask(10 + 60 * i, 3, name=b"\x04wpad\x00", number=i, port=5000 + i)]
+        full = [f for i in range(3) for f in ask(20 + 60 * i, 3, number=20 + i, port=6000 + i)]
+        self.says(bare + full, "The DNS server found no address for h.test: NXDOMAIN.", "It happened 3 times")
+
     def test_one_question_without_an_answer_proves_nothing(self):
         answer, a, _ = self.read(ask(10))
         self.assertEqual(a.requests, [])

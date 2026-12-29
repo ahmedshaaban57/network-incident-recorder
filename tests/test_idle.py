@@ -93,6 +93,9 @@ class Answer(Lines):
 
     def test_an_earlier_visit_proves_nothing(self):
         self.assertMaybe(self.answer(spare(64000, start=60000) + page()))
+        # How far back one visit reaches: ten seconds, with the page's request sent at 100 ms.
+        self.assertMaybe(self.answer(spare(14000, start=10200) + page()))
+        self.assertEqual(self.answer(spare(14000, start=10000) + page())["request"], "page")
 
     def test_a_request_without_an_answer_proves_nothing(self):
         self.assertMaybe(self.answer(spare(4000) + page(answered=None)))

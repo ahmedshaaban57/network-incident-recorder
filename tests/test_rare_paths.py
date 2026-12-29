@@ -97,6 +97,7 @@ class Stored(unittest.TestCase):
     def test_an_end_before_its_start_is_no_number(self):
         a = self.analysis(ev(5, "app", "start"), ev(2, "app", "end"))
         self.assertEqual((a.requests[0].phases["app"].status, a.requests[0].phases["app"].duration_ms), ("ambiguous", None))
+        self.assertIs(gui.simple_answer(a)["slow"], False)
         text = self.every_view(a)
         self.assertFalse([n for n in ("-3000", "-3,000", "3,000 ms") if n in text])
 
