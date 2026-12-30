@@ -251,7 +251,9 @@ This is **different** from a release:
 | 33 | Which program made each request | 24 |
 | 34 | Network travel or server work | 24 |
 | 35 | An unused connection is no longer named as the cause | 28 |
-| 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | see GitHub |
+| 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | 29 |
+| 37 | Every test runs on Windows; a damaged database is closed | 29 |
+| 38 | Version 0.4.0, after a first start on a clean Windows | 30 |
 
 ## Questions you may get
 
