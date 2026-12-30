@@ -5,6 +5,10 @@
 name: tests
 on:
   workflow_dispatch:
+    inputs:
+      zip:
+        description: "first-start: which version to download (a tag or a commit; empty = this one)"
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -85,3 +89,25 @@ jobs:
           if ($body -notmatch 'Drop your file here') { throw 'the page has no drop zone' }
           if ($body -notmatch 'Most of the delay was') { throw 'the demo answer is missing' }
           'START_NIR.bat demo: page answered with the drop zone and the plain answer'
+  # A stranger's first start: the zip, no Python and no Wireshark at first (tests/first_start).
+  first-start:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm]
+        python: [manager, installer]
+    steps:
+      - uses: actions/checkout@v7
+      - name: First start from the zip
+        shell: pwsh
+        env:
+          WHICH: ${{ inputs.zip || github.sha }}
+        run: tests\first_start\first_start.ps1 -Zip "https://github.com/${{ github.repository }}/archive/$env:WHICH.zip" -Python ${{ matrix.python }} -Shots "$PWD\shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: first-start-${{ matrix.os }}-${{ matrix.python }}
+          path: shots
+          retention-days: 7
