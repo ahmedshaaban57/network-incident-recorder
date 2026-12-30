@@ -139,6 +139,32 @@ class HowManyParts(unittest.TestCase):
         self.assertEqual(pcap_split.parts_needed(path, part_packets=50), 4)
         self.assertEqual(pcap_split.parts_needed(path, part_bytes=100_000), 3)
 
+    def test_how_many_at_once(self):
+        path = os.path.join(E, "lab-h2-h3", "h2.pcap")
+        for cores, worth_it, needed, plan in ((4, 100, 1, (4, 4, True)), (64, 100, 1, (4, 4, True)), (2, 100, 1, (2, 2, True)),
+                                              (1, 100, 1, (1, 1, False)), (None, 100, 1, (1, 1, False)), (4, 1000, 1, (1, 1, False)),
+                                              (4, 100, 3, (12, 4, False)), (1, 100, 3, (3, 1, False))):
+            real = pcap_split.parts_needed
+            with self.subTest(cores=cores, worth_it=worth_it, needed=needed), \
+                    mock.patch.object(pcap_split.os, "cpu_count", return_value=cores), \
+                    mock.patch.object(pcap_split, "WORTH_IT", worth_it), \
+                    mock.patch.object(pcap_split, "parts_needed", side_effect=lambda p, **k: real(p, **k) if k else needed):
+                self.assertEqual(pcap_split.plan(path), plan)
+
+    def test_udp_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.pcap")
+            tcp = [(i, g.tcp(g.CLIENT, g.SERVER, 40000 + i, 80, 5, 5, g.ACK | g.PSH, g.REQ)) for i in range(20)]
+            udp = [(20 + i, g.udp(g.CLIENT, g.SERVER, 50000 + i, 443, b"x" * 30)) for i in range(20)]
+            g.write_pcap(path, tcp + udp)
+            parts, _ = pcap_split.split(path, tmp, 4, True)
+            self.assertLess(set(range(21, 41)), set(parts[0].frames) | {0})
+            self.assertGreater(sum(1 for p in parts if p.frames), 2)
+            g.write_pcap(path, tcp + [(50 + i, f) for i, f in enumerate(fragments(tcp[0][1], 24))])
+            with self.assertRaises(pcap_split.CannotSplit):
+                pcap_split.split(path, tmp, 4, True)
+            self.assertEqual(sum(len(p.frames) for p in pcap_split.split(path, tmp, 4)[0]), 22)
+
 
 if __name__ == "__main__":
     unittest.main()

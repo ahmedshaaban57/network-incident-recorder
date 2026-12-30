@@ -85,6 +85,11 @@ fields in `tools/rea/package-lock.json`:
 None of these is bundled with or imported by NIR; they matter only to someone who runs
 `npm ci` in `tools/rea`.
 
+Known problem (30 December 2026): `npm audit` reports `minimatch` 11.0.10 inside REA's own locked tree
+([GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr), moderate: a crafted pattern takes long to compile).
+7.2.0 is the newest `rea-agents`, and it fixes its own versions, so an override here has no effect. It does not
+touch Stallmark, which installs no npm package.
+
 Lab only, for the HTTP/2, HTTP/3 and Firefox tests, never shipped: Firefox 162 and geckodriver (both
 MPL-2.0) and Node.js (MIT, with bundled parts under their own licenses).
 
