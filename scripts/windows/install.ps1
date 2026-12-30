@@ -38,7 +38,8 @@ foreach ($c in $candidates) {
     }
 }
 if (-not $py) {
-    Say 'Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ (tick "Add python.exe to PATH"), then run INSTALL.bat again.' Red
+    Say 'Python 3.10 or newer was not found. Install it from https://www.python.org/downloads/ and double-click this file again.' Red
+    Say 'If the installer shows the box "Add python.exe to PATH", tick it.' Red
     exit 1
 }
 Say "Python $ver found ($($py.Exe) $($py.Pre -join ' '))." Green

@@ -205,6 +205,7 @@ Ahmed said: "take it to the point where it is really finished". So we looked at 
 7. **The very large file caught us.** With the new features, the 427 MB capture went over our own limit of 4 GB of memory. We did not raise the limit, we changed the program: each connection is kept in a smaller form, and the original lines are loaded only when somebody asks for them. Conversion went from 4.21 to 3.65 GB, and the summary from 4.44 to 2.66.
 8. **Bugs on purpose** (mutation testing), to see whether the tests themselves are any good. The ones that got through led to new tests.
 9. **All the tests on Windows.** On Ahmed's laptop the program gave the right answers, but 18 tests stopped with an error: Windows does not delete a file that is still open. 17 were the tests' own fault. The last one was a small fault in the program: a damaged database stayed open, so you could not delete or replace it. Both are fixed.
+10. **A stranger's computer** (30 December). Stallmark had only run on a computer that was already set up. So GitHub lent us clean Windows machines for free, and a script (`tests/first_start`) did what a stranger does: download the zip, start without Python, install it, start with a double-click, press every example, install Wireshark, add a capture. The program opened about half a minute after the first double-click. Two things were unclear, and are now explained: Windows shows a security warning first, and the newest Python installer no longer has the "Add to PATH" box our guide asked people to tick.
 
 **459 tests**.
 

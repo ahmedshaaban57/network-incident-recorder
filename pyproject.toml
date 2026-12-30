@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nir"
-version = "0.4.0rc2"
+version = "0.4.0"
 description = "Offline network incident recorder: where did the delay start?"
 license = "MIT"
 license-files = ["LICENSE"]

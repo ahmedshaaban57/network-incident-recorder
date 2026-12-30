@@ -7,7 +7,8 @@ Numbers are copied from real runs; nothing was tuned after seeing results. Detai
 
 ## Results now (29 December 2026, version 0.4.0rc2)
 
-The whole suite was run again after the last features and fixes.
+The whole suite was run again after the last features and fixes. Version 0.4.0 differs from it only in the texts of a few
+messages and in closing a damaged database, so it was not repeated for that.
 
 | part | group | cases | pass | fail | not run |
 |---|---|---:|---:|---:|---:|

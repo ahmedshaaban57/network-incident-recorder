@@ -249,7 +249,8 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
     install); frame numbers are mapped back to the original file, and a note says so."""
     tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
     if not tshark:
-        raise PcapError("tshark not found; install Wireshark's tshark 4.x or set NIR_TSHARK")
+        raise PcapError("TShark was not found. It is a part of Wireshark: install Wireshark from "
+                        "https://www.wireshark.org/download.html (Linux: sudo apt install tshark), then close Stallmark and start it again")
     _refuse_text(path)
     rows = _tshark_rows(path, tshark, keylog, warnings)
     if not _out_of_order(rows):

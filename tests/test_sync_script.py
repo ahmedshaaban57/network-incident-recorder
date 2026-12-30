@@ -45,7 +45,7 @@ class SyncScript(unittest.TestCase):
         # A function named like the cmdlet stands in for the internet check.
         command = (f"function global:Test-NetConnection {{ {online} }}; & '{SCRIPT}' -RepoPath '{self.laptop}' "
                    f"-ExpectedRemote 'cloud$' {'-Quiet' if quiet else ''}; exit $LASTEXITCODE")
-        run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", command],
+        run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
                              capture_output=True, text=True, timeout=120)
         return run.returncode, run.stdout + run.stderr
 

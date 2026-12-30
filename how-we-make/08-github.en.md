@@ -152,9 +152,9 @@ The button **Draft a new release** has a confusing name: it only opens the writi
 2. **Made the repository public,** so that people can see and download it.
 3. **Published the pre-release** `v0.4.0-rc1` from `master`, at commit `9efc4e8`. The **tag** fixes that number to that commit for good: `master` can keep changing, and the tag still gives the same files.
 
-**What we checked after that:** Claude opened the page without signing in, saw the **Pre-release** label, downloaded the zip and ran all 321 tests from it on Linux. A first start from the zip on a Windows computer without Stallmark has not been tried.
+**What we checked after that:** Claude opened the page without signing in, saw the **Pre-release** label, downloaded the zip and ran all 321 tests from it on Linux. A first start from the zip on a clean Windows came later, on 30 December ([stage 16](04-story.en.md)).
 
-**Why a pre-release and not a normal one?** It has been tried on one Windows laptop only, and the first real recording there still found a bug. It would be wrong to call it final so early.
+**Why a pre-release and not a normal one?** At that time it had been tried on one Windows laptop only, and the first real recording there still found a bug. It would be wrong to call it final so early.
 
 ## How to make a release yourself
 
@@ -173,7 +173,7 @@ Drop a packet capture, HAR, or other supported file, and it tells you
 which step of a slow request took the time.
 
 Start on Windows
-1. Install Python 3.10 or newer (tick "Add python.exe to PATH").
+1. Install Python 3.10 or newer from python.org.
    For network captures, install Wireshark too.
 2. Under Assets, download "Source code (zip)". Right-click it and
    choose Extract All.
@@ -187,7 +187,7 @@ Start on Windows
 
 **If you make a mistake:** you can edit or delete it on the same page. Anyone who already downloaded the file keeps their copy.
 
-**Once it proves good:** make a new release, `v0.4.0`, without the pre-release tick. The version number in the code must be changed to `0.4.0` first. Between the two comes `v0.4.0-rc2`: the code already carries that number, because a lot was added after `rc1` (PRs 32 to 36). The steps are the same, with the new number.
+**The versions after it:** `v0.4.0-rc2` was published on 29 December, because a lot was added after `rc1` (PRs 32 to 37). `v0.4.0` is the final one, after the test on a clean Windows. For a final release, change the number in the code first (`pyproject.toml` and `nir/__init__.py`), follow the same steps with the new number, and leave the pre-release box empty.
 
 ## How to make the whole repository public yourself
 
@@ -251,7 +251,9 @@ This is **different** from a release:
 | 33 | Which program made each request | 24 |
 | 34 | Network travel or server work | 24 |
 | 35 | An unused connection is no longer named as the cause | 28 |
-| 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | see GitHub |
+| 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | 29 |
+| 37 | Every test runs on Windows; a damaged database is closed | 29 |
+| 38 | Version 0.4.0, after a first start on a clean Windows | 30 |
 
 ## Questions you may get
 
