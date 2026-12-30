@@ -130,11 +130,13 @@ mutation tests: bugs put in on purpose, to see whether the tests notice.
   with real `tc netem` (for example in WSL) has not been run yet.
 - **"Beyond the router" is strong evidence, not proof.** The live check cannot see inside the
   provider's network, and a VPN changes what is measured.
-- **Little Windows testing.** On one Windows laptop the viewer opened in English and Arabic, adding a
+- **Few Windows computers.** On one Windows laptop the viewer opened in English and Arabic, adding a
   file gave the right answer for the lab capture, and the Compare page, the desktop icon, the sync at
   start and the live check worked. A real recording with `RECORD_WITH_KEYS.bat` there gave the
   server's time, after a fault with packets captured out of order was fixed. All 459 normal tests were also run there: 457 passed
-  and 2 were skipped. No other Windows computer has been tried.
+  and 2 were skipped (458 and 1 on the clean Windows 11 below). The first start from the zip was also tried on clean Windows 11 and
+  Windows Server 2025 machines of GitHub, without Python and Wireshark at first (`tests/first_start`). Those are virtual
+  machines: no second real computer has been tried.
 
 ## Future work (not built yet)
 

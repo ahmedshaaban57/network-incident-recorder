@@ -154,9 +154,9 @@ CI ساعدنا هنا كمان: لقى فرق في نسخة TShark الجديد
 2. **خليت الريبو public،** عشان الناس تقدر تشوفه وتنزّله.
 3. **نشرت الـ pre-release** `v0.4.0-rc1` من `master`، عند commit رقمه `9efc4e8`. الـ **tag** بيثبّت الرقم ده على الـ commit ده: `master` يفضل يتغير، والـ tag يفضل يديك نفس الملفات.
 
-**واتأكدنا من إيه بعدها:** Claude فتح الصفحة من غير تسجيل دخول، وشاف علامة **Pre-release**، ونزّل الـ zip وشغّل منه الـ 321 تيست على Linux. أول تشغيل من الـ zip على جهاز Windows مافيهوش Stallmark لسه ما اتجربش.
+**واتأكدنا من إيه بعدها:** Claude فتح الصفحة من غير تسجيل دخول، وشاف علامة **Pre-release**، ونزّل الـ zip وشغّل منه الـ 321 تيست على Linux. أول تشغيل من الـ zip على Windows نضيف اتجرب بعدها، يوم 30 ديسمبر ([المرحلة 16](04-story.ar.md)).
 
-**ليه pre-release مش release عادي؟** لأنه اتجرّب على لابتوب Windows واحد بس، وأول تسجيل حقيقي عليه كشف غلطة. مايصحش نقول "نهائي" بدري كده.
+**ليه pre-release مش release عادي؟** لأنه وقتها كان اتجرّب على لابتوب Windows واحد بس، وأول تسجيل حقيقي عليه كشف غلطة. مايصحش نقول "نهائي" بدري كده.
 
 ## إزاي تعمل Release بنفسك
 
@@ -177,7 +177,7 @@ Drop a packet capture, HAR, or other supported file, and it tells you
 which step of a slow request took the time.
 
 Start on Windows
-1. Install Python 3.10 or newer (tick "Add python.exe to PATH").
+1. Install Python 3.10 or newer from python.org.
    For network captures, install Wireshark too.
 2. Under Assets, download "Source code (zip)". Right-click it and
    choose Extract All.
@@ -193,7 +193,7 @@ Start on Windows
 
 **لو غلطت:** تقدر تعدّلها أو تمسحها من نفس الصفحة. لو حد نزّل الملف قبلها، النسخة بتفضل عنده.
 
-**بعد ما تتأكد إنها تمام:** تعمل release جديد برقم `v0.4.0` من غير علامة pre-release. وقبلها رقم النسخة جوه الكود لازم يتغير لـ `0.4.0`. وقبلها فيه `v0.4.0-rc2`: الرقم ده موجود جوه الكود دلوقتي، لأن حاجات كتير اتضافت بعد `rc1` (من PR 32 لـ PR 36). نفس الخطوات بس بالرقم الجديد.
+**النسخ اللي بعدها:** `v0.4.0-rc2` اتنشرت يوم 29 ديسمبر، لأن حاجات كتير اتضافت بعد `rc1` (من PR 32 لـ PR 37). و `v0.4.0` هي النهائية، بعد تجربة Windows النضيف. عشان تعمل نسخة نهائية: غيّر الرقم جوه الكود الأول (`pyproject.toml` و `nir/__init__.py`)، وامشي على نفس الخطوات بالرقم الجديد، وسيب مربع pre-release فاضي.
 
 ## إزاي تخلي الريبو كله Public بنفسك
 
