@@ -128,8 +128,9 @@ foreach ($c in 'python', 'py') { Note "$c is now: $((Get-Command $c -ErrorAction
 
 Write-Host "== First start: a double-click"
 Check 'the page opens after a double-click' (Double-Click $start 'first-start')
-$edge = @(Windows | Where-Object { $_ -match 'Stallmark' -and $_ -notmatch '^(cmd|WindowsTerminal|OpenConsole|conhost)' })
-Check 'the browser opened by itself on Stallmark' ($edge.Count -gt 0) ($edge -join '; ')
+Start-Sleep 10; Shot 'first-start-3'; Windows | ForEach-Object { Note "window: $_" }
+$browser = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(msedge|chrome|firefox)' -and $_.CommandLine -match '127\.0\.0\.1:8765' })
+Check 'the browser opened by itself on the page' ($browser.Count -gt 0) (($browser | Select-Object -First 1).Name)
 if (-not (Test-Path "$root\.venv\Scripts\nir.exe")) {
     Stop-Stallmark; Write-Host '-- the same start, as text:'; Write-Host (Run-Text $start 120).Text
     Note 'going on after one normal start of Python'

@@ -41,14 +41,14 @@
 
 ## محتاج إيه على الجهاز؟
 
-- **Python** نسخة 3.10 أو أحدث. من [python.org](https://www.python.org/downloads/). وانت بتسطّبه علّم على **Add python.exe to PATH**.
+- **Python** نسخة 3.10 أو أحدث. من [python.org](https://www.python.org/downloads/). دوس زرار التنزيل الرئيسي وسطّبه. لو ظهرلك اختيار **Add python.exe to PATH** علّم عليه. الأحدث مافيهوش الاختيار ده ومش محتاج حاجة.
 - **Wireshark**، بس لو هتفتح ملفات pcap أو pcapng. من [wireshark.org](https://www.wireshark.org/download.html). جواه برنامج اسمه TShark هو اللي بنستخدمه.
 - متصفح.
 
 ## تشغّله على Windows
 
 1. افتح فولدر المشروع. أول مرة؟ افتح [المشروع على GitHub](https://github.com/ahmedshaaban57/network-incident-recorder)، ودوس الزرار الأخضر **Code**، وبعده **Download ZIP**. اضغط على الـ zip كليك يمين واختار **Extract All**، وافتح الفولدر اللي طلع. البرنامج مابيشتغلش من جوه الـ zip.
-2. دبل كليك على **`START_NIR.bat`**.
+2. دبل كليك على **`START_NIR.bat`**. لو Windows طلّعلك **Open File - Security Warning**، دوس **Run**. هو بيسأل السؤال ده عن أي ملف تشغيل جاي من الإنترنت. والملف نص مفتوح، تقدر تقراه في Notepad الأول.
 3. أول مرة بس هيسطّب نفسه جوه الفولدر، وده بياخد حوالي دقيقة ومحتاج إنترنت.
 4. المتصفح هيفتح لوحده على `http://127.0.0.1:8765/`‎، وهتشوف اسم Stallmark فوق.
 5. سيب الشباك الأسود مفتوح طول ما انت شغال. لما تخلص اقفله.
@@ -280,8 +280,8 @@ HAR من المتصفح (Chrome و Edge و Brave و Firefox)، curl، k6، black
 
 | اللي شفته | السبب | الحل |
 |---|---|---|
-| `Python missing` أو الشباك بيقفل | Python مش متسطب أو مش في الـ PATH | سطّبه وعلّم على Add python.exe to PATH |
-| `tshark not found` | Wireshark مش موجود | سطّب Wireshark وشغّل تاني |
+| `Python missing` أو الشباك بيقفل | Python مش متسطب أو مش في الـ PATH | سطّبه من python.org (ولو شفت Add python.exe to PATH علّم عليه)، ودبل كليك على START_NIR.bat تاني |
+| `TShark was not found` | Wireshark مش موجود | سطّب Wireshark وشغّل تاني |
 | العنوان 8766 بدل 8765 | برنامج تاني ماسك 8765 | عادي، استخدم العنوان المكتوب في الشباك |
 | `not a recognised evidence format` | نوع الملف مش مدعوم | بص على الأنواع اللي فوق |
 | `the folder ... does not exist` | المكان اللي بعد `--db` غلط | اعمل الفولدر، أو صلّح المكان |

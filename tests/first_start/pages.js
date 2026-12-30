@@ -8,6 +8,7 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
 (async () => {
   const browser = await chromium.launch({ channel: 'msedge' });
   const page = await (await browser.newContext({ viewport: { width: 1180, height: 900 } })).newPage();
+  page.setDefaultTimeout(15000);
   page.on('pageerror', e => check('no script error', false, e.message));
   const outside = [];
   page.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('data:')) outside.push(r.url()); });
@@ -19,8 +20,8 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
     const more = page.locator('summary', { hasText: 'Add another file' });
     if (await more.count()) await more.first().click();
     await page.setInputFiles('#files', capture);
-    await page.fill('input[name=branch]', 'lab');
-    await page.fill('input[name=service]', 'web');
+    await page.fill('input[name=branch]:visible', 'lab');
+    await page.fill('input[name=service]:visible', 'web');
     await page.click('text=Find where the delay started');
     await page.waitForLoadState();
     return text();
@@ -41,7 +42,7 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
       await go('/examples');
       await page.click(`button[value="${name}"]`);
       await page.waitForLoadState();
-      const answer = await page.locator('.hero h2, .hero h1').first().innerText().catch(() => '');
+      const answer = await page.locator('.hero .answer').first().innerText().catch(() => '');
       check(`example ${name}`, answer.length > 10 && (name !== 'slow-server' || answer.includes('3,204 ms')), answer);
     }
     const said = await upload();
@@ -60,4 +61,4 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
   check('no request left this computer', outside.length === 0, outside[0]);
   await browser.close();
   process.exitCode = bad ? 1 : 0;
-})().catch(e => { check('the browser run finished', false, e.stack); process.exitCode = 1; });
+})().catch(e => { check('the browser run finished', false, e.stack); process.exit(1); });

@@ -74,7 +74,7 @@ exit /b 0
 echo.
 echo Stallmark could not be installed. The message above says why. The usual fixes:
 echo   - Python missing: install Python 3.10 or newer from https://www.python.org/downloads/
-echo     and tick "Add python.exe to PATH" in the installer. Then double-click START_NIR.bat again.
+echo     If its installer shows the box "Add python.exe to PATH", tick it. Then double-click START_NIR.bat again.
 echo   - No internet: the first start downloads setuptools once; connect and try again.
 if not defined NIR_NO_PAUSE pause
 exit /b 1

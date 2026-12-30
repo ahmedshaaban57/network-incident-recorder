@@ -39,14 +39,14 @@ If the recording lacks one of the two moments, the step is **unknown**. Stallmar
 
 ## What you need
 
-- **Python** 3.10 or newer, from [python.org](https://www.python.org/downloads/). In the installer, tick **Add python.exe to PATH**.
+- **Python** 3.10 or newer, from [python.org](https://www.python.org/downloads/). Press its main download button and install. If the installer shows the box **Add python.exe to PATH**, tick it; the newer one has no such box and needs nothing.
 - **Wireshark**, only for pcap and pcapng files, from [wireshark.org](https://www.wireshark.org/download.html). Stallmark uses the TShark program inside it.
 - A web browser.
 
 ## Start it on Windows
 
 1. Open the project folder. New here? Open the [project on GitHub](https://github.com/ahmedshaaban57/network-incident-recorder), press the green **Code** button, then **Download ZIP**. Right-click the zip and choose **Extract All**, then open the extracted folder. It does not work from inside the zip.
-2. Double-click **`START_NIR.bat`**.
+2. Double-click **`START_NIR.bat`**. If Windows shows **Open File - Security Warning**, press **Run**. Windows asks this about every program file that came from the internet, and the file is open text: you can read it in Notepad first.
 3. The first time, it installs itself inside the folder. This takes about a minute and needs the internet.
 4. Your browser opens on `http://127.0.0.1:8765/` with the Stallmark name at the top.
 5. Keep the black window open while you work. Close it when you finish.
@@ -264,8 +264,8 @@ Both are in the project folder and Git is set to ignore them.
 
 | You see | Why | Do this |
 |---|---|---|
-| `Python missing`, or the window closes | Python is absent or not on PATH | Install it and tick Add python.exe to PATH |
-| `tshark not found` | Wireshark is missing | Install Wireshark and start again |
+| `Python missing`, or the window closes | Python is absent or not on PATH | Install it from python.org (tick Add python.exe to PATH if you see it), then double-click START_NIR.bat again |
+| `TShark was not found` | Wireshark is missing | Install Wireshark, close Stallmark and start it again |
 | Address 8766 instead of 8765 | Another program uses 8765 | Fine, use the address in the window |
 | `not a recognised evidence format` | Unsupported file | See the types above |
 | `the folder ... does not exist` | The path after `--db` is wrong | Create the folder, or correct the path |
