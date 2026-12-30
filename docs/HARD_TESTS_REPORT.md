@@ -5,10 +5,10 @@ Numbers are copied from real runs; nothing was tuned after seeing results. Detai
 `tests/hard/REPORT_LAB.md` (lab) and `tests/hard/REPORT_DATA.md` (data), raw totals in
 `tests/hard/results/summary.json`. How to run: `tests/hard/README.md`.
 
-## Results now (29 December 2026, version 0.4.0rc2)
+## Results now (30 December 2026, version 0.4.1)
 
-The whole suite was run again after the last features and fixes. Version 0.4.0 differs from it only in the texts of a few
-messages and in closing a damaged database, so it was not repeated for that.
+The whole suite was run again after the change that reads a capture with several TSharks side by side. Every group gave the
+same totals as on 29 December (version 0.4.0rc2), and every lab capture gives exactly the same events both ways (`tests/test_split.py`).
 
 | part | group | cases | pass | fail | not run |
 |---|---|---:|---:|---:|---:|
@@ -30,8 +30,8 @@ messages and in closing a damaged database, so it was not repeated for that.
   stopped, and its DNS and TCP numbers stay.
 - **Not run:** 12 lab runs that would repeat others or cannot be done with Chrome, and 24 checks on captures that hold nothing to
   check. Each has its reason in the two reports.
-- **The 427 MB capture** (limit 4 GiB of memory): conversion 389 s and 3.65 GiB, import 129 s and 0.02 GiB, summary 74 s and
-  2.66 GiB. During the work it failed twice, with 4.21 GiB (conversion) and 4.44 GiB (summary), because the new features kept more
+- **The 427 MB capture** (limit 4 GiB of memory): conversion 262 s and 3.73 GiB (all TSharks included), import 94 s and
+  0.02 GiB, summary 79 s and 2.66 GiB. One day earlier, with one TShark at a time: 389 s, 129 s and 74 s. During the work it failed twice, with 4.21 GiB (conversion) and 4.44 GiB (summary), because the new features kept more
   about every connection. The limit was not moved; the program was changed.
 
 ### Mutation tests: do the tests notice a bug?

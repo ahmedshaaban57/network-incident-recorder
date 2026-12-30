@@ -109,7 +109,7 @@ Full report with every failure and its root cause: [`docs/HARD_TESTS_REPORT.md`]
 | **all** | **3009** | **2965** | **8** | **36** |
 
 None of the 8 failures is a wrong number: 3 are Chrome's own behaviour and 5 are a wrong expectation of our lab. "Not run" means
-that the capture holds nothing to check, or that a run would repeat another. Besides these there are 459 normal tests, and
+that the capture holds nothing to check, or that a run would repeat another. Besides these there are 469 normal tests, and
 mutation tests: bugs put in on purpose, to see whether the tests notice.
 
 ## Honest limitations
@@ -133,8 +133,8 @@ mutation tests: bugs put in on purpose, to see whether the tests notice.
 - **Few Windows computers.** On one Windows laptop the viewer opened in English and Arabic, adding a
   file gave the right answer for the lab capture, and the Compare page, the desktop icon, the sync at
   start and the live check worked. A real recording with `RECORD_WITH_KEYS.bat` there gave the
-  server's time, after a fault with packets captured out of order was fixed. All 459 normal tests were also run there: 457 passed
-  and 2 were skipped (458 and 1 on the clean Windows 11 below). The first start from the zip was also tried on clean Windows 11 and
+  server's time, after a fault with packets captured out of order was fixed. The 459 normal tests of version 0.4.0 were also run there: 457 passed
+  and 2 were skipped (of the 469 now, 468 and 1 on the clean Windows 11 below). The first start from the zip was also tried on clean Windows 11 and
   Windows Server 2025 machines of GitHub, without Python and Wireshark at first (`tests/first_start`). Those are virtual
   machines: no second real computer has been tried.
 
