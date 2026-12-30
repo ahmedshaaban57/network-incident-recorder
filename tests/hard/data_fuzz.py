@@ -279,9 +279,6 @@ def one_case(kind, i, work_root, seed=SEED, timeout=TIMEOUT):
         if cli in ("import",):
             steps.append(("import", base + ["import", infile]))
         elif cli == "add":
-            files = [infile]
-            if "tls-keylog" in desc or "conn.log" in desc:
-                pass
             steps.append(("add", base + ["add", infile, "--branch", BRANCH, "--service", SERVICE]))
         else:
             out = os.path.join(work, "out.jsonl")

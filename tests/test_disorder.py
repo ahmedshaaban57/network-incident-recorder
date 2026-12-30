@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from contextlib import closing
 
-from helpers import HAVE_TSHARK, ROOT, rewrite_pcap, swapped, without
+from helpers import HAVE_TSHARK, ROOT, rewrite_pcap, swapped, tshark_that, without
 from nir import hints, importer, store, timeline
 from nir.adapters import pcap
 
@@ -70,22 +70,22 @@ class Disorder(unittest.TestCase):
         self.assertAlmostEqual(got["lab-005", "app"], self.durations(PLAIN)["lab-005", "app"], delta=0.1)
 
     def test_a_tshark_without_the_setting_still_reads_the_capture(self):
-        real, asked = pcap._run_to_file, []
+        real, asked = pcap._run, []
 
-        def old_tshark(cmd, out):
+        def old_tshark(cmd):
             if "tcp.reassemble_out_of_order:TRUE" in cmd:
                 asked.append(cmd)
-                return 1, "tshark: unknown preference"
-            return real(cmd, out)
-        pcap._run_to_file = old_tshark
-        self.addCleanup(setattr, pcap, "_run_to_file", real)
+                return tshark_that("", 1, "tshark: unknown preference")
+            return real(cmd)
+        pcap._run = old_tshark
+        self.addCleanup(setattr, pcap, "_run", real)
         self.assertTrue(self.durations(self.altered(TLS, swapped((10, 11))), TLS_KEYS))
         self.assertTrue(asked)
 
     def test_an_orderly_capture_is_read_once(self):
-        real, runs = pcap._run_to_file, []
-        pcap._run_to_file = lambda cmd, out: runs.append(1) or real(cmd, out)
-        self.addCleanup(setattr, pcap, "_run_to_file", real)
+        real, runs = pcap._run, []
+        pcap._run = lambda cmd: runs.append(1) or real(cmd)
+        self.addCleanup(setattr, pcap, "_run", real)
         pcap.convert(PLAIN, "b", "s")
         self.assertEqual(len(runs), 1)
 

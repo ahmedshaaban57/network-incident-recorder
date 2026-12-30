@@ -1,6 +1,6 @@
 # REA analysis report (Reverse Engineer Anything)
 
-Audit of commit `c164f92`, 2026-12-12. English first, then Egyptian Arabic. Source of every claim: the raw transcripts in `docs/evidence/rea-7.0.0/` and `docs/evidence/rea-7.1.0/`, `docs/UPSTREAM_FINDINGS.md`, and three new live calls I made during this audit. Nothing here is simulated.
+Audit of commit `c164f92`, 2026-12-12. English first, then Egyptian Arabic. Source of every claim: the raw transcripts in `docs/evidence/rea-7.0.0/` (now only in the Git history) and `docs/evidence/rea-7.1.0/`, `docs/UPSTREAM_FINDINGS.md`, and three new live calls I made during this audit. Nothing here is simulated.
 
 تقرير عن استخدام REA في المشروع. الإنجليزي الأول وبعده المصري. كل كلمة هنا مصدرها ملفات التسجيل الأصلية في `evidence/` أو 3 نداءات حية أنا عملتها في المراجعة. مفيش حاجة متفبركة.
 

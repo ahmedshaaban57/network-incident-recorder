@@ -79,7 +79,6 @@ class HarAgainstRea(unittest.TestCase):
         span = (t.last_us - t.first_us) / 1000
         self.assertLess(abs(span - curl_total_ms), max(5, 0.1 * curl_total_ms))
         # derived app (wait - connect) agrees with curl's time to first byte after connect
-        w = curl_runs("curl-har-001.json")[0]
         self.assertAlmostEqual(t.phases["app"].duration_ms,
                                float(lits["/timings/wait"] - lits["/timings/connect"]), places=3)
         self.assertLess(t.phases["app"].duration_ms, 10)

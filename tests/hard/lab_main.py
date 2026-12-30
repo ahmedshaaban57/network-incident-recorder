@@ -1,9 +1,7 @@
 """Part `lab`: known-answer scenarios through the delay engine, compared with independent oracles."""
-import json
 import os
 import shutil
 import statistics
-import sys
 import time
 
 from . import lab_judge, lab_nir, lab_oracles as oracles

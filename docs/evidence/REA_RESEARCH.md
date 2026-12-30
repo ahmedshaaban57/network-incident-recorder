@@ -1,7 +1,7 @@
 # REA research summary
 
 Only real REA calls are listed. Raw transcripts are in `docs/evidence/rea-7.1.0/` (calls 00-18) and
-`docs/evidence/rea-7.0.0/` (first exploration). Full write-ups: `docs/UPSTREAM_FINDINGS.md`.
+`docs/evidence/rea-7.0.0/` (first exploration; now only in the Git history, see `docs/UPSTREAM_FINDINGS.md`). Full write-ups: `docs/UPSTREAM_FINDINGS.md`.
 Non-REA research (versions, licenses, competitors): `docs/evidence/RESEARCH.md`.
 
 ## Availability

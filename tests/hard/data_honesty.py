@@ -10,8 +10,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import sys
-import tempfile
 
 from .data_common import (BRANCH, ROOT, SERVICE, analyse_lines, case, have_pcap_tools, ingest, importer,
                           run, store, tool, tshark_fields)
@@ -241,8 +239,6 @@ def packet_cases(pcap_rel, keylog_rel, workdir):
             targets.append(("DNS answer" + ("" if len(frames) == 1 else " (one of several)"), fn, "dns", "end"))
     # first response byte: NIR's own claim of the frame is used only to find the request; the frame
     # deleted is the first server payload frame tshark sees on that stream after the request.
-    first_data = {}
-    starts = {}
     for t in base.requests:
         for ev in t.events:
             if ev.phase == "app" and ev.edge == "end" and ev.observer.startswith("pcap"):

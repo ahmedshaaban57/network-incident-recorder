@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 import pcapgen as g
-from helpers import HAVE_TSHARK, ROOT
+from helpers import HAVE_TSHARK, ROOT, tshark_that
 from nir.adapters import pcap, pcap_split
 
 E = os.path.join(ROOT, "evidence")
@@ -56,6 +56,27 @@ class SameResult(unittest.TestCase):
                           ("lab-network/loss-everywhere.pcap", None), ("lab-browser-h2-h3/firefox-far.pcap", None)):
             with self.subTest(path):
                 self.same(os.path.join(E, path), os.path.join(E, key) if key else None)
+
+    def test_side_by_side_gives_what_one_read_gives(self):
+        # What a capture of ordinary size goes through: four TSharks at once, all UDP in one part.
+        import glob
+        for path in glob.glob(os.path.join(E, "lab*", "*.pcap")):
+            if "lab-network" in path and "slight-loss" not in path:   # six captures of one kind: one is enough
+                continue
+            keys = [k for k in (path[:-5] + "-keylog.txt", os.path.join(os.path.dirname(path), "tls-keylog.txt")) if os.path.isfile(k)]
+            with self.subTest(os.path.relpath(path, E)):
+                results = []
+                for plan in ((1, 1, False), (4, 4, True)):
+                    with mock.patch.object(pcap_split, "plan", return_value=plan):
+                        results.append(pcap.convert(path, "b", "s", keylog=keys[0] if keys else None))
+                self.assertEqual(*results)
+
+    def test_a_part_that_cannot_be_read_is_an_error(self):
+        path, broken = os.path.join(E, "lab-tls", "tls.pcap"), tshark_that("[]", 3, "tshark: broken")
+        with mock.patch.object(pcap_split, "plan", return_value=(4, 2, True)), \
+                mock.patch.object(pcap, "_run", side_effect=lambda cmd: broken), \
+                self.assertRaisesRegex(pcap.PcapError, "broken"):
+            pcap.convert(path, "b", "s")
 
     def flows(self):
         return [f for i in range(12) for f in g.http_flow(1000 + i * 0.05, sport=40000 + i,
@@ -111,6 +132,7 @@ class SameResult(unittest.TestCase):
 class HowManyParts(unittest.TestCase):
     def test_small_file_is_not_divided(self):
         self.assertEqual(pcap_split.parts_needed(os.path.join(E, "lab-h2-h3", "h2.pcap")), 1)
+        self.assertEqual(pcap_split.plan(os.path.join(E, "lab-h2-h3", "h2.pcap")), (1, 1, False))
 
     def test_by_packets_and_by_bytes(self):
         path = os.path.join(E, "lab-h2-h3", "h2.pcap")    # 182 packets, 257,789 bytes

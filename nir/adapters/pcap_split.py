@@ -12,7 +12,10 @@ fragments, IPv6 extension headers or a UDP tunnel (VXLAN, Geneve), the whole cap
 address pair only. An ICMP error goes with the connection it is about. A link type this module does
 not know is not divided at all.
 
-One thing can move between parts: a QUIC connection that changes its address on the way (a laptop
+A capture that would fit in one go is divided too, when it is long enough to be worth it: TShark works
+on one processor core, so four of them side by side are about three times faster (`plan`).
+
+One thing can move between the parts of a really big capture: a QUIC connection that changes its address on the way (a laptop
 that switches network). Its packets after the change are then read as an unknown connection.
 """
 from __future__ import annotations
@@ -22,6 +25,8 @@ import struct
 import zlib
 from array import array
 
+WORTH_IT = 20_000      # packets; a smaller capture takes TShark about two seconds
+READERS = 4            # more TSharks than this would mostly wait for each other
 PART_PACKETS = 1_000_000
 PART_BYTES = 400 * 1024 * 1024
 _ETHERNET, _RAW, _NULL, _SLL, _SLL2 = 1, (101, 12, 14, 228, 229), (0, 108), 113, 276
@@ -168,10 +173,24 @@ def parts_needed(path: str, part_packets: int = PART_PACKETS, part_bytes: int = 
     return max(-(-packets // part_packets), -(-size // part_bytes))
 
 
-def split(path: str, folder: str, n: int) -> tuple[list[Part], dict]:
+def plan(path: str) -> tuple[int, int, bool]:
+    """(parts, how many TSharks at once, keep all UDP in one part). TShark uses one processor core, so
+    parts read side by side are faster. Together they never hold more packets than one part of
+    parts_needed(), so this needs no more memory than reading one after another."""
+    needed, readers = parts_needed(path), min(READERS, os.cpu_count() or 1)
+    if needed > 1:
+        return needed * readers, readers, False
+    if readers > 1 and parts_needed(path, part_packets=WORTH_IT) > 1:
+        return readers, readers, True
+    return 1, 1, False
+
+
+def split(path: str, folder: str, n: int, udp_together: bool = False) -> tuple[list[Part], dict]:
     """Write `n` part files into `folder`. Also returns, for TCP connections whose first packet is a
     bare ACK (which NIR's filter leaves out), the frame number of that packet: TShark numbers
-    connections by their first packet."""
+    connections by their first packet. With `udp_together` (the capture could be read in one go, and is
+    divided only to be faster) nothing at all may differ from one read: all UDP goes to the first part, so
+    a QUIC connection that changes its address stays whole, and what needs address pairs is not divided."""
     for by_pair in (False, True):
         parts = [Part(os.path.join(folder, f"part{i}.pcap")) for i in range(n)]
         quiet: dict = {}
@@ -193,6 +212,8 @@ def split(path: str, folder: str, n: int) -> tuple[list[Part], dict]:
                     frame += 1
                     at = _ip_offset(link, data)
                     key, tcp = (None, False) if at is None else _flow(data, at, by_pair)
+                    if key is _LOOSE and udp_together:
+                        raise CannotSplit("packets without ports")
                     if key is _LOOSE:
                         loose = True
                         break
@@ -202,6 +223,8 @@ def split(path: str, folder: str, n: int) -> tuple[list[Part], dict]:
                             seen.add(k)
                             if _bare_ack(data, at):
                                 quiet[k] = frame
+                    if udp_together and key and len(key) in (13, 37) and key[-1] == 17:
+                        key = None
                     part = parts[zlib.crc32(key) % n] if key else parts[0]
                     part.file.write(raw)
                     part.frames.append(frame)

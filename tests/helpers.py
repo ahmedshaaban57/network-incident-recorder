@@ -59,3 +59,11 @@ def swapped(*pairs):
 def without(*frames):
     """An `order` for rewrite_pcap: these packets are missing."""
     return lambda count: [(p, p) for p in range(1, count + 1) if p not in frames]
+
+
+def tshark_that(stdout, returncode=0, stderr=""):
+    """A stand-in for one TShark run: a real program with this output, error text and exit status."""
+    import sys
+    from nir.adapters import pcap
+    code = f"import sys; sys.stdout.write({stdout!r}); sys.stderr.write({stderr!r}); sys.exit({returncode})"
+    return pcap._run([sys.executable, "-c", code])

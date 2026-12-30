@@ -1,5 +1,6 @@
 """`nir add` and the viewer's upload form: detect, convert and import evidence in one step (non-REA)."""
 import io
+import json
 import os
 import re
 import tempfile
@@ -13,7 +14,7 @@ from contextlib import closing, redirect_stdout
 from http.server import ThreadingHTTPServer
 
 from helpers import HAVE_TSHARK, ROOT
-from nir import cli, ingest, store
+from nir import cli, importer, ingest, store
 from nir.timeline import analyse
 from nir.web import make_handler, read_multipart
 
@@ -93,6 +94,19 @@ class AddCommand(unittest.TestCase):
         root = self.db + ".evidence"
         batch, = os.listdir(root)
         self.assertEqual(sorted(os.listdir(os.path.join(root, batch))), ["k6-out.json", "k6-out.json.nir.jsonl"])
+
+    def test_a_big_converted_file_is_kept_compressed(self):
+        path = os.path.join(self.tmp.name, "x.nir.jsonl")
+        line = json.dumps({"ts": "2026-01-01T00:00:00Z", "branch": "b", "service": "s", "phase": "dns", "edge": "start", "request_id": "%05d"})
+        with open(path, "w") as fh:
+            fh.write("".join(line % i + "\n" for i in range(12_000)))
+        plain = importer.import_file(store.connect(":memory:"), path)
+        small = ingest._smaller(path)
+        self.assertEqual((small, os.path.exists(path)), (path + ".gz", False))
+        self.assertLess(os.path.getsize(small), 100_000)
+        conn = store.connect(":memory:")
+        self.assertEqual(importer.import_file(conn, small).events, plain.events)
+        self.assertEqual(conn.execute("SELECT line_no FROM events WHERE request_id = '00041'").fetchone()[0], 42)
 
     def test_curl_with_sidecar_and_zeek_folder(self):
         rc, out = self.run_cli("add", os.path.join(EV, "compare", "curl-001.json"),

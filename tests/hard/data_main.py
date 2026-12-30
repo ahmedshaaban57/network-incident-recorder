@@ -8,12 +8,10 @@ Writes <out-dir>/data.json and (next to this file) REPORT_DATA.md. Exit code 0 e
 from __future__ import annotations
 
 import argparse
-import collections
 import datetime
 import json
 import os
 import platform
-import re
 import shutil
 import sys
 import tempfile
@@ -76,7 +74,6 @@ def run(args) -> dict:
             say("== public captures")
             cases += data_public.run_all(work)
             lab = os.path.join(ROOT, "fixtures", "lab-capture", "capture.pcap")
-            cache = os.path.join(os.environ.get("NIR_HARD_CACHE") or os.path.join(os.path.expanduser("~"), ".cache", "nir-hard"), "pub")
             from . import data_captures
             by = {c["name"]: c for c in data_captures.load()}
             targets = [("lab-capture", lab)]
