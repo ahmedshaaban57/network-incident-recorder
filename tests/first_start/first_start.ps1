@@ -176,7 +176,7 @@ Push-Location $root
 $log = "$Shots\tests.txt"
 cmd /c "`"$root\.venv\Scripts\python.exe`" -m unittest discover -s tests -v > `"$log`" 2>&1"
 Check 'all tests' ($LASTEXITCODE -eq 0) ((Get-Content $log | Select-Object -Last 3) -join ' ')
-Get-Content $log | Select-String '^(ERROR|FAIL):|skipped' | ForEach-Object { Write-Host $_ }
+Get-Content $log | Select-String '^(ERROR|FAIL):|skipped' -Context 0, 14 | ForEach-Object { if ($_.Line -match '^(ERROR|FAIL):') { Write-Host $_ } else { Write-Host $_.Line } }
 Pop-Location
 
 Write-Host "== $script:bad failed"

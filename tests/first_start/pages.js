@@ -22,7 +22,7 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
     await page.setInputFiles('#files', capture);
     await page.fill('input[name=branch]:visible', 'lab');
     await page.fill('input[name=service]:visible', 'web');
-    await page.click('text=Find where the delay started');
+    await page.locator('form.add button.btn').click();
     await page.waitForLoadState();
     return text();
   };
@@ -47,7 +47,7 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
     }
     const said = await upload();
     await shot('capture-without-wireshark');
-    check('a capture without Wireshark: the page says what to install', /Wireshark/.test(said) && /install/i.test(said), said);
+    check('a capture without Wireshark: the page says what to install', /install Wireshark from/.test(said), (said.match(/.*TShark.*/) || [said])[0]);
   } else {
     if (stage === 'tshark') {
       const said = await upload();

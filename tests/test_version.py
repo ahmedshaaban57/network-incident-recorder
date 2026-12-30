@@ -81,7 +81,7 @@ function global:New-Object { param($ComObject)
 
     def run_script(self, *args):
         command = ("" if os.name == "nt" else self.FAKE) + f"& '{SCRIPTS / 'desktop-icon.ps1'}' {' '.join(args)}; exit $LASTEXITCODE"
-        run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-Command", command], capture_output=True, text=True, timeout=120)
+        run = subprocess.run([POWERSHELL, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command], capture_output=True, text=True, timeout=120)
         return run.returncode, run.stdout + run.stderr
 
     def test_make_twice_and_remove(self):
