@@ -92,4 +92,7 @@ Running total must stay under 1 GB. Sizes are download sizes as reported by the 
 | `START_PROJECT.bat` was removed | `START_NIR.bat` does the same and more; two start files confused the reader. |
 | Old plans, reports and the clean-up list moved to `docs/archive/`; the long command reference moved from the README to `docs/REFERENCE.md` | A stranger should see only what is true today. Nothing was deleted. |
 | The limit for the 427 MB capture stayed at 4 GiB when the new features went over it; the program was changed instead: a connection is stored in a smaller form, and the original lines are loaded only for the pages that show them | Raising a limit to make a test pass hides the problem. |
+| Captures of more than 20,000 packets are read by up to four TSharks side by side (30 December) | TShark uses one core: 163,840 packets took 23 s and now take 15 s, with an identical result. Together they hold no more packets than one part did before. All UDP stays in one part, so a QUIC connection that changes its address is still whole. |
+| TShark's output is read from a pipe, not from a temporary file (30 December) | The file was about six times the size of the capture. The time is the same. |
+| A converted file over 1 MiB is kept as `.nir.jsonl.gz` (30 December) | 91 MB became 3 MB, and its line numbers stay valid. Small ones stay plain text, so anyone can open them. |
 | The Word copies are made by `tools/make_word.py` and are not kept in the repository | A second copy of the same text would go out of date. |

@@ -15,5 +15,7 @@ Read them in order. No networking knowledge is needed.
 | 9 | [الأخطاء والتيستات ونتايجها](09-bugs-and-tests.ar.md) | [Hard tests report](../docs/HARD_TESTS_REPORT.md) |
 | 10 | [المنافسين وحدود المشروع](10-competitors-and-limits.ar.md) | [Competitor study](../docs/COMPETITOR_STUDY.md) |
 | 11 | [قاموس الكلمات](11-glossary.ar.md) | [Every concept, from zero](01-concepts.en.md) |
+| 12 | [ابنيه لوحدك من الصفر، والكود مشروح](12-build-from-zero.ar.md) | The code blocks of the Arabic page are in English |
+| 13 | [كل ملف في المشروع بيعمل إيه](13-every-file.ar.md) | [How the code works inside](05-how-the-code-works.en.md) |
 
 Just want to run it? See [how-to-use](../how-to-use/README.md).
