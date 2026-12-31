@@ -250,7 +250,7 @@ def run_tshark(path: str, tshark: str | None = None, keylog: str | None = None,
     time order (merged captures, some capture cards) gave fewer or different numbers (hard-test bug
     O1). Such a file is read through a copy sorted by time with `reordercap` (part of every TShark
     install); frame numbers are mapped back to the original file, and a note says so."""
-    tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    tshark = _find_tshark(tshark)
     if not tshark:
         raise PcapError("TShark was not found. It is a part of Wireshark: install Wireshark from "
                         "https://www.wireshark.org/download.html (Linux: sudo apt install tshark), then close Stallmark and start it again")
@@ -639,8 +639,16 @@ def _iter_json_array(fh, chunk: int = 1 << 20):
         yield obj
 
 
+def _find_tshark(tshark: str | None = None) -> str | None:
+    """The TShark to use. Wireshark's Windows installer does not add it to PATH, so its normal
+    folder is tried last."""
+    found = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    usual = os.path.join(os.environ.get("ProgramFiles") or "", "Wireshark", "tshark.exe")
+    return found or (usual if os.environ.get("ProgramFiles") and os.path.isfile(usual) else None)
+
+
 def tshark_version(tshark: str | None = None) -> str:
-    tshark = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    tshark = _find_tshark(tshark)
     out = subprocess.run([tshark, "--version"], capture_output=True, text=True).stdout
     return out.splitlines()[0] if out else "unknown"
 
@@ -1231,7 +1239,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         st["exchanges"] = (h2_exchanges(st["h2"], st["server_port"]) if st["h2"] and not st["requests"]
                            else _http1_exchanges(st, by_frame))
     quic = _quic_connections(rows)
-    tool = tshark or os.environ.get("NIR_TSHARK") or shutil.which("tshark")
+    tool = _find_tshark(tshark)
     programs = pcap_programs.Programs(rows, not _UNKNOWN.get(tool, set()) & set(pcap_programs.FIELDS))
     program_of: dict[str, dict] = {}   # connection -> the event fields that name its program
     network = network_record(rows, streams, quic, txs, base, f"pcap:{tag}:network")

@@ -209,8 +209,9 @@ Ahmed said: "take it to the point where it is really finished". So we looked at 
 
 11. **A last look at speed and size** (30 December). We measured first and changed second. Almost all the time went into TShark, which uses one processor core, so now up to four of them work side by side: a file of 164,000 packets went from 23 seconds to 15. A big converted file is kept compressed (91 MB became 3). Code and files that nobody used are gone, and the pictures are a third of their size. **The most important step:** we compared the results before and after, byte by byte. Speed that changes the answer is worth nothing.
 12. **"Could I build it alone?"** Ahmed asked, so there is now [a small version to build from zero](12-build-from-zero.ar.md) (in Arabic, with a test that runs the code on that very page) and [a page about every file](13-every-file.ar.md).
+13. **An update that stopped halfway** (31 December). The sync on the laptop brought the new files, but Git could not write its own records, so it believed Ahmed had changed the files. We do not know the original cause. The script now finishes such an update by itself, but only if every file is exactly the old or the new version. If you typed even one letter of your own, it touches nothing. The program also finds Wireshark in its normal Windows folder from the command line now.
 
-**469 tests**.
+**474 tests**.
 
 **Why this order?** Features before tests, so that we do not test something that will change. The books last, so that the pictures and numbers come from the final version.
 

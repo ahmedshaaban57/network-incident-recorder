@@ -100,13 +100,14 @@ class AddCommand(unittest.TestCase):
         line = json.dumps({"ts": "2026-01-01T00:00:00Z", "branch": "b", "service": "s", "phase": "dns", "edge": "start", "request_id": "%05d"})
         with open(path, "w") as fh:
             fh.write("".join(line % i + "\n" for i in range(12_000)))
-        plain = importer.import_file(store.connect(":memory:"), path)
+        with closing(store.connect(":memory:")) as conn:
+            plain = importer.import_file(conn, path)
         small = ingest._smaller(path)
         self.assertEqual((small, os.path.exists(path)), (path + ".gz", False))
         self.assertLess(os.path.getsize(small), 100_000)
-        conn = store.connect(":memory:")
-        self.assertEqual(importer.import_file(conn, small).events, plain.events)
-        self.assertEqual(conn.execute("SELECT line_no FROM events WHERE request_id = '00041'").fetchone()[0], 42)
+        with closing(store.connect(":memory:")) as conn:
+            self.assertEqual(importer.import_file(conn, small).events, plain.events)
+            self.assertEqual(conn.execute("SELECT line_no FROM events WHERE request_id = '00041'").fetchone()[0], 42)
 
     def test_curl_with_sidecar_and_zeek_folder(self):
         rc, out = self.run_cli("add", os.path.join(EV, "compare", "curl-001.json"),
