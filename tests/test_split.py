@@ -129,6 +129,20 @@ class SameResult(unittest.TestCase):
         convert(path, 3)     # no error: falls back
 
 
+class FindTShark(unittest.TestCase):
+    def test_wiresharks_normal_windows_folder_is_the_last_place(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("shutil.which", return_value=None):
+            with mock.patch.dict(os.environ, {"ProgramFiles": tmp}):
+                os.environ.pop("NIR_TSHARK", None)
+                self.assertIsNone(pcap._find_tshark())
+                os.mkdir(os.path.join(tmp, "Wireshark"))
+                exe = os.path.join(tmp, "Wireshark", "tshark.exe")
+                open(exe, "w").close()
+                self.assertEqual(pcap._find_tshark(), exe)
+                os.environ["NIR_TSHARK"] = "chosen"
+                self.assertEqual(pcap._find_tshark(), "chosen")
+
+
 class HowManyParts(unittest.TestCase):
     def test_small_file_is_not_divided(self):
         self.assertEqual(pcap_split.parts_needed(os.path.join(E, "lab-h2-h3", "h2.pcap")), 1)
