@@ -2,6 +2,8 @@
 //   node pages.js URL FOLDER-FOR-PICTURES no-tshark|tshark|again CAPTURE
 const { chromium } = require('playwright');
 const [url, folder, stage, capture] = process.argv.slice(2);
+// The number written in the code of the copy under test (the capture is in its fixtures/lab-capture).
+const version = /__version__ = "(.+)"/.exec(require('fs').readFileSync(require('path').join(capture, '../../../nir/__init__.py'), 'utf8'))[1];
 let bad = 0;
 const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${seen ? ' | ' + String(seen).replace(/\s+/g, ' ').slice(0, 300) : ''}`); };
 
@@ -28,7 +30,7 @@ const check = (name, ok, seen = '') => { if (!ok) bad++; console.log(`${ok ? 'PA
   };
 
   check('first page opens', await go('/') === 200);
-  check('version at the end of the page', /0\.4\.0/.test(await text()), (await text()).trim().split('\n').pop());
+  check('version at the end of the page', (await text()).includes(`Version ${version}`), (await text()).trim().split('\n').pop());
   if (stage === 'no-tshark') {
     await shot('welcome');
     for (const lang of ['en', 'ar'])

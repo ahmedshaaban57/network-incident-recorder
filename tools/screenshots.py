@@ -46,6 +46,22 @@ def made_up_check(*_, **__) -> livecheck.Check:
     return livecheck.Check(livecheck.decide(route, router, outside), route, router, outside, 1796900000.0)
 
 
+def smaller(folder: str) -> None:
+    """256 colours are enough for these pages, and a third of the size (needs `pip install pillow`)."""
+    try:
+        from PIL import Image
+    except ImportError:
+        print("Pillow is not installed: the pictures stay three times bigger than they have to be")
+        return
+    for name in os.listdir(folder):
+        if name.endswith(".png"):
+            path = os.path.join(folder, name)
+            with Image.open(path) as im:
+                if im.mode != "P":
+                    small = im.convert("RGB").quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+                    small.save(path, optimize=True)
+
+
 def main() -> int:
     livecheck.run = made_up_check
     with tempfile.TemporaryDirectory() as tmp:
@@ -58,8 +74,10 @@ def main() -> int:
         for s in servers:
             threading.Thread(target=s.serve_forever, daemon=True).start()
         try:
-            return subprocess.run(["node", os.path.join(ROOT, "tools", "screenshots.js"), os.path.join(ROOT, "docs", "images"),
+            code = subprocess.run(["node", os.path.join(ROOT, "tools", "screenshots.js"), os.path.join(ROOT, "docs", "images"),
                                    *(f"http://127.0.0.1:{s.server_address[1]}" for s in servers)]).returncode
+            smaller(os.path.join(ROOT, "docs", "images"))
+            return code
         finally:
             for s in servers:
                 s.shutdown()

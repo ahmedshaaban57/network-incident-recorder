@@ -21,6 +21,7 @@ A .zip is unpacked first (no absolute paths or "..", size-capped).
 from __future__ import annotations
 
 from collections.abc import Iterable
+import gzip
 import json
 import os
 import re
@@ -259,6 +260,7 @@ def _convert_and_import(conn, path, name, kind, branch, service, started_at, key
             out = (path.rstrip("/\\") + ".nir.jsonl")
             with open(out, "w", encoding="utf-8", errors="surrogateescape") as fh:
                 write_jsonl(events, fh, [f"converted by nir from {name} ({kind}); {note}"])
+            out = _smaller(out)
         res = importer.import_file(conn, out)
         item.jsonl = out
         if res.skipped_already_imported:
@@ -270,6 +272,17 @@ def _convert_and_import(conn, path, name, kind, branch, service, started_at, key
     except Exception as exc:  # report per file; one bad file must not stop the batch
         item.error = f"{type(exc).__name__}: {exc}"
     return item
+
+
+def _smaller(path: str) -> str:
+    """A big converted file takes about 30 times less room as .gz (its lines are much alike) and keeps its
+    line numbers. A small one stays plain text, so anyone can open it."""
+    if os.path.getsize(path) <= 1 << 20:
+        return path
+    with open(path, "rb") as src, open(path + ".gz", "wb") as fh, gzip.GzipFile("", "wb", 6, fh, mtime=0) as dst:
+        shutil.copyfileobj(src, dst, 1 << 20)
+    os.remove(path)
+    return path + ".gz"
 
 
 def convert(kind, path, branch, service, started_at=None, keylogs=()) -> tuple[Iterable, str]:

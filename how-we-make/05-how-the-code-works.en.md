@@ -64,9 +64,13 @@ So we cut by **conversation**. The two addresses and two ports of a packet decid
 
 - a connection is always whole, in one part;
 - every packet is in exactly one part, so nothing is lost or counted twice;
-- TShark reads the parts one after another, and we put the original packet and connection numbers back.
+- several TSharks read the parts side by side, and we put the original packet and connection numbers back.
 
-**How did we check it?** We read each test capture whole and then in parts, and compared the full results: they were identical, also for captures cut short, out of order, starting in the middle of a connection, or with packets broken into fragments. A capture is divided only when it is over about 400 MB or a million packets.
+**How did we check it?** We read each test capture whole and then in parts, and compared the full results: they were identical, also for captures cut short, out of order, starting in the middle of a connection, or with packets broken into fragments.
+
+**We also divide to be faster.** TShark uses one processor core. So for a capture of more than 20,000 packets we start up to four TSharks at once, each on its own part. A file of 164,000 packets went from 23 seconds to 15, with exactly the same result. Here all UDP stays in one part, because an HTTP/3 connection may change its address on the way.
+
+**And we read TShark while it is still talking.** It used to write its output to a temporary file, six times bigger than the capture, before we read it. Now there is no such file.
 
 ### And when the request did not work? `pcap_broken.py`
 
@@ -157,7 +161,7 @@ We tested the decision on 13 made-up networks where we knew the answer: a slow r
 
 ## 8. Tests: `tests/`
 
-- **459** normal tests.
+- **469** normal tests.
 - `tests/hard/` holds the 3009 hard cases, and `mutate.py`, which puts bugs in on purpose.
 - The main idea is the **known answer**: we delay the server by 1500 ms ourselves, then see what the program says.
 

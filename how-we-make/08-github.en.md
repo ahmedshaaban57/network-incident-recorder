@@ -187,7 +187,7 @@ Start on Windows
 
 **If you make a mistake:** you can edit or delete it on the same page. Anyone who already downloaded the file keeps their copy.
 
-**The versions after it:** `v0.4.0-rc2` was published on 29 December, because a lot was added after `rc1` (PRs 32 to 37). `v0.4.0` is the final one, after the test on a clean Windows. For a final release, change the number in the code first (`pyproject.toml` and `nir/__init__.py`), follow the same steps with the new number, and leave the pre-release box empty.
+**The versions after it:** `v0.4.0-rc2` was published on 29 December, because a lot was added after `rc1` (PRs 32 to 37). `v0.4.0` is the final one, after the test on a clean Windows. `v0.4.1` followed it: faster and smaller, with the same results. For a final release, change the number in the code first (`pyproject.toml` and `nir/__init__.py`), follow the same steps with the new number, and leave the pre-release box empty.
 
 ## How to make the whole repository public yourself
 
@@ -254,6 +254,7 @@ This is **different** from a release:
 | 36 | Finishing the project: requests that failed, saved data, ready examples, less memory, the study book | 29 |
 | 37 | Every test runs on Windows; a damaged database is closed | 29 |
 | 38 | Version 0.4.0, after a first start on a clean Windows | 30 |
+| 39 | Version 0.4.1: faster and smaller, and "build it from zero" | 30 |
 
 ## Questions you may get
 

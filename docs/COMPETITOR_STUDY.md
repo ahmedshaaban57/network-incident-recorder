@@ -245,3 +245,21 @@ Now they are named here too, with the packet that proves it (`nir/adapters/pcap_
 lookups, connections cut or still waiting, "unreachable" answers from routers and firewalls, TLS alerts, HTTP errors, unused
 connections, and requests through a company proxy. For databases, SSH and other protocols the longest silence is shown as a clue and
 never as a measurement. A page to see and delete the saved data, and printing to PDF, came from the same look.
+
+## 9. Fourth look (2026-12-30)
+
+Before calling the project finished, the field was searched once more. Everything new here was only **read about**, not run.
+
+| Tool | Kind | What it does | Compared with Stallmark |
+|---|---|---|---|
+| [kyanos](https://github.com/hengyoush/kyanos) | free, Apache-2.0, Linux only | Watches requests live from inside the Linux kernel (eBPF): HTTP, DNS, Redis, MySQL, Kafka and more, and reads HTTPS without a key log | **Better** on a Linux server you control: no capture, no keys, more protocols. Its page describes live traffic only. It does not run on Windows |
+| [VisualEther](https://eventhelix.com/visualether) | commercial, free edition with limits | Sequence diagrams from a capture; groups sessions by result; the paid editions let an AI answer "why did it fail?" | **Better** in diagrams and telecom protocols. Its page does not describe a time for each step of each request |
+| [Meraki AI PCAP Analyzer](https://documentation.meraki.com/Platform_Management/Dashboard_Administration/Troubleshooting_and_Support/Troubleshooting/AI_PCAP_Analyzer) | commercial, Cisco Meraki Wi-Fi only | Explains why a device could not join the Wi-Fi | Another question: joining the Wi-Fi, not a slow request |
+| [ai-packet-analyzer](https://jph4cks.github.io/ai-packet-analyzer/) | free, MIT | About 20 checks for connection and security problems; an AI model is optional | More kinds of problems, but its page does not say that it follows one request |
+| [netverdict](https://pypi.org/project/netverdict/) | free, GPL-2.0 | Still 0.11 | As in section 8 |
+
+**The conclusion of section 8 holds.** For its one question ("this request was slow: which step, and what proves it?") on a
+recording from any computer, no tool found here does all of this together: five steps for each request, the packet behind every
+number, an honest "unknown", and evidence from eight other sources. For more kinds of problems, for live watching, or for a team,
+the tools above and in section 8 are the better choice. This is a reading of public pages: only running them all on the same
+captures would prove it.

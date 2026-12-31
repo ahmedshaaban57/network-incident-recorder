@@ -7,7 +7,6 @@ machine down; hitting the cap is then reported as what it is (NIR needs more tha
 """
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess

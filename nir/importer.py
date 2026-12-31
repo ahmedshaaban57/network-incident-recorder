@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import os
@@ -61,7 +62,7 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
         return result
 
     # Read line by line, never the whole file: a big capture becomes more than 1 GB of JSON Lines.
-    with open(path, encoding="utf-8") as lines, conn:
+    with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8") as lines, conn:
         cur = conn.execute(
             "INSERT INTO sources(path, sha256, imported_at) VALUES (?, ?, ?)",
             (rel, sha, datetime.now(timezone.utc).isoformat(timespec="seconds")))
@@ -94,8 +95,8 @@ def import_file(conn: sqlite3.Connection, path: str) -> ImportResult:
 
             ooo = prev_ts is not None and ev["ts_us"] < prev_ts
             prev_ts = ev["ts_us"]
-            key = schema.dedupe_key(ev)
             chash = schema.content_hash(ev)
+            key = schema.dedupe_key(ev, chash)
             kept = conn.execute("SELECT id, content_hash FROM events WHERE dedupe_key = ?",
                                 (key,)).fetchone()
             if kept and _only_adds(conn, kept, ev):

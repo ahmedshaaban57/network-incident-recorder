@@ -6,7 +6,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 
-from helpers import HAVE_TSHARK, ROOT
+from helpers import HAVE_TSHARK, ROOT, tshark_that
 from nir import cli, importer, report, store
 from nir.adapters import pcap
 from nir.timeline import analyse
@@ -105,11 +105,8 @@ class RunTsharkExitStatus(unittest.TestCase):
     ROW = '[{"_source": {"layers": {"frame.number": ["1"], "frame.time_epoch": ["1.0"]}}}]'
 
     def _run(self, proc, warnings=None):
-        def fake_run(cmd, out):
-            with open(out, "w", encoding="utf-8") as fh:
-                fh.write(proc.stdout)
-            return proc.returncode, proc.stderr
-        with mock.patch.object(pcap, "_run_to_file", side_effect=fake_run):
+        real = tshark_that(proc.stdout, proc.returncode, proc.stderr)
+        with mock.patch.object(pcap, "_run", side_effect=lambda cmd: real):
             return pcap.run_tshark("x.pcap", tshark="/bin/true", warnings=warnings)
 
     def test_streaming_reader_handles_chunk_boundaries(self):

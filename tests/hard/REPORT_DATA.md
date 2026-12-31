@@ -1,6 +1,6 @@
 # Hard tests, part data: results
 
-Run: 2026-12-29T01:42:57Z (full heavy run), 914.1 s wall. Machine: Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39, 4 CPUs.
+Run: 2026-12-30T11:04:14Z (full heavy run; three groups side by side, 389.9 s of work, and the big file by itself). Machine: Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39, 4 CPUs.
 
 Tools: python 3.13.18; tshark TShark (Wireshark) 4.2.2 (Git v4.2.2 packaged as 4.2.2-1.1build3).; editcap Usage: editcap [options] ... <infile> <outfile> [ <packet#>[-<packet#>] ... ]; mergecap mergecap: an output filename must be set with -w; reordercap /usr/bin/reordercap: unrecognized option: V; tcpdump tcpdump version 4.99.4
 
@@ -47,11 +47,11 @@ File: 427 MiB (meets the 300 MB requirement), built in 4.1 s from 65536 time-shi
 
 | stage | exit | wall seconds | peak RSS | note |
 |---|---:|---:|---:|---|
-| convert | 0 | 389.4 | 3.65 GiB |  |
-| import | 0 | 129.1 | 0.02 GiB |  |
-| summary | 0 | 74.1 | 2.66 GiB |  |
+| convert | 0 | 261.7 | 3.73 GiB |  |
+| import | 0 | 94.1 | 0.02 GiB |  |
+| summary | 0 | 78.6 | 2.66 GiB |  |
 
-Scaling of `convert pcap` (same traffic, doubled copies): 1.7 MiB / 16128 packets: 2.0 s, 0.15 GiB; 3.3 MiB / 32256 packets: 3.5 s, 0.16 GiB; 6.7 MiB / 64512 packets: 6.0 s, 0.18 GiB
+Scaling of `convert pcap` (same traffic, doubled copies): 1.7 MiB / 16128 packets: 2.0 s, 0.15 GiB; 3.3 MiB / 32256 packets: 2.5 s, 0.15 GiB; 6.7 MiB / 64512 packets: 4.0 s, 0.16 GiB
 
 ## What each group checks
 

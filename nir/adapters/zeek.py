@@ -99,10 +99,6 @@ def _d(v) -> Decimal | None:
     return None if v is None else Decimal(str(v))
 
 
-def _bool(v) -> bool:
-    return v is True or str(v) in ("T", "true", "True")
-
-
 def dns_transactions(dns_rows: list[dict], conns: dict) -> list[dict]:
     """Group dns.log rows into query/answer transactions (findings Z1 and Z3)."""
     groups: dict[tuple, list] = {}

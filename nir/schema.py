@@ -10,7 +10,6 @@ import re
 import json
 from datetime import datetime, timezone
 
-SCHEMA_VERSION = 1
 PHASES = ("dns", "tcp", "tls", "app", "transfer")
 # Core phases must be evidenced for every request; missing evidence makes them "unknown".
 # Optional phases (tls, transfer) without any evidence are simply "not recorded".
@@ -28,6 +27,8 @@ OPTIONAL = ("event_id", "request_id", "conn_id", "host", "detail", "observer", "
 # content hash when absent, so events that do not use them hash exactly as before.
 EXTENDED = ("caveat", "gap", "failure", "server", "program", "program_note", "trip", "http_status", "pending_ms", "opened")
 _NOT_TEXT = ("trip", "pending_ms", "opened")   # the extended fields that are not plain strings
+_TEXT = ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k not in _NOT_TEXT)
+_KNOWN = {*REQUIRED, *OPTIONAL, *EXTENDED, "kind", "schema"}
 # Why a source that knows the connection still has no usable round trip (`trip.unknown`, schema 1.9)
 TRIP_UNKNOWN = ("no_setup", "setup_resent", "resent", "slow_setup", "proxy", "reused", "mixed")
 CLAIM_REQUIRED = ("ts", "branch", "service", "author", "text")
@@ -74,6 +75,7 @@ class SchemaError(ValueError):
     pass
 
 
+_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _FRACTION = re.compile(r"\.(\d+)(?=[+-]\d\d:?\d\d$|$)")
 
 
@@ -83,14 +85,17 @@ def parse_ts(value: str) -> int:
         raise SchemaError("ts must be an ISO-8601 string")
     # Python 3.10's fromisoformat only takes 3 or 6 fraction digits: pad or cut to 6 first
     # (found by CI on 3.10: "...01.5Z" was rejected there and accepted on 3.11+).
-    text = _FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], value.strip().replace("Z", "+00:00").replace("z", "+00:00"))
+    if len(value) == 27 and value[19] == "." and value[26] == "Z":   # how nir's own converters write it
+        text = value[:26] + "+00:00"
+    else:
+        text = _FRACTION.sub(lambda m: "." + (m.group(1) + "000000")[:6], value.strip().replace("Z", "+00:00").replace("z", "+00:00"))
     try:
         dt = datetime.fromisoformat(text)
     except ValueError as exc:
         raise SchemaError(f"unparseable ts {value!r}") from exc
     if dt.tzinfo is None:
         raise SchemaError(f"ts {value!r} has no timezone; refusing to guess")
-    delta = dt.astimezone(timezone.utc) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = dt - _EPOCH
     return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
 
 
@@ -152,11 +157,11 @@ def normalise_event(rec: dict) -> dict:
     kind = rec.get("kind", "event")
     if kind != "event":
         raise SchemaError(f"expected kind 'event', got {kind!r}")
-    for key in REQUIRED:
-        if key != "ts":
-            _check_str(rec, key, True)
-    for key in ("event_id", "request_id", "conn_id", "host", "observer", "correlation") + tuple(k for k in EXTENDED if k not in _NOT_TEXT):
-        _check_str(rec, key, False)
+    for key in REQUIRED[1:]:
+        _check_str(rec, key, True)
+    for key in _TEXT:
+        if key in rec:
+            _check_str(rec, key, False)
     _check_trip(rec)
     _check_opened(rec)
     if rec.get("pending_ms") is not None:
@@ -167,7 +172,7 @@ def normalise_event(rec: dict) -> dict:
         raise SchemaError(f"phase must be one of {ALL_PHASES}, got {rec['phase']!r}")
     if rec["edge"] not in EDGES:
         raise SchemaError(f"edge must be one of {EDGES}, got {rec['edge']!r}")
-    unknown = set(rec) - set(REQUIRED) - set(OPTIONAL) - set(EXTENDED) - {"kind", "schema"}
+    unknown = rec.keys() - _KNOWN
     if unknown:
         raise SchemaError(f"unknown fields {sorted(unknown)}")
     out = {k: rec.get(k) for k in REQUIRED + OPTIONAL}
@@ -220,16 +225,19 @@ def normalise_network(rec: dict) -> dict:
     return {k: rec[k] for k in ("branch", "service", "event_id", "ts")} | {"ts_us": parse_ts(rec.get("ts"))}
 
 
+_sorted_json = json.JSONEncoder(sort_keys=True).encode
+
+
 def content_hash(ev: dict) -> str:
     """Hash of the semantic content of an event (time normalised to microseconds)."""
     payload = {k: ev.get(k) for k in REQUIRED + OPTIONAL if k not in ("ts", "event_id")}
     payload.update({k: ev[k] for k in EXTENDED if ev.get(k) is not None})
     payload["ts_us"] = ev["ts_us"]
-    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(_sorted_json(payload).encode()).hexdigest()
 
 
-def dedupe_key(ev: dict) -> str:
+def dedupe_key(ev: dict, content: str) -> str:
     """Events with a source event_id are deduplicated on it; otherwise on content."""
     if ev.get("event_id"):
         return "id:" + ev["event_id"]
-    return "content:" + content_hash(ev)
+    return "content:" + content

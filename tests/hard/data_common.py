@@ -1,12 +1,10 @@
 """Shared helpers for the data part: paths, tool lookup, in-process NIR analysis, case records."""
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:

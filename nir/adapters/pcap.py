@@ -56,6 +56,8 @@ Correlation:
 from __future__ import annotations
 
 import bisect
+import io
+import itertools
 import json
 import os
 import re
@@ -63,6 +65,7 @@ import shutil
 import subprocess
 import sys
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 
 from ..hints import HTTPS_NO_KEYS, KEYS_ELSEWHERE, KEYS_UNREAD, PROXY, QUIC_MARK, SPARE
 from ..importer import file_sha256
@@ -323,18 +326,19 @@ def _sorted_to_original(tshark: str, path: str) -> dict:
 
 def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
                  warnings: list | None = None) -> list[dict]:
-    """Rows for every dns/tcp/quic packet in file order. A big capture is divided by connection and
-    read part by part (pcap_split.py); the rows are the same as from one read of the whole file."""
+    """Rows for every dns/tcp/quic packet in file order. A big capture is divided by connection, and
+    several TSharks read the parts side by side (pcap_split.py); the rows are the same as from one
+    read of the whole file."""
     if keylog and not os.path.isfile(keylog):
         raise PcapError(f"TLS key log not found: {keylog}")
     import tempfile
     pool: tuple = ({}, {})
     try:
-        n = pcap_split.parts_needed(path)
+        n, at_once, udp_together = pcap_split.plan(path)
         if n > 1 and shutil.disk_usage(tempfile.gettempdir()).free > 3 * os.path.getsize(path):
             with tempfile.TemporaryDirectory(prefix="nir-parts-") as tmp:
-                parts, quiet = pcap_split.split(path, tmp, n)
-                return _rows_of_parts(parts, quiet, tshark, keylog, warnings, pool)
+                parts, quiet = pcap_split.split(path, tmp, n, udp_together)
+                return _rows_of_parts(parts, quiet, tshark, keylog, warnings, pool, at_once)
     except pcap_split.CannotSplit:
         pass
     rows = _read_rows(path, tshark, keylog, warnings, pool)
@@ -342,14 +346,28 @@ def _tshark_rows(path: str, tshark: str, keylog: str | None = None,
     return rows
 
 
-def _rows_of_parts(parts, quiet, tshark, keylog, warnings, pool) -> list:
+def _rows_of_parts(parts, quiet, tshark, keylog, warnings, pool, at_once: int = 1) -> list:
     """Read each part and give packets, TCP streams and QUIC connections the numbers they have in
     the whole capture. TShark counts streams in the order of their first packets."""
     rows, first = [], {k: {} for k in _STREAMS}
-    for i, part in enumerate(parts):
-        if not part.frames:
-            continue
-        for r in _read_rows(part.path, tshark, keylog, warnings, pool, part.frames, f"{i}:"):
+
+    def read(i: int) -> tuple:
+        said: list = []
+        got = _read_rows(parts[i].path, tshark, keylog, said, pool, parts[i].frames, f"{i}:") if parts[i].frames else []
+        os.unlink(parts[i].path)
+        return got, said
+    with ThreadPoolExecutor(at_once) as readers:
+        results = [readers.submit(read, i) for i in range(len(parts))]
+        try:
+            for done in results:
+                done.result()
+        except BaseException:   # one part cannot be read: do not start the ones that wait
+            readers.shutdown(wait=False, cancel_futures=True)
+            raise
+    for part_rows, said in (done.result() for done in results):
+        if warnings is not None:
+            warnings += said
+        for r in part_rows:
             rows.append(r)
             n = int(r["frame.number"])
             for field, seen in first.items():
@@ -361,7 +379,6 @@ def _rows_of_parts(parts, quiet, tshark, keylog, warnings, pool) -> list:
                                                      last("ip.dst", "ipv6.dst"), last("tcp.dstport"))
                             n = min(n, quiet.pop(key, n))
                         seen[s] = n
-        os.unlink(part.path)
     first["tcp.stream"].update((k, n) for k, n in quiet.items())   # connections with nothing but bare ACKs
     for field, seen in first.items():
         number = {s: str(i) for i, s in enumerate(sorted(seen, key=seen.get))}
@@ -462,89 +479,84 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
     found: list = []
     if keylog:
         cmd += ["-o", f"tls.keylog_file:{keylog}"]
-    # TShark's JSON goes to a temporary file and is read one packet at a time: a 427 MB capture
-    # needed 7.9 GiB when the whole output was held in memory (hard-test bug B1).
-    import tempfile
-    with tempfile.TemporaryDirectory(prefix="nir-tshark-") as tmp:
-        out = os.path.join(tmp, "tshark.json")
-        fields = [f for f in FIELDS if f not in _UNKNOWN.get(tshark, ())]
-        returncode, stderr = _run_to_file(cmd + [a for f in fields for a in ("-e", f)], out)
-        if returncode == 1:   # an older TShark that does not know some newer fields: read the rest
-            unknown = {f for f in fields if f in _NEWER and re.search(rf"^\s*{re.escape(f)}\s*$", stderr, re.M)}
-            if unknown:
-                _UNKNOWN[tshark] = _UNKNOWN.get(tshark, set()) | unknown
-                fields = [f for f in fields if f not in unknown]
-                returncode, stderr = _run_to_file(cmd + [a for f in fields for a in ("-e", f)], out)
-        damaged = returncode not in (0, 1) and ("cut short" in stderr or "appears to be damaged" in stderr)
-        if returncode != 0 and not damaged:
-            raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
-        rows, complete = [], os.path.getsize(out) == 0 and returncode == 0   # no packets: empty output
-        shared, shapes = pool
-        numbers = array("Q")   # frame number of each row, to find the packet a receipt answers
-        timed: set = set()   # TShark repeats a connection's first round trip on each of its packets: keep one
-        with open(out, encoding="utf-8", errors="replace") as fh:
-            for pkt in _iter_json_array(fh):
-                if pkt is _END:
-                    complete = True
-                    break
-                layers = pack(pkt["_source"]["layers"])
-                pcap_programs.pack(layers, shared)
-                if frames is not None:
-                    for k in _FRAME_FIELDS:
-                        if k in layers:
-                            layers[k] = [str(frames[int(x) - 1]) for x in layers[k]]
-                    for k in _STREAMS:
-                        if k in layers:
-                            layers[k] = [prefix + x for x in layers[k]]
-                acked, flagged = (layers.pop(k, None) for k in _RECEIPT_FIELDS)
-                if acked and not flagged and not any(k in layers for k in ("http.request", "http.response", "tls.record.content_type")) \
-                        and layers["tcp.len"][-1] == "0" and not any(
-                            _true((layers.get("tcp.flags." + k) or [None])[-1]) for k in ("syn", "fin", "reset")):
-                    at = bisect.bisect_left(numbers, frames[int(acked[-1]) - 1] if frames is not None else int(acked[-1]))
-                    if at < len(rows) and rows[at].get(_ACKED) is None and rows[at].get("tcp.stream") == layers["tcp.stream"][-1]:
-                        r = rows[at]
-                        names = (*r.shape, _ACKED)
-                        r.shape = shapes.setdefault(names, {k: i for i, k in enumerate(names)})
-                        r.values += (layers["frame.time_epoch"][-1],)
-                    continue
-                if "tcp.analysis.initial_rtt" in layers:
-                    if layers["tcp.stream"][-1] in timed:
-                        del layers["tcp.analysis.initial_rtt"]
-                    else:
-                        timed.add(layers["tcp.stream"][-1])
-                if not reorder and not _true((layers.get("tcp.flags.fin") or ["1"])[-1]):
-                    del layers["tcp.flags.fin"]   # kept only where it says something (memory)
-                if reorder:
-                    if "tcp.stream" not in layers or layers["tcp.stream"][-1] not in reorder:
-                        continue
-                    seq, ack = (layers.pop(k, ["0"])[-1] for k in _ORDER_FIELDS)
-                    fin = layers.get("tcp.flags.fin", ["0"])[-1]
-                    if not _true(fin):
-                        layers.pop("tcp.flags.fin", None)
-                    size = int((layers.get("tcp.len") or ["0"])[-1])
-                    size += _true(fin) + _true((layers.get("tcp.flags.syn") or [None])[-1])
-                    found.append((len(rows), layers["tcp.stream"][-1], layers["tcp.srcport"][-1], int(seq), int(seq) + size,
-                                  int(ack), [k for k in GAPS if k in layers and _true(layers[k][-1])]))
-                # Share the field names and short values between rows: each packet is decoded on
-                # its own, so without this every row held its own copies (B1, memory).
-                values = []
-                for k, v in layers.items():
-                    v = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
-                    if isinstance(v, str) and len(v) <= 40 and k not in _UNIQUE:
-                        v = shared.setdefault(v, v)
-                    values.append(v)
-                names = tuple(layers)
-                shape = shapes.get(names)
-                if shape is None:
-                    shape = shapes[names] = {sys.intern(k): i for i, k in enumerate(names)}
-                rows.append(_Row(shape, tuple(values)))
-                numbers.append(int(layers["frame.number"][-1]))
+    fields = [f for f in FIELDS if f not in _UNKNOWN.get(tshark, ())]
+    run = _run(cmd + [a for f in fields for a in ("-e", f)])
+    packets = iter(run)
+    first = next(packets, None)
+    if first is None and run.returncode == 1:   # an older TShark that does not know some newer fields: read the rest
+        unknown = {f for f in fields if f in _NEWER and re.search(rf"^\s*{re.escape(f)}\s*$", run.stderr, re.M)}
+        if unknown:
+            _UNKNOWN[tshark] = _UNKNOWN.get(tshark, set()) | unknown
+            run = _run(cmd + [a for f in fields if f not in unknown for a in ("-e", f)])
+            packets = iter(run)
+            first = next(packets, None)
+    rows: list = []
+    shared, shapes = pool
+    numbers = array("Q")   # frame number of each row, to find the packet a receipt answers
+    timed: set = set()   # TShark repeats a connection's first round trip on each of its packets: keep one
+    for pkt in itertools.chain(() if first is None else (first,), packets):
+        layers = pack(pkt["_source"]["layers"])
+        pcap_programs.pack(layers, shared)
+        if frames is not None:
+            for k in _FRAME_FIELDS:
+                if k in layers:
+                    layers[k] = [str(frames[int(x) - 1]) for x in layers[k]]
+            for k in _STREAMS:
+                if k in layers:
+                    layers[k] = [prefix + x for x in layers[k]]
+        acked, flagged = (layers.pop(k, None) for k in _RECEIPT_FIELDS)
+        if acked and not flagged and not any(k in layers for k in ("http.request", "http.response", "tls.record.content_type")) \
+                and layers["tcp.len"][-1] == "0" and not any(
+                    _true((layers.get("tcp.flags." + k) or [None])[-1]) for k in ("syn", "fin", "reset")):
+            at = bisect.bisect_left(numbers, frames[int(acked[-1]) - 1] if frames is not None else int(acked[-1]))
+            if at < len(rows) and rows[at].get(_ACKED) is None and rows[at].get("tcp.stream") == layers["tcp.stream"][-1]:
+                r = rows[at]
+                names = (*r.shape, _ACKED)
+                r.shape = shapes.setdefault(names, {k: i for i, k in enumerate(names)})
+                r.values += (layers["frame.time_epoch"][-1],)
+            continue
+        if "tcp.analysis.initial_rtt" in layers:
+            if layers["tcp.stream"][-1] in timed:
+                del layers["tcp.analysis.initial_rtt"]
+            else:
+                timed.add(layers["tcp.stream"][-1])
+        if not reorder and not _true((layers.get("tcp.flags.fin") or ["1"])[-1]):
+            del layers["tcp.flags.fin"]   # kept only where it says something (memory)
+        if reorder:
+            if "tcp.stream" not in layers or layers["tcp.stream"][-1] not in reorder:
+                continue
+            seq, ack = (layers.pop(k, ["0"])[-1] for k in _ORDER_FIELDS)
+            fin = layers.get("tcp.flags.fin", ["0"])[-1]
+            if not _true(fin):
+                layers.pop("tcp.flags.fin", None)
+            size = int((layers.get("tcp.len") or ["0"])[-1])
+            size += _true(fin) + _true((layers.get("tcp.flags.syn") or [None])[-1])
+            found.append((len(rows), layers["tcp.stream"][-1], layers["tcp.srcport"][-1], int(seq), int(seq) + size,
+                          int(ack), [k for k in GAPS if k in layers and _true(layers[k][-1])]))
+        # Share the field names and short values between rows: each packet is decoded on
+        # its own, so without this every row held its own copies (B1, memory).
+        values = []
+        for k, v in layers.items():
+            v = v if k == "http.request.line" else (v[0] if len(v) == 1 else v)
+            if isinstance(v, str) and len(v) <= 40 and k not in _UNIQUE:
+                v = shared.setdefault(v, v)
+            values.append(v)
+        names = tuple(layers)
+        shape = shapes.get(names)
+        if shape is None:
+            shape = shapes[names] = {sys.intern(k): i for i, k in enumerate(names)}
+        rows.append(_Row(shape, tuple(values)))
+        numbers.append(int(layers["frame.number"][-1]))
+    returncode, stderr = run.returncode, run.stderr
+    damaged = returncode not in (0, 1) and ("cut short" in stderr or "appears to be damaged" in stderr)
+    if returncode != 0 and not damaged:
+        raise PcapError(f"tshark failed ({returncode}): {stderr.strip()[-500:]}")
     for at in _late_not_lost(found):
         shape, values = rows[at].shape, rows[at].values
         rows[at].values = tuple("0" if k in GAPS else values[i] for k, i in shape.items())
     # The exit status for a damaged file differs between TShark versions (2 in 4.2, 14 in newer
     # releases, found by CI), so the message decides; 1 is a usage error and always fails.
-    if not complete:
+    if not run.complete:
         raise PcapError(f"tshark failed ({returncode}): output is not complete JSON; {stderr.strip()[-300:]}")
     if damaged and warnings is not None:
         msg = next((l for l in stderr.splitlines() if l.startswith("tshark:")), stderr.strip())
@@ -552,11 +564,36 @@ def _read_once(path: str, tshark: str, keylog, warnings, pool, frames=None, pref
     return rows
 
 
-def _run_to_file(cmd: list, out: str) -> tuple[int, str]:
-    """Run TShark with stdout written to `out`; return (exit status, stderr text)."""
-    with open(out, "wb") as fh:
-        proc = subprocess.run(cmd, stdout=fh, stderr=subprocess.PIPE)
-    return proc.returncode, proc.stderr.decode("utf-8", "replace")
+class _run:
+    """One run of TShark, read while TShark is still working: iterate for the packets, then look at the
+    exit status, the error text, and whether the JSON was complete. Only one packet is in memory at a
+    time and nothing goes to the disk (as one text, a 427 MB capture needed 7.9 GiB: hard-test bug B1)."""
+
+    def __init__(self, cmd: list):
+        self.cmd, self.returncode, self.stderr, self.complete = cmd, None, "", False
+
+    def __iter__(self):
+        import tempfile
+        with tempfile.TemporaryFile() as err:   # a file, not a second pipe: nobody reads it meanwhile
+            proc = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=err)
+            try:
+                with io.TextIOWrapper(proc.stdout, encoding="utf-8", errors="replace") as out:
+                    empty = not proc.stdout.peek(1)
+                    for pkt in _iter_json_array(out):
+                        if pkt is _END:
+                            self.complete = True
+                            break
+                        yield pkt
+                    while out.read(1 << 20):
+                        pass
+                self.returncode = proc.wait()
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+            self.complete = self.complete or (empty and self.returncode == 0)   # no packets: no output
+            err.seek(0)
+            self.stderr = err.read().decode("utf-8", "replace")
 
 
 _END = object()
@@ -1175,7 +1212,7 @@ def convert(path: str, branch: str, service: str, tshark: str | None = None,
         else:
             last = st["syn_retr"][-1]
             ms = (float(by_frame[last]["frame.time_epoch"]) - float(t0)) * 1000
-            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text + f"; sent again in frames "
+            events.append(ev(t0, "tcp", "start", f"tcp{sid}:syn", text + "; sent again in frames "
                              + ", ".join(map(str, st["syn_retr"])) + "; no answer in the capture",
                              failure=no_reply(tries, ms), **_server(st), **common))
         for phase in ("tls", "app", "transfer"):

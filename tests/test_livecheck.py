@@ -11,7 +11,7 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
-from nir import i18n, livecheck, netui, web
+from nir import livecheck, netui, web
 from nir.arabic import ARABIC
 from nir.livecheck import Check, Route, Target, decide, pick_route, windows_defaults
 

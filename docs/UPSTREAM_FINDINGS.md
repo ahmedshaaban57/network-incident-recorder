@@ -42,8 +42,9 @@ opened in this folder.
 | 22 | `inspect_packet_capture` (SYN, HTTP, FIN) | same | `22-inspect_packet_capture-browser-tcp-http.json` |
 | 23 | `inspect_packet_capture` (request lines) | same | `23-inspect_packet_capture-browser-request-ids.json` |
 
-The first exploration ran on `rea-agents` 7.0.0, installed outside the project
-(`docs/evidence/rea-7.0.0/`). Every packet-level result was re-run on 7.1.0 and is identical.
+The first exploration ran on `rea-agents` 7.0.0, installed outside the project. Every packet-level
+result was re-run on 7.1.0 and is identical, so the 7.0.0 transcripts were removed on 2026-12-30
+(still in the Git history: `git show 04fb26e:docs/evidence/rea-7.0.0/`).
 
 ## Artifacts studied
 

@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 import pcapgen as g
-from helpers import HAVE_TSHARK, ROOT
+from helpers import HAVE_TSHARK, ROOT, tshark_that
 from nir.adapters import pcap, pcap_split
 
 E = os.path.join(ROOT, "evidence")
@@ -56,6 +56,27 @@ class SameResult(unittest.TestCase):
                           ("lab-network/loss-everywhere.pcap", None), ("lab-browser-h2-h3/firefox-far.pcap", None)):
             with self.subTest(path):
                 self.same(os.path.join(E, path), os.path.join(E, key) if key else None)
+
+    def test_side_by_side_gives_what_one_read_gives(self):
+        # What a capture of ordinary size goes through: four TSharks at once, all UDP in one part.
+        import glob
+        for path in glob.glob(os.path.join(E, "lab*", "*.pcap")):
+            if "lab-network" in path and "slight-loss" not in path:   # six captures of one kind: one is enough
+                continue
+            keys = [k for k in (path[:-5] + "-keylog.txt", os.path.join(os.path.dirname(path), "tls-keylog.txt")) if os.path.isfile(k)]
+            with self.subTest(os.path.relpath(path, E)):
+                results = []
+                for plan in ((1, 1, False), (4, 4, True)):
+                    with mock.patch.object(pcap_split, "plan", return_value=plan):
+                        results.append(pcap.convert(path, "b", "s", keylog=keys[0] if keys else None))
+                self.assertEqual(*results)
+
+    def test_a_part_that_cannot_be_read_is_an_error(self):
+        path, broken = os.path.join(E, "lab-tls", "tls.pcap"), tshark_that("[]", 3, "tshark: broken")
+        with mock.patch.object(pcap_split, "plan", return_value=(4, 2, True)), \
+                mock.patch.object(pcap, "_run", side_effect=lambda cmd: broken), \
+                self.assertRaisesRegex(pcap.PcapError, "broken"):
+            pcap.convert(path, "b", "s")
 
     def flows(self):
         return [f for i in range(12) for f in g.http_flow(1000 + i * 0.05, sport=40000 + i,
@@ -111,11 +132,38 @@ class SameResult(unittest.TestCase):
 class HowManyParts(unittest.TestCase):
     def test_small_file_is_not_divided(self):
         self.assertEqual(pcap_split.parts_needed(os.path.join(E, "lab-h2-h3", "h2.pcap")), 1)
+        self.assertEqual(pcap_split.plan(os.path.join(E, "lab-h2-h3", "h2.pcap")), (1, 1, False))
 
     def test_by_packets_and_by_bytes(self):
         path = os.path.join(E, "lab-h2-h3", "h2.pcap")    # 182 packets, 257,789 bytes
         self.assertEqual(pcap_split.parts_needed(path, part_packets=50), 4)
         self.assertEqual(pcap_split.parts_needed(path, part_bytes=100_000), 3)
+
+    def test_how_many_at_once(self):
+        path = os.path.join(E, "lab-h2-h3", "h2.pcap")
+        for cores, worth_it, needed, plan in ((4, 100, 1, (4, 4, True)), (64, 100, 1, (4, 4, True)), (2, 100, 1, (2, 2, True)),
+                                              (1, 100, 1, (1, 1, False)), (None, 100, 1, (1, 1, False)), (4, 1000, 1, (1, 1, False)),
+                                              (4, 100, 3, (12, 4, False)), (1, 100, 3, (3, 1, False))):
+            real = pcap_split.parts_needed
+            with self.subTest(cores=cores, worth_it=worth_it, needed=needed), \
+                    mock.patch.object(pcap_split.os, "cpu_count", return_value=cores), \
+                    mock.patch.object(pcap_split, "WORTH_IT", worth_it), \
+                    mock.patch.object(pcap_split, "parts_needed", side_effect=lambda p, **k: real(p, **k) if k else needed):
+                self.assertEqual(pcap_split.plan(path), plan)
+
+    def test_udp_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "t.pcap")
+            tcp = [(i, g.tcp(g.CLIENT, g.SERVER, 40000 + i, 80, 5, 5, g.ACK | g.PSH, g.REQ)) for i in range(20)]
+            udp = [(20 + i, g.udp(g.CLIENT, g.SERVER, 50000 + i, 443, b"x" * 30)) for i in range(20)]
+            g.write_pcap(path, tcp + udp)
+            parts, _ = pcap_split.split(path, tmp, 4, True)
+            self.assertLess(set(range(21, 41)), set(parts[0].frames) | {0})
+            self.assertGreater(sum(1 for p in parts if p.frames), 2)
+            g.write_pcap(path, tcp + [(50 + i, f) for i, f in enumerate(fragments(tcp[0][1], 24))])
+            with self.assertRaises(pcap_split.CannotSplit):
+                pcap_split.split(path, tmp, 4, True)
+            self.assertEqual(sum(len(p.frames) for p in pcap_split.split(path, tmp, 4)[0]), 22)
 
 
 if __name__ == "__main__":

@@ -74,6 +74,6 @@
 
 ---
 
-[السابق](10-competitors-and-limits.ar.md) · [الفهرس](README.md)
+[السابق](10-competitors-and-limits.ar.md) · [الفهرس](README.md) · [التالي](12-build-from-zero.ar.md)
 
 </div>

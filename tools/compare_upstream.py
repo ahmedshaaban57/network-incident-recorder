@@ -19,7 +19,7 @@ from helpers import rea_packets  # noqa: E402
 from nir import importer, store  # noqa: E402
 from nir.adapters import blackbox, curl, k6, pcap  # noqa: E402
 from nir.adapters.common import write_jsonl  # noqa: E402
-from nir.timeline import PHASE_LABEL, analyse  # noqa: E402
+from nir.timeline import analyse  # noqa: E402
 
 CMP = os.path.join(ROOT, "evidence", "compare")
 
